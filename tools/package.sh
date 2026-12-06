@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Assemble dist/mpm.app from the SwiftPM release build and the vendored mpm
-# binaries. Ad-hoc signed for local use only: the bundle has no Developer ID
-# signature and is not notarized.
+# binaries, then zip it as dist/mpm.zip. Ad-hoc signed for local use only: the
+# bundle has no Developer ID signature and is not notarized.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,7 +19,7 @@ cp "${ROOT}/.build/release/mpm-app" "${APP_DIR}/Contents/MacOS/mpm-app"
 cp "${ROOT}/vendor/bin/mpm-arm64.bin" "${APP_DIR}/Contents/Resources/mpm-arm64.bin"
 cp "${ROOT}/vendor/bin/mpm-x64.bin" "${APP_DIR}/Contents/Resources/mpm-x64.bin"
 
-cat > "${APP_DIR}/Contents/Info.plist" <<PLIST
+cat >"${APP_DIR}/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -55,4 +55,10 @@ codesign --force --sign - "${APP_DIR}/Contents/Resources/mpm-arm64.bin"
 codesign --force --sign - "${APP_DIR}/Contents/Resources/mpm-x64.bin"
 codesign --force --sign - "${APP_DIR}"
 
-echo "Built ${APP_DIR}"
+# ditto keeps the file modes and the signed layout of the bundle, which an
+# upload of the bare folder as a CI artifact does not.
+ZIP_PATH="${ROOT}/dist/mpm.zip"
+rm -f "${ZIP_PATH}"
+ditto -c -k --keepParent "${APP_DIR}" "${ZIP_PATH}"
+
+echo "Built ${APP_DIR} and ${ZIP_PATH}"
