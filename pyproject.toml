@@ -16,6 +16,10 @@ workflow.paths."tests.yaml" = [
   "Sources/**",
   "Tests/**",
 ]
+# Not `swiftpackagemanager`: its `*.xcodeproj` rule ignores an Xcode project
+# whole, which the re-includes of the `xcode` template cannot undo. `swiftpm` is
+# an empty template.
+gitignore.extra-categories = [ "swift", "xcode" ]
 # Setting this key replaces repomatic's default extra content, so the first
 # blocks repeat that default before the entries of this repository.
 gitignore.extra-content = '''
@@ -33,10 +37,9 @@ gitignore.extra-content = '''
 # Sphinx linkcheck output.
 docs/_linkcheck/
 
-# SwiftPM build products and Xcode user state.
-.build/
+# Workspace that Xcode writes when it opens `Package.swift`, which the `swift`
+# template leaves commented out.
 .swiftpm/
-xcuserdata/
 
 # App bundle and archive that tools/package.sh writes.
 dist/
