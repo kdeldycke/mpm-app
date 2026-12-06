@@ -1,14 +1,79 @@
-name: Tests
-
-on:
-  pull_request:
+---
+name: 🔬 Tests
+"on":
+  workflow_dispatch:
   push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/tests.yaml
+      - Package.swift
+      - Sources/**
+      - Tests/**
+  pull_request:
+    branches-ignore:
+      # This filter matches the PR's *base* branch (always `main`), not its
+      # head, so it does not actually exclude these PRs: see
+      # https://github.com/actions/runner/issues/1591. Kept here as
+      # documentation of intent, since the skip only becomes real through a
+      # `github.head_ref` check on a job's `if:`, propagated through `needs:`.
+      # Named no more precisely than that because `repomatic init
+      # workflows/tests.yaml` copies this header into downstream repos, which
+      # own their jobs and carry no `metadata` job for it to point at.
+      - major-version-increment
+      - minor-version-increment
+      - prepare-release
+    paths:
+      - .github/workflows/tests.yaml
+      - Package.swift
+      - Sources/**
+      - Tests/**
+  schedule:
+    # Run tests monthly to catch regressions from dependency or environment changes.
+    - cron: "17 9 1 * *"
+
+permissions: {}
+
+# A release push lands in a group of its own, keyed on its SHA, so no later push
+# cancels the one post-merge run of the release tree. `cancel-in-progress` alone
+# cannot spare it: GitHub reads that value from the newer run. Its head commit is
+# the post-release bump, which follows the release commit in the same push.
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{
+      github.event.pull_request.number
+      || (
+        (startsWith(github.event.head_commit.message, '[changelog] Release')
+        || startsWith(github.event.head_commit.message, '[changelog] Post-release'))
+        && github.sha
+      )
+      || github.ref
+    }}
+  cancel-in-progress: true
+
+# Supply-chain cooldown: no package published within the window can be resolved by
+# any command in this workflow. Set here, not per command, so it also covers the
+# `metadata` bootstrap and any step added later; a workflow-level `env:` cannot
+# reference `needs`, so the window is a literal kept equal to `[tool.repomatic]
+# minimum-release-age`. repomatic's own test suite enforces that upstream, and
+# `repomatic init` writes a synced copy from that key. Deliberate bypasses are
+# per-package CLI flags (`--exclude-newer-package`, `--min-release-age-exclude`).
+# See https://repomatic.net/workflows#install-time-cooldown for the rationale.
+env:
+  NPM_CONFIG_MIN_RELEASE_AGE: 7
+  UV_EXCLUDE_NEWER: "1 week"
 
 jobs:
+  # Everything below is owned by this repository: `repomatic init` rewrites only the header above `jobs:`.
   tests:
-    runs-on: macos-15
+    runs-on: macos-26
+    # The workflow grants nothing, and the checkout of this private repository needs read access.
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Swift version
         run: swift --version
       - name: Build

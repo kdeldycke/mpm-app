@@ -1,0 +1,37 @@
+[tool.repomatic]
+# A Swift package: its tests depend on the SwiftPM manifest, the sources and the
+# tests, none of which the Python defaults of the `paths:` filter name.
+workflow.paths."tests.yaml" = [
+  ".github/workflows/tests.yaml",
+  "Package.swift",
+  "Sources/**",
+  "Tests/**",
+]
+# Setting this key replaces repomatic's default extra content, so the first
+# blocks repeat that default before the entries of this repository.
+gitignore.extra-content = '''
+# Claude Code local files.
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
+**/.claude/.cc-writes/
+
+# Agent skill scripts, which the virtualenv `[Ss]cripts` rule ignores.
+!**/skills/*/scripts/
+
+# Cloudflare wrangler local state.
+.wrangler/
+
+# Sphinx linkcheck output.
+docs/_linkcheck/
+
+# SwiftPM build products and Xcode user state.
+.build/
+.swiftpm/
+xcuserdata/
+
+# App bundle and archive that tools/package.sh writes.
+dist/
+
+# mpm binaries that tools/vendor_mpm.py downloads.
+vendor/bin/
+'''
