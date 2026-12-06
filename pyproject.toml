@@ -1,4 +1,6 @@
 [tool.uv]
+required-version = ">=0.12.22"
+exclude-newer = "1 week"
 # repomatic `8.6.0` runs `ty` `1.0.0`, published 2026-12-01: without this entry,
 # the `lint-types` job cannot install it until it clears the 1-week cooldown on
 # 2026-12-08. Remove the entry after that date, or its fixed cutoff holds `ty`
