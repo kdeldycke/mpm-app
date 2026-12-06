@@ -6,17 +6,16 @@ untouched, so this script is safe to run on every build.
 
 Produces in ``vendor/bin/``:
 
-- ``mpm-arm64.bin`` and ``mpm-x64.bin``: the released Nuitka onefile binaries,
-  verified against the manifest checksums.
-- ``mpm``: a copy of the binary matching the host architecture, used by
-  development builds (``swift run``) through ``MPMBinary``'s walk-up lookup.
+- ``mpm-arm64.bin``: the released Nuitka onefile binary for Apple silicon,
+  verified against the manifest checksum. The app runs on Apple silicon only.
+- ``mpm``: a copy of it, used by development builds (``swift run``) through
+  ``MPMBinary``'s walk-up lookup.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-import platform
 import shutil
 import sys
 import urllib.request
@@ -43,11 +42,6 @@ def download(url: str, target: Path) -> None:
     with urllib.request.urlopen(url) as response, temporary.open("wb") as handle:
         shutil.copyfileobj(response, handle)
     temporary.replace(target)
-
-
-def host_arch() -> str:
-    """Map the host machine to the manifest's architecture keys."""
-    return "arm64" if platform.machine() == "arm64" else "x64"
 
 
 def main() -> int:
@@ -84,12 +78,12 @@ def main() -> int:
                 print(f"{target.name}: downloaded and verified.")
         target.chmod(0o755)
 
-    # Convenience copy for the host architecture, used by development runs.
-    host_binary = BIN_DIR / f"mpm-{host_arch()}.bin"
-    host_copy = BIN_DIR / "mpm"
-    shutil.copy2(host_binary, host_copy)
-    host_copy.chmod(0o755)
-    print(f"mpm: copy of {host_binary.name} for this machine.")
+    # Convenience copy under the name development runs look for.
+    binary = BIN_DIR / "mpm-arm64.bin"
+    copy = BIN_DIR / "mpm"
+    shutil.copy2(binary, copy)
+    copy.chmod(0o755)
+    print(f"mpm: copy of {binary.name} for development runs.")
 
     print(f"Vendored mpm {version} ready in {BIN_DIR}.")
     return 0

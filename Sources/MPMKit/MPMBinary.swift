@@ -6,8 +6,9 @@ public enum MPMBinary {
     /// diagnostics convenience).
     public static let overrideVariable = "MPM_APP_BINARY"
 
-    /// Resolution order: explicit override, app-bundle resource for the host
-    /// architecture, then a development walk-up to `vendor/bin/mpm`.
+    /// Resolution order: explicit override, the Apple silicon binary bundled
+    /// with the app, then a development walk-up to `vendor/bin/mpm`. The app
+    /// runs on Apple silicon only, so it bundles no other architecture.
     public static func locate(fileManager: FileManager = .default) -> URL? {
         if let override = ProcessInfo.processInfo.environment[overrideVariable],
            !override.isEmpty {
@@ -17,12 +18,7 @@ public enum MPMBinary {
             }
         }
 
-        #if arch(arm64)
-        let arch = "arm64"
-        #else
-        let arch = "x64"
-        #endif
-        if let bundled = Bundle.main.url(forResource: "mpm-\(arch)", withExtension: "bin"),
+        if let bundled = Bundle.main.url(forResource: "mpm-arm64", withExtension: "bin"),
            fileManager.isExecutableFile(atPath: bundled.path) {
             return bundled
         }

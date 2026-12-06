@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Assemble dist/mpm.app from the SwiftPM release build and the vendored mpm
-# binaries, then zip it as dist/mpm.zip. Ad-hoc signed for local use only: the
-# bundle has no Developer ID signature and is not notarized.
+# Assemble dist/mpm.app from the SwiftPM release build and the vendored Apple
+# silicon mpm binary, then zip it as dist/mpm.zip. Ad-hoc signed for local use
+# only: the bundle has no Developer ID signature and is not notarized.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,7 +17,6 @@ rm -rf "${APP_DIR}"
 mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
 cp "${ROOT}/.build/release/mpm-app" "${APP_DIR}/Contents/MacOS/mpm-app"
 cp "${ROOT}/vendor/bin/mpm-arm64.bin" "${APP_DIR}/Contents/Resources/mpm-arm64.bin"
-cp "${ROOT}/vendor/bin/mpm-x64.bin" "${APP_DIR}/Contents/Resources/mpm-x64.bin"
 
 cat >"${APP_DIR}/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -52,7 +51,6 @@ PLIST
 
 # Sign nested executables first, then the bundle (no deprecated --deep).
 codesign --force --sign - "${APP_DIR}/Contents/Resources/mpm-arm64.bin"
-codesign --force --sign - "${APP_DIR}/Contents/Resources/mpm-x64.bin"
 codesign --force --sign - "${APP_DIR}"
 
 # ditto keeps the file modes and the signed layout of the bundle, which an
