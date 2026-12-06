@@ -1,0 +1,104 @@
+import Foundation
+import MPMKit
+import Testing
+
+private func fixture(_ name: String) throws -> Data {
+    let url = try #require(
+        Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures")
+    )
+    return try Data(contentsOf: url)
+}
+
+struct ModelsTests {
+    @Test func outdatedSnapshotDecoding() throws {
+        let snapshot = try OutdatedSnapshot.decode(fixture("outdated"))
+
+        #expect(snapshot.managers.count == 3)
+        #expect(snapshot.managers.map(\.id) == ["brew", "cask", "npm"])
+        #expect(snapshot.totalOutdated == 4)
+        #expect(snapshot.totalErrors == 1)
+        #expect(snapshot.activeManagers.count == 3)
+
+        let brew = try #require(snapshot.managers.first)
+        #expect(brew.name == "Homebrew Formulae")
+        let git = try #require(brew.packages.first)
+        #expect(git.id == "git")
+        #expect(git.installedVersion == "2.49.0")
+        #expect(git.latestVersion == "2.50.1")
+
+        // `installed_version: null` must decode, mirroring mpm's output.
+        let cask = try #require(snapshot.managers.first { $0.id == "cask" })
+        #expect(cask.packages.first?.installedVersion == nil)
+        #expect(cask.errors.count == 1)
+    }
+
+    @Test func outdatedSnapshotRoundTripsThroughCache() throws {
+        let snapshot = try OutdatedSnapshot.decode(fixture("outdated"))
+        let encoded = try JSONEncoder().encode(snapshot)
+        let decoded = try JSONDecoder().decode(OutdatedSnapshot.self, from: encoded)
+        #expect(decoded == snapshot)
+    }
+
+    @Test func managersInventoryDecoding() throws {
+        let inventory = try ManagerInfo.decodeInventory(fixture("managers"))
+
+        #expect(inventory.count == 5)
+        #expect(inventory.map(\.id) == ["brew", "cask", "composer", "gem", "mas"])
+
+        let brew = try #require(inventory.first)
+        #expect(brew.available)
+        #expect(brew.cliPath == "/opt/homebrew/bin/brew")
+        #expect(brew.version == "6.0.1-20-gc20ffd4")
+
+        let composer = try #require(inventory.first { $0.id == "composer" })
+        #expect(!composer.available)
+        #expect(composer.cliPath == nil)
+        #expect(composer.version == nil)
+    }
+
+    @Test func displayNameFallsBackToID() {
+        let package = OutdatedPackage(id: "pkg-id", name: "", installedVersion: "1.0", latestVersion: "2.0")
+        #expect(package.displayName == "pkg-id")
+    }
+}
+
+struct MPMServiceCommandTests {
+    @Test func parseVersion() {
+        #expect(MPMService.parseVersion(from: "mpm, version 6.5.1") == "6.5.1")
+        #expect(MPMService.parseVersion(from: "mpm, version 6.6.0.dev0") == "6.6.0")
+        #expect(MPMService.parseVersion(from: "v2.49") == "2.49")
+        #expect(MPMService.parseVersion(from: "no version here") == nil)
+        #expect(MPMService.parseVersion(from: "") == nil)
+    }
+
+    @Test func selectorFlags() {
+        #expect(MPMService.selectorFlags(for: []) == [])
+        #expect(MPMService.selectorFlags(for: ["brew", "npm"]) == ["--brew", "--npm"])
+    }
+
+    @Test func upgradeArguments() {
+        #expect(
+            MPMService.upgradeOneArguments(managerID: "brew", packageID: "git")
+                == ["--no-color", "--brew", "upgrade", "git"]
+        )
+        #expect(
+            MPMService.upgradeManagerArguments(managerID: "npm")
+                == ["--no-color", "--npm", "upgrade", "--all"]
+        )
+        #expect(
+            MPMService.upgradeEverythingArguments(managerIDs: ["brew", "npm"])
+                == ["--no-color", "--brew", "--npm", "upgrade", "--all"]
+        )
+        #expect(
+            MPMService.upgradeEverythingArguments(managerIDs: [])
+                == ["--no-color", "upgrade", "--all"]
+        )
+    }
+
+    @Test func displayCommandHidesInternalFlags() {
+        #expect(
+            MPMService.displayCommand(["--no-color", "--brew", "upgrade", "git"])
+                == "mpm --brew upgrade git"
+        )
+    }
+}

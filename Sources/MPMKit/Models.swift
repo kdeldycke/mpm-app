@@ -1,0 +1,130 @@
+import Foundation
+
+/// One outdated package as reported by `mpm outdated`.
+public struct OutdatedPackage: Codable, Equatable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    /// `null` in mpm's output when the installed version cannot be determined.
+    public let installedVersion: String?
+    public let latestVersion: String
+
+    public init(id: String, name: String, installedVersion: String?, latestVersion: String) {
+        self.id = id
+        self.name = name
+        self.installedVersion = installedVersion
+        self.latestVersion = latestVersion
+    }
+
+    /// Mirrors the plugin's `name or id` fallback.
+    public var displayName: String {
+        name.isEmpty ? id : name
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case installedVersion = "installed_version"
+        case latestVersion = "latest_version"
+        case name
+    }
+}
+
+/// One manager section of an `mpm outdated` report.
+public struct ManagerOutdated: Codable, Equatable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    public let packages: [OutdatedPackage]
+    public let errors: [String]
+
+    public init(id: String, name: String, packages: [OutdatedPackage], errors: [String]) {
+        self.id = id
+        self.name = name
+        self.packages = packages
+        self.errors = errors
+    }
+}
+
+/// A full `mpm outdated` run, timestamped for cache freshness decisions.
+public struct OutdatedSnapshot: Codable, Equatable, Sendable {
+    public let generatedAt: Date
+    /// Sorted by manager id for stable rendering.
+    public let managers: [ManagerOutdated]
+
+    public init(generatedAt: Date = Date(), managers: [ManagerOutdated]) {
+        self.generatedAt = generatedAt
+        self.managers = managers.sorted { $0.id < $1.id }
+    }
+
+    public var totalOutdated: Int {
+        managers.reduce(0) { $0 + $1.packages.count }
+    }
+
+    public var totalErrors: Int {
+        managers.reduce(0) { $0 + $1.errors.count }
+    }
+
+    /// Managers worth a section in the UI: at least one package or error.
+    public var activeManagers: [ManagerOutdated] {
+        managers.filter { !$0.packages.isEmpty || !$0.errors.isEmpty }
+    }
+
+    /// Decodes the top-level `mpm --table-format json outdated` payload, a
+    /// dictionary keyed by manager id.
+    public static func decode(_ data: Data, generatedAt: Date = Date()) throws -> OutdatedSnapshot {
+        let raw = try JSONDecoder().decode([String: ManagerOutdated].self, from: data)
+        return OutdatedSnapshot(generatedAt: generatedAt, managers: Array(raw.values))
+    }
+}
+
+/// One manager as reported by `mpm managers`.
+public struct ManagerInfo: Codable, Equatable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    public let supported: Bool
+    public let cliPath: String?
+    public let executable: Bool
+    public let version: String?
+    public let fresh: Bool
+    public let available: Bool
+    public let errors: [String]
+
+    public init(
+        id: String,
+        name: String,
+        supported: Bool,
+        cliPath: String?,
+        executable: Bool,
+        version: String?,
+        fresh: Bool,
+        available: Bool,
+        errors: [String]
+    ) {
+        self.id = id
+        self.name = name
+        self.supported = supported
+        self.cliPath = cliPath
+        self.executable = executable
+        self.version = version
+        self.fresh = fresh
+        self.available = available
+        self.errors = errors
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case available
+        case cliPath = "cli_path"
+        case errors
+        case executable
+        case fresh
+        case id
+        case name
+        case supported
+        case version
+    }
+
+    /// Decodes the top-level `mpm --table-format json managers` payload, a
+    /// dictionary keyed by manager id, sorted by id.
+    public static func decodeInventory(_ data: Data) throws -> [ManagerInfo] {
+        let raw = try JSONDecoder().decode([String: ManagerInfo].self, from: data)
+        return raw.values.sorted { $0.id < $1.id }
+    }
+}
