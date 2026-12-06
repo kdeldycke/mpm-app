@@ -1,49 +1,47 @@
 {
-  "brew": {
-    "name": "Homebrew Formulae",
-    "id": "brew",
-    "packages": [
-      {
-        "id": "git",
-        "name": "git",
-        "installed_version": "2.49.0",
-        "latest_version": "2.50.1"
-      },
-      {
-        "id": "uv",
-        "name": "uv",
-        "installed_version": "0.9.5",
-        "latest_version": "0.9.7"
-      }
-    ],
-    "errors": []
-  },
-  "cask": {
-    "name": "Homebrew Cask",
-    "id": "cask",
-    "packages": [
-      {
-        "id": "firefox",
-        "name": "firefox",
-        "installed_version": null,
-        "latest_version": "139.0"
-      }
-    ],
-    "errors": [
-      "\nCask 'dropbox' definition is invalid."
-    ]
-  },
-  "npm": {
-    "name": "Node's npm",
-    "id": "npm",
-    "packages": [
-      {
-        "id": "npm",
-        "name": "npm",
-        "installed_version": "11.3.0",
-        "latest_version": "11.4.1"
-      }
-    ],
-    "errors": []
-  }
+	"brew": {
+		"name": "Homebrew Formulae",
+		"id": "brew",
+		"packages": [
+			{
+				"id": "git",
+				"name": "git",
+				"installed_version": "2.49.0",
+				"latest_version": "2.50.1"
+			},
+			{
+				"id": "uv",
+				"name": "uv",
+				"installed_version": "0.9.5",
+				"latest_version": "0.9.7"
+			}
+		],
+		"errors": []
+	},
+	"cask": {
+		"name": "Homebrew Cask",
+		"id": "cask",
+		"packages": [
+			{
+				"id": "firefox",
+				"name": "firefox",
+				"installed_version": null,
+				"latest_version": "139.0"
+			}
+		],
+		"errors": ["\nCask 'dropbox' definition is invalid."]
+	},
+	"npm": {
+		"name": "Node's npm",
+		"id": "npm",
+		"packages": [
+			{
+				"id": "npm",
+				"name": "npm",
+				"installed_version": "11.3.0",
+				"latest_version": "11.4.1"
+			}
+		],
+		"errors": []
+	}
 }

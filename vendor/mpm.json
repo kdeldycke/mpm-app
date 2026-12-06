@@ -1,14 +1,14 @@
 {
-  "binaries": {
-    "arm64": {
-      "asset": "mpm-6.5.1-macos-arm64.bin",
-      "sha256": "77594dc1060ae03cc418e02bab05324f4fa008dd8a2453890b02c0f8f763dbef"
-    },
-    "x64": {
-      "asset": "mpm-6.5.1-macos-x64.bin",
-      "sha256": "69343afd6670be94d31ce3a75a0ab3095eb95c8d2f5817300e3400f3fbba5477"
-    }
-  },
-  "repository": "kdeldycke/meta-package-manager",
-  "version": "6.5.1"
+	"binaries": {
+		"arm64": {
+			"asset": "mpm-6.5.1-macos-arm64.bin",
+			"sha256": "77594dc1060ae03cc418e02bab05324f4fa008dd8a2453890b02c0f8f763dbef"
+		},
+		"x64": {
+			"asset": "mpm-6.5.1-macos-x64.bin",
+			"sha256": "69343afd6670be94d31ce3a75a0ab3095eb95c8d2f5817300e3400f3fbba5477"
+		}
+	},
+	"repository": "kdeldycke/meta-package-manager",
+	"version": "6.5.1"
 }

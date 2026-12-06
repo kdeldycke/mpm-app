@@ -1,57 +1,57 @@
 {
-  "brew": {
-    "name": "Homebrew Formulae",
-    "id": "brew",
-    "supported": true,
-    "cli_path": "/opt/homebrew/bin/brew",
-    "executable": true,
-    "version": "6.0.1-20-gc20ffd4",
-    "fresh": true,
-    "available": true,
-    "errors": []
-  },
-  "cask": {
-    "name": "Homebrew Cask",
-    "id": "cask",
-    "supported": true,
-    "cli_path": "/opt/homebrew/bin/brew",
-    "executable": true,
-    "version": "6.0.1-20-gc20ffd4",
-    "fresh": true,
-    "available": true,
-    "errors": []
-  },
-  "composer": {
-    "name": "PHP's Composer",
-    "id": "composer",
-    "supported": true,
-    "cli_path": null,
-    "executable": false,
-    "version": null,
-    "fresh": false,
-    "available": false,
-    "errors": []
-  },
-  "gem": {
-    "name": "Ruby Gems",
-    "id": "gem",
-    "supported": true,
-    "cli_path": "/usr/bin/gem",
-    "executable": true,
-    "version": "3.4.5",
-    "fresh": true,
-    "available": true,
-    "errors": []
-  },
-  "mas": {
-    "name": "Mac AppStore",
-    "id": "mas",
-    "supported": true,
-    "cli_path": "/opt/homebrew/bin/mas",
-    "executable": true,
-    "version": "7.0.0",
-    "fresh": true,
-    "available": true,
-    "errors": []
-  }
+	"brew": {
+		"name": "Homebrew Formulae",
+		"id": "brew",
+		"supported": true,
+		"cli_path": "/opt/homebrew/bin/brew",
+		"executable": true,
+		"version": "6.0.1-20-gc20ffd4",
+		"fresh": true,
+		"available": true,
+		"errors": []
+	},
+	"cask": {
+		"name": "Homebrew Cask",
+		"id": "cask",
+		"supported": true,
+		"cli_path": "/opt/homebrew/bin/brew",
+		"executable": true,
+		"version": "6.0.1-20-gc20ffd4",
+		"fresh": true,
+		"available": true,
+		"errors": []
+	},
+	"composer": {
+		"name": "PHP's Composer",
+		"id": "composer",
+		"supported": true,
+		"cli_path": null,
+		"executable": false,
+		"version": null,
+		"fresh": false,
+		"available": false,
+		"errors": []
+	},
+	"gem": {
+		"name": "Ruby Gems",
+		"id": "gem",
+		"supported": true,
+		"cli_path": "/usr/bin/gem",
+		"executable": true,
+		"version": "3.4.5",
+		"fresh": true,
+		"available": true,
+		"errors": []
+	},
+	"mas": {
+		"name": "Mac AppStore",
+		"id": "mas",
+		"supported": true,
+		"cli_path": "/opt/homebrew/bin/mas",
+		"executable": true,
+		"version": "7.0.0",
+		"fresh": true,
+		"available": true,
+		"errors": []
+	}
 }
