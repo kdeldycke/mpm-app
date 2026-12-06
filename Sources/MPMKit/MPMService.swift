@@ -26,9 +26,16 @@ public actor MPMService {
     public static let readTimeout: TimeInterval = 900
     public static let quickTimeout: TimeInterval = 120
 
+    /// First mpm release accepting `--shell-env`, which makes mpm adopt the
+    /// environment of the login shell itself, `.zshrc` included, before it
+    /// looks for managers. The `PathResolver` merge stays as the fallback for
+    /// an older binary, which rejects the option as unknown.
+    public static let shellEnvMinimumVersion = [8, 0, 0]
+
     public let binary: URL
     private let queue = SerialTaskQueue()
     private var cachedEnvironment: [String: String]?
+    private var cachedShellEnvFlags: [String]?
 
     public init(binary: URL) {
         self.binary = binary
@@ -57,7 +64,7 @@ public actor MPMService {
     /// Human-typeable form of an invocation, with internal flags hidden
     /// (command transparency, minus the noise).
     public nonisolated static func displayCommand(_ arguments: [String]) -> String {
-        let internalFlags: Set<String> = ["--no-color"]
+        let internalFlags: Set<String> = ["--no-color", "--shell-env"]
         return (["mpm"] + arguments.filter { !internalFlags.contains($0) })
             .joined(separator: " ")
     }
@@ -88,6 +95,31 @@ public actor MPMService {
         return candidate.trimmingCharacters(in: CharacterSet(charactersIn: "."))
     }
 
+    /// Whether a parsed `mpm --version` answer is recent enough for
+    /// `--shell-env`. Numeric components only, missing ones read as zero.
+    public nonisolated static func supportsShellEnv(version: String) -> Bool {
+        let components = version.split(separator: ".").map { Int($0) ?? 0 }
+        for (index, minimum) in shellEnvMinimumVersion.enumerated() {
+            let component = index < components.count ? components[index] : 0
+            if component != minimum {
+                return component > minimum
+            }
+        }
+        return true
+    }
+
+    /// `--shell-env` when the vendored binary accepts it, nothing otherwise.
+    /// Probed once per service, through the version call.
+    private func shellEnvFlags() async -> [String] {
+        if let cachedShellEnvFlags {
+            return cachedShellEnvFlags
+        }
+        let version = try? await version()
+        let flags = version.map { Self.supportsShellEnv(version: $0) ? ["--shell-env"] : [] } ?? []
+        cachedShellEnvFlags = flags
+        return flags
+    }
+
     // MARK: Read operations.
 
     public func version() async throws -> String {
@@ -100,7 +132,7 @@ public actor MPMService {
 
     public func managers() async throws -> [ManagerInfo] {
         let result = try await run(
-            ["--no-color", "--verbosity", "ERROR", "--table-format", "json", "managers"],
+            ["--no-color"] + shellEnvFlags() + ["--verbosity", "ERROR", "--table-format", "json", "managers"],
             timeout: Self.readTimeout
         )
         return try ManagerInfo.decodeInventory(result.stdout)
@@ -112,12 +144,12 @@ public actor MPMService {
         if syncFirst {
             // A sync failure must not block the outdated listing.
             _ = try? await run(
-                ["--no-color", "--verbosity", "ERROR"] + selectors + ["sync"],
+                ["--no-color"] + shellEnvFlags() + ["--verbosity", "ERROR"] + selectors + ["sync"],
                 timeout: Self.readTimeout
             )
         }
         let result = try await run(
-            ["--no-color", "--verbosity", "ERROR", "--table-format", "json"] + selectors + ["outdated"],
+            ["--no-color"] + shellEnvFlags() + ["--verbosity", "ERROR", "--table-format", "json"] + selectors + ["outdated"],
             timeout: Self.readTimeout
         )
         guard !result.stdout.isEmpty else {
@@ -155,6 +187,7 @@ public actor MPMService {
     ) async throws {
         let environment = environment()
         let binary = binary
+        let arguments = await shellEnvFlags() + arguments
         try await queue.enqueue {
             for try await line in ProcessRunner.stream(
                 executable: binary,
