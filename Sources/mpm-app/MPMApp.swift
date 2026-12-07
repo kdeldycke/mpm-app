@@ -59,6 +59,7 @@ struct MPMApp: App {
             MenuBarLabel(
                 snapshot: store.snapshot,
                 isRefreshing: store.isRefreshing,
+                isUpgrading: store.isUpgradingAnything,
                 hasError: store.lastRefreshError != nil || (store.snapshot?.totalErrors ?? 0) > 0
             )
         }

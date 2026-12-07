@@ -6,6 +6,8 @@ import SwiftUI
 struct MenuBarLabel: View {
     let snapshot: OutdatedSnapshot?
     let isRefreshing: Bool
+    /// An upgrade runs, in the panel or in Terminal.
+    let isUpgrading: Bool
     let hasError: Bool
 
     var body: some View {
@@ -26,6 +28,9 @@ struct MenuBarLabel: View {
     }
 
     private var symbolName: String {
+        if isUpgrading {
+            return "arrow.up.circle"
+        }
         if isRefreshing {
             return "shippingbox.circle"
         }
@@ -39,6 +44,9 @@ struct MenuBarLabel: View {
     }
 
     private var accessibilityText: String {
+        if isUpgrading {
+            return "mpm, upgrading packages"
+        }
         if isRefreshing {
             return "mpm, checking for outdated packages"
         }

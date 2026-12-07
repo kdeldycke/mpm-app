@@ -27,6 +27,10 @@ final class AppStore {
     /// Start of the last check, successful or not.
     @ObservationIgnored private var lastAttempt: Date?
     @ObservationIgnored private var consumeTask: Task<Void, Never>?
+    /// The upgrades running in Terminal, by the marker file that their script
+    /// deletes when mpm exits.
+    private(set) var terminalJobs: [URL: UpgradeTarget] = [:]
+    @ObservationIgnored private var terminalPoll: Timer?
     @ObservationIgnored private var observerTokens: [Any] = []
 
     init() {
@@ -122,13 +126,18 @@ final class AppStore {
         )
     }
 
-    /// Whether the panel runs the upgrade of this target right now. An
-    /// upgrade that runs in Terminal reports nothing back to the app.
+    /// Whether the upgrade of this target runs right now, in the panel or in
+    /// Terminal.
     func isUpgrading(_ target: UpgradeTarget) -> Bool {
-        guard let activeJob, activeJob.isRunning else {
-            return false
+        if let activeJob, activeJob.isRunning, activeJob.target == target {
+            return true
         }
-        return activeJob.target == target
+        return terminalJobs.values.contains(target)
+    }
+
+    /// Whether any upgrade runs right now, in the panel or in Terminal.
+    var isUpgradingAnything: Bool {
+        activeJob?.isRunning == true || !terminalJobs.isEmpty
     }
 
     /// The command line of an upgrade, as the panel shows it.
@@ -163,7 +172,7 @@ final class AppStore {
     private func launchUpgrade(title: String, arguments: [String], target: UpgradeTarget) {
         let arguments = cooldownFlags() + arguments
         if upgradesInTerminal {
-            openInTerminal(arguments: arguments)
+            openInTerminal(arguments: arguments, target: target)
         } else {
             startJob(title: title, arguments: arguments, target: target)
         }
@@ -172,7 +181,12 @@ final class AppStore {
     /// Runs an upgrade in a new Terminal window, through a `.command` file
     /// that Terminal opens. No Automation permission is needed, unlike a
     /// script that drives Terminal. The file deletes itself when it starts.
-    private func openInTerminal(arguments: [String]) {
+    ///
+    /// A marker file stands for the running upgrade: the app creates it, and
+    /// the script deletes it once mpm exits, or when its window closes. The
+    /// app polls it to show the upgrade as running, then checks again for
+    /// outdated packages.
+    private func openInTerminal(arguments: [String], target: UpgradeTarget) {
         guard let binaryPath else {
             return
         }
@@ -180,29 +194,69 @@ final class AppStore {
         let visible = arguments.filter { $0 != "--no-color" }
         let shellEnv = mpmVersion.map(MPMService.supportsShellEnv(version:)) == true ? ["--shell-env"] : []
         let command = ([binaryPath] + shellEnv + visible).map(Self.shellQuoted).joined(separator: " ")
+        let id = UUID().uuidString
+        let marker = FileManager.default.temporaryDirectory.appendingPathComponent("mpm-upgrade-\(id).running")
+        let removeMarker = "rm -f -- \(Self.shellQuoted(marker.path))"
         // The script waits for a key before it ends: a Terminal profile set to
         // close the window when the shell exits cleanly would otherwise take
         // the output away as soon as mpm succeeds.
         let script = """
         #!/bin/zsh
         rm -f -- "$0"
+        trap \(Self.shellQuoted(removeMarker)) EXIT HUP INT TERM
         print -r -- \(Self.shellQuoted("$ " + MPMService.displayCommand(arguments)))
         \(command)
         exit_code=$?
+        \(removeMarker)
         print
         print -r -- "mpm exited with code $exit_code. Press any key to close this window."
         read -sk1
         exit $exit_code
 
         """
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mpm-upgrade-\(UUID().uuidString).command")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mpm-upgrade-\(id).command")
         do {
             try script.write(to: url, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            FileManager.default.createFile(atPath: marker.path, contents: nil)
             NSWorkspace.shared.open(url)
+            trackTerminalJob(marker: marker, target: target)
         } catch {
             lastRefreshError = "Could not open the upgrade in Terminal: \(error.localizedDescription)"
+        }
+    }
+
+    private func trackTerminalJob(marker: URL, target: UpgradeTarget) {
+        terminalJobs[marker] = target
+        guard terminalPoll == nil else {
+            return
+        }
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.pollTerminalJobs()
+            }
+        }
+        // .common mode: keep firing while menus and panels are open.
+        RunLoop.main.add(timer, forMode: .common)
+        terminalPoll = timer
+    }
+
+    /// Forgets the Terminal upgrades whose marker is gone, then checks again
+    /// for outdated packages, without the redundant sync.
+    private func pollTerminalJobs() {
+        let finished = terminalJobs.keys.filter { !FileManager.default.fileExists(atPath: $0.path) }
+        guard !finished.isEmpty else {
+            return
+        }
+        for marker in finished {
+            terminalJobs[marker] = nil
+        }
+        if terminalJobs.isEmpty {
+            terminalPoll?.invalidate()
+            terminalPoll = nil
+        }
+        Task {
+            await refresh(syncFirst: false)
         }
     }
 
