@@ -5,8 +5,8 @@
 # <xbar.author.github>kdeldycke</xbar.author.github>
 # <xbar.desc>List outdated packages and manage upgrades.</xbar.desc>
 # <xbar.dependencies>python,mpm</xbar.dependencies>
-# <xbar.image>https://raw.githubusercontent.com/kdeldycke/meta-package-manager/refs/heads/main/docs/assets/xbar-grouped-table-rendering-light.png</xbar.image>
-# <xbar.abouturl>https://mpm.run/bar-plugin/</xbar.abouturl>
+# <xbar.image>https://raw.githubusercontent.com/kdeldycke/mpm-app/refs/heads/main/docs/assets/xbar-grouped-table-rendering-light.png</xbar.image>
+# <xbar.abouturl>https://mpm.run/app/bar-plugin/</xbar.abouturl>
 # XXX SwiftBar requires quotes around a default value. Xbar accepts them and removes
 # them. Without the quotes, SwiftBar ignores the variable and never shows it in its
 # settings UI.
@@ -134,7 +134,7 @@ INSTALL_DOCS_URL = "https://mpm.run/install/"
 package, Homebrew or a standalone binary also install `mpm`.
 """
 
-PLUGIN_DOCS_URL = "https://mpm.run/bar-plugin/"
+PLUGIN_DOCS_URL = "https://mpm.run/app/bar-plugin/"
 """Documentation of this plugin, linked from the About submenu.
 
 This is the same address as the one in the `<xbar.abouturl>` header. The host

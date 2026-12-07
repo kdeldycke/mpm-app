@@ -2,7 +2,7 @@
 
 The Meta Package Manager project is actively maintaining a plugin that is both compatible with [SwiftBar](https://github.com/swiftbar/SwiftBar) and [Xbar](https://github.com/matryer/xbar).
 
-The plugin is written in Python and is a small wrapper around the `mpm` CLI: the menu it puts in the macOS menu bar lists the outdated packages `mpm outdated` reports across every package manager on the system, and upgrades them one by one or per manager. `mpm` `5.0.0` or newer is required, and is installed separately: see [its installation page](https://mpm.run/install/).
+The plugin is written in Python and is a small wrapper around the `mpm` CLI: the menu it puts in the macOS menu bar lists the outdated packages `mpm outdated` reports across every package manager on the system, and upgrades them one by one or per manager. `mpm` `6.4.0` or newer is required, and is installed separately: see [its installation page](https://mpm.run/install/).
 
 Each outdated package carries its version diff colored with the same convention as `mpm outdated`: unchanged prefix in gray, installed-version suffix in red, latest-version suffix in green. SwiftBar renders the colors natively (package lines carry the `ansi=true` parameter); Xbar strips the color codes and shows plain text. On the translucent menus of recent macOS releases the suffixes adapt to the menu appearance, since the default system colors lose contrast against the material: a light menu darkens both suffixes, and a dark menu brightens the green.
 
@@ -216,16 +216,9 @@ Each layout is captured in both system appearances, and the tabs are synchronize
 `````
 ``````
 
-## Location
+## Installation
 
-Once `mpm` is installed on your system, the plugin ships with it and its path is printed by the dedicated `--bar-plugin-path` option:
-
-```shell-session
-$ mpm --bar-plugin-path
-~/Library/Python/3.11/lib/python/site-packages/meta_package_manager/bar_plugin.py
-```
-
-Symlinking that path into the host's plugin folder is what keeps the menu on the latest plugin: every `mpm` upgrade is then picked up. That is [how my dotfiles install it](https://github.com/kdeldycke/dotfiles/blob/8e1fa1f8223e9a1c2cbaef8286480d2b148ead23/install.sh#L341-L357).
+The plugin is one file, [`bar-plugin/bar_plugin.py`](https://github.com/kdeldycke/mpm-app/blob/main/bar-plugin/bar_plugin.py) in this repository. Download it from the `main` branch into the plugin folder of the host, as `meta_package_manager.7h.py`: the `7h` in the name makes the host run it every 7 hours. To update the plugin, run the same commands again.
 
 Where that folder is, and how it is set, differs between the two hosts:
 
@@ -240,7 +233,8 @@ SwiftBar has no default plugin folder: it asks for one on first launch, then imp
 
 ```shell-session
 $ mkdir -p ~/.swiftbar
-$ ln -sf "$(mpm --bar-plugin-path)" ~/.swiftbar/meta_package_manager.7h.py
+$ curl --fail --location --output ~/.swiftbar/meta_package_manager.7h.py https://raw.githubusercontent.com/kdeldycke/mpm-app/main/bar-plugin/bar_plugin.py
+$ chmod +x ~/.swiftbar/meta_package_manager.7h.py
 ```
 
 SwiftBar's folder picker hides dotted folders, so point the app at it either by typing the path into that picker, or by writing the preference by hand. A running SwiftBar rewrites its preferences from memory when it quits, so that write only sticks while the app is stopped:
@@ -266,19 +260,28 @@ Do not use `~/Library/Application Support/SwiftBar/Plugins`, tempting as the nam
 Xbar's plugin folder is fixed at `~/Library/Application Support/xbar/plugins`:
 
 ```shell-session
-$ ln -sf "$(mpm --bar-plugin-path)" "${HOME}/Library/Application Support/xbar/plugins/meta_package_manager.7h.py"
+$ curl --fail --location --output "${HOME}/Library/Application Support/xbar/plugins/meta_package_manager.7h.py" https://raw.githubusercontent.com/kdeldycke/mpm-app/main/bar-plugin/bar_plugin.py
+$ chmod +x "${HOME}/Library/Application Support/xbar/plugins/meta_package_manager.7h.py"
 ```
 
-A copy of the latest stable release is also [published on the Xbar website](https://xbarapp.com/docs/plugins/Dev/meta_package_manager.7h.py.html) and in its [plugin repository](https://github.com/matryer/xbar-plugins/blob/master/Dev/meta_package_manager.7h.py), so it can be installed from Xbar's own plugin browser. That copy is only refreshed on `mpm` releases, so it lags behind the symlink above.
+A copy is also [published on the Xbar website](https://xbarapp.com/docs/plugins/Dev/meta_package_manager.7h.py.html) and in its [plugin repository](https://github.com/matryer/xbar-plugins/blob/master/Dev/meta_package_manager.7h.py), so it can be installed from Xbar's own plugin browser. That copy is refreshed by hand, as the [release process](#release-process) below says, so it lags behind the download above.
 ````
 
 `````
 
+```{note}
+Meta Package Manager `8.3.1` and older ship the previous copy of this plugin, at the path that `mpm --bar-plugin-path` prints. That copy is deprecated: replace a symlink to it with the download above.
+```
+
 ## Which `mpm` the plugin runs
 
-The plugin prefers the `mpm` it is part of. It ships inside the package, so it walks back up its own folders to the installation that carries it, and runs that one: the version it was released with, whose dependencies are already resolved. The symlink above is followed to get there, or the walk would scan the host's plugin folder and find nothing.
+The plugin looks for `mpm` in three places, in this order:
 
-Failing that, it falls back to an `mpm` on the `PATH`, then to the module under the interpreter running the plugin, and under `python3`. Every candidate is run before it is ranked, so an unusable one is skipped instead of being picked.
+1. A project that holds the plugin file: a folder with a `uv.lock` or a `poetry.lock`, from the folder of the file up to the home folder. A symlink is followed first, so a checkout of this repository runs the `mpm` that its `bar-plugin/uv.lock` pins.
+2. The `mpm` on the `PATH`.
+3. The `meta_package_manager` module, under the interpreter that runs the plugin, then under `python3`.
+
+Every candidate is run before it is ranked, so an unusable one is skipped instead of being picked. The plugin then takes a candidate that runs, at the required version or newer, and the newest of them. Between two equal candidates, the order above decides.
 
 The menu answers that in place, in its *About* row. The plugin and the `mpm` it resolved are installed separately, so a bug report needs both: a plugin file copied into the host's folder stays at the version it was copied at while `mpm` moves under it.
 
@@ -309,7 +312,7 @@ When no candidate answers, or the one that answers is older than the version the
 To see every candidate it considered, and not the winner alone, ask the plugin. It prints each one it found, in the order it ranked them, with the version it answered and the error it failed with:
 
 ```shell-session
-$ python3 "$(mpm --bar-plugin-path)" --search-mpm
+$ python3 ~/.swiftbar/meta_package_manager.7h.py --search-mpm
 ```
 
 ## The `PATH` the menu sees
@@ -346,11 +349,15 @@ Every macOS still receiving security updates answers `3.9.6`. Monterey is the on
 
 ## Development workflow
 
-Active development of the plugin is happening here, as a side-project of {command}`mpm` itself.
+The plugin lives in the [`bar-plugin/`](https://github.com/kdeldycke/mpm-app/tree/main/bar-plugin) folder of this repository, with its tests and the tool that captures its screenshots. It moved here from Meta Package Manager, where it shipped inside the `mpm` package.
 
-Releases of the plugin are synchronized with the package. Both share the exact same version to simplify management. This explains why the plugin can appear to jump ahead a couple of major/minor versions while providing tiny or no changes at all.
+To run a checkout as the installed plugin, symlink its file into the plugin folder of the host, from the root of the checkout. The plugin then runs the `mpm` that `bar-plugin/uv.lock` pins:
 
-If the plugin has been changed between releases, a [copy of the plugin is pushed](https://github.com/matryer/xbar-plugins/pulls?q=is%3Apr%20%22Meta%20Package%20Manager%22) under the name `meta_package_manager.7h.py`, to the [official Xbar plugin repository](https://github.com/matryer/xbar-plugins/blob/master/Dev/meta_package_manager.7h.py).
+```shell-session
+$ ln -sf "${PWD}/bar-plugin/bar_plugin.py" ~/.swiftbar/meta_package_manager.7h.py
+```
+
+When the plugin changes, a [copy of it is pushed](https://github.com/matryer/xbar-plugins/pulls?q=is%3Apr%20%22Meta%20Package%20Manager%22) under the name `meta_package_manager.7h.py`, to the [official Xbar plugin repository](https://github.com/matryer/xbar-plugins/blob/master/Dev/meta_package_manager.7h.py).
 
 ## Release process
 
@@ -370,11 +377,10 @@ If the plugin has been changed between releases, a [copy of the plugin is pushed
    $ git checkout "meta-package-manager-v8.3.0"
    ```
 
-4. Replace existing copy of the plugin with the latest tagged version:
+4. Replace the existing copy of the plugin with the one of the `main` branch:
 
    ```shell-session
-   $ wget https://raw.githubusercontent.com/kdeldycke/meta-package-manager/v8.3.0/meta_package_manager/bar_plugin.py
-   $ mv ./bar_plugin.py ./Dev/meta_package_manager.7h.py
+   $ curl --fail --location --output ./Dev/meta_package_manager.7h.py https://raw.githubusercontent.com/kdeldycke/mpm-app/main/bar-plugin/bar_plugin.py
    $ chmod 755 ./Dev/meta_package_manager.7h.py
    ```
 
