@@ -38,6 +38,7 @@ struct PanelView: View {
         // A panel opens with the keyboard focus on its first control, the
         // refresh button: like a menu, it draws no focus ring.
         .focusEffectDisabled()
+        .background(PanelWindowAnchor())
     }
 
     private var header: some View {
@@ -501,6 +502,69 @@ struct IdealSizeLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+/// Keeps the window of the panel hanging from the menu bar when its content
+/// changes height.
+///
+/// `MenuBarExtra` resizes its window to the content, but keeps the bottom edge
+/// in place, the way AppKit resizes a window. When the content shrinks, as when
+/// the console of an upgrade closes or its log folds, the panel drops away from
+/// the menu bar and leaves a gap above it. This puts the top edge back where it
+/// was when the panel opened.
+struct PanelWindowAnchor: NSViewRepresentable {
+    func makeNSView(context: Context) -> AnchorView {
+        AnchorView()
+    }
+
+    func updateNSView(_ view: AnchorView, context: Context) {}
+
+    final class AnchorView: NSView {
+        /// The top edge of the open panel, `nil` while it is closed: the
+        /// panel opens at a new place, which must not be overridden.
+        private var top: CGFloat?
+        private var observers: [NSObjectProtocol] = []
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            top = nil
+            guard let window else {
+                return
+            }
+            let center = NotificationCenter.default
+            // The panel becomes key once `MenuBarExtra` placed it under its item.
+            observers.append(center.addObserver(
+                forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.top = self?.window?.frame.maxY
+                }
+            })
+            observers.append(center.addObserver(
+                forName: NSWindow.didResignKeyNotification, object: window, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.top = nil
+                }
+            })
+            observers.append(center.addObserver(
+                forName: NSWindow.didResizeNotification, object: window, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.keepTop()
+                }
+            })
+        }
+
+        private func keepTop() {
+            guard let window, let top, abs(window.frame.maxY - top) > 0.5 else {
+                return
+            }
+            window.setFrameOrigin(NSPoint(x: window.frame.minX, y: top - window.frame.height))
+        }
     }
 }
 
