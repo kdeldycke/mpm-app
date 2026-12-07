@@ -136,13 +136,13 @@ struct SettingsView: View {
     /// mpm looks for one.
     @ViewBuilder
     private var configurationRow: some View {
-        LabeledContent("mpm configuration") {
+        LabeledContent {
             if let configuration = store.mpmConfiguration {
                 if let file = configuration.file {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(file.lastPathComponent)
+                        Text((file.path as NSString).abbreviatingWithTildeInPath)
+                            .multilineTextAlignment(.trailing)
                             .textSelection(.enabled)
-                            .help(file.path)
                         Button {
                             NSWorkspace.shared.open(file)
                         } label: {
@@ -158,17 +158,32 @@ struct SettingsView: View {
                         .buttonStyle(.borderless)
                         .help("Show in Finder")
                     }
-                } else {
-                    Text("No file")
+                } else if let folder = configuration.searchFolder {
+                    Text("None in \((folder.path as NSString).abbreviatingWithTildeInPath)")
+                        .multilineTextAlignment(.trailing)
                         .foregroundStyle(.secondary)
-                        .help(configuration.searchFolder.map { "mpm looks for one in \($0.path)" } ?? "")
+                        .textSelection(.enabled)
+                } else {
+                    Text("None")
+                        .foregroundStyle(.secondary)
                 }
             } else {
                 Text("Unknown")
                     .foregroundStyle(.secondary)
             }
+        } label: {
+            HStack(spacing: 6) {
+                Text("mpm configuration")
+                Link(destination: Self.configurationPage) {
+                    Image(systemName: "info.circle")
+                }
+                .help("The configuration page of the mpm documentation")
+            }
         }
     }
+
+    /// Where the mpm documentation describes its configuration file.
+    private static let configurationPage = URL(string: "https://mpm.run/configuration/")!
 
     // MARK: Manager selection.
 
