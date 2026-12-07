@@ -10,6 +10,7 @@ hide-toc: true
 :maxdepth: 2
 :hidden:
 install
+bar-plugin
 ```
 
 ```{toctree}

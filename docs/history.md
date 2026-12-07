@@ -6,4 +6,4 @@ The plugin is a Python script that Xbar or SwiftBar runs on a schedule. It print
 
 mpm.app recreates that menu as a native app. It bundles its own `mpm` binary, so it needs no Xbar, no SwiftBar and no Python installation.
 
-The plugin also lives in this repository, in [`bar-plugin/`](https://github.com/kdeldycke/mpm-app/tree/main/bar-plugin), with its tests, its documentation and the tool that captures its screenshots. Meta Package Manager ships its own copy too.
+The plugin also lives in this repository, in [`bar-plugin/`](https://github.com/kdeldycke/mpm-app/tree/main/bar-plugin), with its tests and the tool that captures its screenshots. Its documentation is the [bar plugin page](bar-plugin.md). Meta Package Manager ships its own copy too.

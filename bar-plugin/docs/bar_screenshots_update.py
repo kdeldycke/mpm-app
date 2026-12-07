@@ -78,7 +78,10 @@ FIXTURE = PROJECT_ROOT / "docs" / "outdated-sample.json"
 inventory and a reader comparing the two pages sees the same packages.
 """
 
-ASSET_DIR = PROJECT_ROOT / "docs" / "assets"
+ASSET_DIR = PROJECT_ROOT.parent / "docs" / "assets"
+"""The assets of the documentation site, beside `bar-plugin.md`, the page that
+shows the captures.
+"""
 
 PLUGIN_SOURCE = PROJECT_ROOT / "meta_package_manager" / "bar_plugin.py"
 """The plugin, planted into each host's folder as it ships.
