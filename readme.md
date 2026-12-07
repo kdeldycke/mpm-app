@@ -2,7 +2,7 @@
 
 A native macOS menubar app for [Meta Package Manager](https://github.com/kdeldycke/meta-package-manager): outdated packages from every package manager on your system, one click away.
 
-mpm.app vendors the standalone `mpm` binary (pinned in [`vendor/mpm.json`](vendor/mpm.json)).
+mpm.app vendors the standalone `mpm` binary (pinned in [`vendor/mpm.json`](https://github.com/kdeldycke/mpm-app/blob/main/vendor/mpm.json)).
 
 Status: pre-alpha playground.
 

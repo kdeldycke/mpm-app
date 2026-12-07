@@ -1,4 +1,4 @@
-# Installation
+# {octicon}`download` Installation
 
 mpm.app runs on Apple silicon Macs with macOS 14 (Sonoma) or later. It bundles its own `mpm`, so it needs no other installation.
 
@@ -41,4 +41,4 @@ The app is ad-hoc signed and not notarized yet, so macOS refuses to open it the 
 
 ## From source
 
-See the *Development* section of the [readme](../readme.md).
+See the [*Development* section of the readme](https://github.com/kdeldycke/mpm-app#development).

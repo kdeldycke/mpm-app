@@ -1,3 +1,49 @@
+# repomatic builds the Sphinx site of a Python project only, and a `[project]`
+# table is what makes one. `[tool.uv] package = false` keeps it a virtual
+# project: it carries the documentation dependencies, and nothing builds it.
+[project]
+name = "mpm-app"
+# The app takes its version from the release tag, in tools/package.sh: this
+# placeholder only satisfies PEP 621.
+version = "0.0.0"
+description = "Native macOS menu bar app for Meta Package Manager."
+authors = [ { name = "Kevin Deldycke" } ]
+requires-python = ">=3.11"
+classifiers = [
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+]
+urls.Documentation = "https://mpm.run/app/"
+urls.Repository = "https://github.com/kdeldycke/mpm-app"
+
+[dependency-groups]
+docs = [
+  # click-extra 10.2 is the first release whose `click_extra.sphinx` signs the
+  # github.com requests of the linkcheck builder with `GITHUB_TOKEN`.
+  "click-extra[sphinx]>=10.2",
+  # docs/conf.py imports `is_github_ci` from it.
+  "extra-platforms",
+  # furo 2025.12.19 is the first release that accepts Sphinx 9 (`sphinx<10`);
+  # 2025.09.25 caps it below 9, which the lock cannot satisfy.
+  "furo>=2025.12.19",
+  # myst-parser 5.2 added the "docutils" heading slug preset that docs/conf.py
+  # sets: 5.1 reads it as an import path and fails the build.
+  "myst-parser>=5.2",
+  "sphinx",
+  # sphinx-copybutton 0.5.1 excludes the `.gp` prompt class by default, so the
+  # prompt pattern of docs/conf.py finds no prompt and a copy keeps the output
+  # lines. 0.5.2 dropped that default.
+  "sphinx-copybutton>=0.5.2",
+  "sphinx-design",
+  # sphinxext-opengraph 0.11.0 escapes the reserved HTML characters of
+  # `og:description`; 0.13.0 is the first release built against Sphinx 8.
+  "sphinxext-opengraph>=0.13",
+]
+
 [tool.uv]
 required-version = ">=0.12.22"
 exclude-newer = "1 week"
@@ -6,6 +52,7 @@ exclude-newer = "1 week"
 # 2026-12-08. Remove the entry after that date, or its fixed cutoff holds `ty`
 # back from every later release.
 exclude-newer-package = { ty = "2026-12-03T00:00:00Z" }
+package = false
 
 [tool.repomatic]
 # A Swift package: its tests depend on the SwiftPM manifest, the sources and the
@@ -47,3 +94,10 @@ dist/
 # mpm binaries that tools/vendor_mpm.py downloads.
 vendor/bin/
 '''
+# Publish the site to the Cloudflare Pages project named after the repository.
+# mpm.run serves it under `/app/`, beside the documentation of the mpm CLI.
+site.deploy = "cloudflare-pages"
+# Publish every page as `<name>/index.html`, like the rest of mpm.run, so the
+# site serves `/app/install/` instead of `/app/install.html`.
+sphinx.builder = "dirhtml"
+sphinx.fail-on-warning = true

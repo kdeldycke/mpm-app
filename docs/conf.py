@@ -1,0 +1,164 @@
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+from extra_platforms import is_github_ci
+
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from sphinx.application import Sphinx
+
+project_path = Path(__file__).parent.parent.resolve()
+
+# Fetch general information about the project from pyproject.toml.
+toml_path = project_path / "pyproject.toml"
+toml_config = tomllib.loads(toml_path.read_text(encoding="UTF-8"))
+
+# Redistribute pyproject.toml config to Sphinx.
+project_id = toml_config["project"]["name"]
+author = ", ".join(a["name"] for a in toml_config["project"]["authors"])
+
+# Canonical origin of the published site, read from the one place that declares
+# it. mpm.run serves this tree under `/app/`, beside the documentation of the
+# mpm CLI at its root. The trailing slash is mandatory: Sphinx joins page paths
+# onto this verbatim to build each `<link rel="canonical">`.
+docs_site_url = toml_config["project"]["urls"]["Documentation"].rstrip("/") + "/"
+
+# The name of the app, which a title-cased project ID would spell `Mpm App`.
+project = "mpm.app"
+
+# GitHub account owning the project. Factored out so a rename touches one line
+# instead of every URL built from it below.
+github_user = "kdeldycke"
+
+# Addons.
+extensions = [
+    "sphinx.ext.autosectionlabel",
+    # Adds a copy button to code blocks.
+    "sphinx_copybutton",
+    # Renders the `{octicon}` roles of the page titles.
+    "sphinx_design",
+    "sphinxext.opengraph",
+    "myst_parser",
+    "click_extra.sphinx",
+]
+
+# Register every heading as a resolvable cross-reference target, so the build
+# resolves each authored `[text](#anchor)` and `[text](page.md#anchor)` link.
+# The slug function is myst-parser's `docutils` preset, which returns the IDs of
+# docutils' `make_id`, so an authored anchor is the same string as the section ID
+# the page publishes.
+myst_heading_anchors = 6
+myst_heading_slug_func = "docutils"
+
+# Fail the build on a fragment link that lands nowhere. myst-parser logs a
+# `myst.xref_missing` warning for a link it cannot place, and ships the link as
+# written anyway. CI fails on every warning through `[tool.repomatic]
+# sphinx.fail-on-warning`, so this list is what still fails a local build run
+# without `--fail-on-warning`.
+click_extra_fail_on_warnings = ["myst.xref_missing"]
+
+exclude_patterns = ["_build", "_linkcheck", "html", "Thumbs.db", ".DS_Store"]
+
+nitpicky = True
+
+# Prefix document path to section labels, to use:
+# `path/to/file:heading` instead of just `heading`.
+autosectionlabel_prefix_document = True
+
+# Where these pages are published, which is what makes Sphinx emit a
+# `<link rel="canonical">` on each one. The Cloudflare Pages project serves the
+# same pages from its own `pages.dev` host, and the canonical tag tells a
+# crawler that mpm.run is the real one.
+html_baseurl = docs_site_url
+
+# Theme config.
+html_theme = "furo"
+html_title = project
+html_theme_options = {
+    # Activates edit links.
+    "source_repository": f"https://github.com/{github_user}/{project_id}",
+    "source_branch": "main",
+    "source_directory": "docs/",
+}
+
+# Linkcheck configuration.
+# GitHub renders issue comments, README tab anchors and blob line anchors with
+# JavaScript, so the linkcheck builder cannot find them in the static HTML:
+# skip anchor checks for the whole host instead of stacking per-anchor patterns.
+linkcheck_anchors_ignore_for_url = [
+    r"https://github\.com/",
+]
+
+# Some links time out the linkcheck bot intermittently: retry before reporting
+# them as broken.
+linkcheck_retries = 3
+
+# OpenGraph / social previews.
+# Absolute base URL for OpenGraph, so the `og:url` a crawler gets names the same
+# host as the canonical link beside it.
+ogp_site_url = docs_site_url
+
+# Footer content.
+html_last_updated_fmt = "%Y-%m-%d"
+copyright = f"{author} and contributors"
+html_show_sphinx = False
+
+# Do not publish a copy of every source document under `_sources/`. Nothing links
+# to it, and the sources are the repository. Both settings are named because
+# they gate different halves of the feature, `html_copy_source` the files and
+# `html_show_sourcelink` the link.
+html_copy_source = False
+html_show_sourcelink = False
+
+# Copied verbatim to the root of the build, which is the directory
+# `wrangler pages deploy` uploads: Cloudflare Pages answers an unmatched route
+# with `/404.html`, and falls back to the home page with a `200` without one.
+html_extra_path = ["404.html"]
+
+# Copy only the commands of a session block, without their prompt: `$ ` for a
+# shell, `>>> ` and `... ` for Python. A block holding no prompt is copied whole.
+copybutton_prompt_text = r"\$ |>>> |\.\.\. "
+copybutton_prompt_is_regexp = True
+# Also copy the line after a trailing backslash, which continues the command.
+copybutton_line_continuation_character = "\\"
+
+
+def prune_build_artifacts(app: Sphinx, exception: Exception | None) -> None:
+    """Delete what Sphinx leaves in the output tree that is not content.
+
+    `.buildinfo` records the configuration hash an incremental build compares
+    against, and `.buildinfo.bak` is the copy Sphinx keeps when that comparison
+    fails. The HTML builder writes `.buildinfo` from a finish task
+    unconditionally, and `wrangler pages deploy` uploads dot files, so the only
+    way to keep them out of the published tree is to remove them once written.
+
+    `_sources/` is created unconditionally too, before `html_copy_source` is
+    consulted, so switching that off empties the directory without removing it.
+    It is deleted here only while empty.
+
+    The markers go in a GitHub Actions build alone. That build starts from an
+    empty output directory, and its tree is the one that gets published. A
+    local incremental build needs `.buildinfo`: without it, Sphinx compares file
+    times only, so a changed html-only setting like `html_title` leaves every
+    page as it was.
+    """
+    if exception:
+        return
+    outdir = Path(app.outdir)
+    if is_github_ci():
+        for marker in (".buildinfo", ".buildinfo.bak"):
+            (outdir / marker).unlink(missing_ok=True)
+    sources = outdir / "_sources"
+    if sources.is_dir() and not any(sources.iterdir()):
+        sources.rmdir()
+
+
+def setup(app: Sphinx) -> None:
+    """Sphinx extension entry point.
+
+    Removes what the build leaves in the output tree that is not content, with
+    :func:`prune_build_artifacts`.
+    """
+    app.connect("build-finished", prune_build_artifacts)
