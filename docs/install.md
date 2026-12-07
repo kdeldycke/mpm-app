@@ -41,4 +41,4 @@ The app is ad-hoc signed and not notarized yet, so macOS refuses to open it the 
 
 ## From source
 
-See the [*Development* section of the readme](https://github.com/kdeldycke/mpm-app#development).
+See the [contributing guide](contributing.md).

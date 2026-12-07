@@ -1,0 +1,38 @@
+# {octicon}`git-pull-request` Contributing
+
+## The app
+
+Requires macOS 14+ and a Swift 6 toolchain (Xcode command line tools).
+
+```shell-session
+$ python3 tools/vendor_mpm.py
+$ swift build
+$ swift test
+$ swift run mpm-app --status
+```
+
+`swift run mpm-app` launches the menubar app without a bundle. `tools/package.sh` assembles an ad-hoc-signed `dist/mpm.app`. `open Package.swift` gives the full Xcode IDE experience; no `.xcodeproj` is checked in.
+
+The suite uses Swift Testing. The Command Line Tools ship `Testing.framework` outside the folders that SwiftPM searches, so `Package.swift` adds these folders to the build. `swift test` runs the whole suite with the Command Line Tools (checked with Swift `6.4.2`), and CI runs it with the full Xcode toolchain.
+
+The Command Line Tools lack the `SwiftUIMacros` plugin. Under the macOS 27 SDK, SwiftUI's `@State` needs it, and the build fails with `plugin for module 'SwiftUIMacros' not found`. Build against the macOS 26 SDK that the Command Line Tools also ship, and set the same variable for `swift run`, `swift test` and `tools/package.sh`:
+
+```shell-session
+$ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk swift build
+```
+
+## The bar plugin
+
+The plugin is its own uv project, in `bar-plugin/`. Run its tests with:
+
+```shell-session
+$ uv run --directory bar-plugin --frozen -- pytest
+```
+
+Its screenshots come from `bar-plugin/docs/bar_screenshots_update.py`, which the *Bar plugin screenshots* workflow runs on a hosted macOS runner.
+
+## The documentation
+
+```shell-session
+$ uv run --frozen --group docs -- sphinx-build -b dirhtml docs docs/_build
+```

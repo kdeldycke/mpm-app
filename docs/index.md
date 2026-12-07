@@ -17,6 +17,7 @@ bar-plugin
 :caption: Project
 :maxdepth: 2
 :hidden:
+contributing
 history
 GitHub repository <https://github.com/kdeldycke/mpm-app>
 Funding <https://github.com/sponsors/kdeldycke>
