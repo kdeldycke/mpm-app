@@ -5,6 +5,10 @@ name: 📦 Package
   push:
     branches:
       - main
+    # A version tag also publishes the release, in the release job. GitHub does
+    # not evaluate the path filters for a tag.
+    tags:
+      - v*
     paths:
       - .github/workflows/package.yaml
       - Package.swift
@@ -39,6 +43,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    outputs:
+      artifact: ${{ steps.archive.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,9 +62,10 @@ jobs:
         id: archive
         # With `archive: false`, the artifact takes the name of the uploaded file, not the `name` input.
         run: |
-          path="dist/mpm-${GITHUB_SHA::7}.zip"
-          mv dist/mpm.zip "$path"
-          echo "path=$path" >> "$GITHUB_OUTPUT"
+          name="mpm-${GITHUB_SHA::7}.zip"
+          mv dist/mpm.zip "dist/$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "path=dist/$name" >> "$GITHUB_OUTPUT"
       - name: Upload the zipped app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -66,3 +73,51 @@ jobs:
           # Upload the zip itself, so the download is the archive and not a zip of it.
           archive: false
           if-no-files-found: error
+
+  release:
+    name: 🚀 Publish the release
+    # A version tag publishes the app that the package job built and checked.
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: package
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.package.outputs.artifact }}
+          path: downloaded
+          # The artifact is the zip itself: without this, the action extracts the app from it.
+          skip-decompress: true
+      # The cask downloads `mpm.zip` from the release named after the tag.
+      - name: Publish mpm.zip on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # `downloaded/` holds the one file of the artifact, whatever name the download gave it.
+        run: |
+          mkdir dist
+          mv downloaded/* dist/mpm.zip
+          gh release create "${GITHUB_REF_NAME}" dist/mpm.zip --verify-tag --title "${GITHUB_REF_NAME}" --generate-notes
+      - name: Point the cask at the release
+        run: python3 tools/bump_cask.py "${GITHUB_REF_NAME#v}" dist/mpm.zip
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          # Pin what CI downloads: unpinned, setup-uv installs the newest uv
+          # satisfying `required-version`.
+          version: "0.13.6"
+      # repomatic is published by this repository's own maintainer: the zero
+      # span lets its newest release past the cooldown, which guards against a
+      # compromised upstream.
+      - name: Sync pull request
+        env:
+          GH_TOKEN: ${{ secrets.REPOMATIC_PAT || github.token }}
+        run: >
+          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0'
+          pr-sync --template-file .github/pr-templates/bump-cask.md
+          --template-arg version="${GITHUB_REF_NAME#v}"
+          --add-path Casks/mpm.rb
