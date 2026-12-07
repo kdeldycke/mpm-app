@@ -3,12 +3,14 @@ import Foundation
 /// One outdated package as reported by `mpm outdated`.
 public struct OutdatedPackage: Codable, Equatable, Hashable, Identifiable, Sendable {
     public let id: String
-    public let name: String
+    /// `null` in mpm's output when the manager knows the package by its id
+    /// alone, like `brew` and `cask` do for every package.
+    public let name: String?
     /// `null` in mpm's output when the installed version cannot be determined.
     public let installedVersion: String?
     public let latestVersion: String
 
-    public init(id: String, name: String, installedVersion: String?, latestVersion: String) {
+    public init(id: String, name: String?, installedVersion: String?, latestVersion: String) {
         self.id = id
         self.name = name
         self.installedVersion = installedVersion
@@ -17,7 +19,10 @@ public struct OutdatedPackage: Codable, Equatable, Hashable, Identifiable, Senda
 
     /// Mirrors the plugin's `name or id` fallback.
     public var displayName: String {
-        name.isEmpty ? id : name
+        guard let name, !name.isEmpty else {
+            return id
+        }
+        return name
     }
 
     private enum CodingKeys: String, CodingKey {

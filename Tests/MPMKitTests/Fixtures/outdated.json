@@ -5,13 +5,13 @@
 		"packages": [
 			{
 				"id": "git",
-				"name": "git",
+				"name": null,
 				"installed_version": "2.49.0",
 				"latest_version": "2.50.1"
 			},
 			{
 				"id": "uv",
-				"name": "uv",
+				"name": null,
 				"installed_version": "0.9.5",
 				"latest_version": "0.9.7"
 			}
@@ -24,7 +24,7 @@
 		"packages": [
 			{
 				"id": "firefox",
-				"name": "firefox",
+				"name": null,
 				"installed_version": null,
 				"latest_version": "139.0"
 			}

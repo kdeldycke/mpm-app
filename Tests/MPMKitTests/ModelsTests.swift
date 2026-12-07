@@ -26,6 +26,13 @@ struct ModelsTests {
         #expect(git.installedVersion == "2.49.0")
         #expect(git.latestVersion == "2.50.1")
 
+        // `name: null` must decode: brew and cask report every package by its
+        // id alone.
+        #expect(git.name == nil)
+        #expect(git.displayName == "git")
+        let npm = try #require(snapshot.managers.first { $0.id == "npm" })
+        #expect(npm.packages.first?.name == "npm")
+
         // `installed_version: null` must decode, mirroring mpm's output.
         let cask = try #require(snapshot.managers.first { $0.id == "cask" })
         #expect(cask.packages.first?.installedVersion == nil)
@@ -56,8 +63,9 @@ struct ModelsTests {
         #expect(composer.version == nil)
     }
 
-    @Test func displayNameFallsBackToID() {
-        let package = OutdatedPackage(id: "pkg-id", name: "", installedVersion: "1.0", latestVersion: "2.0")
+    @Test(arguments: [nil, ""])
+    func displayNameFallsBackToID(name: String?) {
+        let package = OutdatedPackage(id: "pkg-id", name: name, installedVersion: "1.0", latestVersion: "2.0")
         #expect(package.displayName == "pkg-id")
     }
 }
