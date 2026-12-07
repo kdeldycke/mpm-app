@@ -117,6 +117,16 @@ html_show_sourcelink = False
 # with `/404.html`, and falls back to the home page with a `200` without one.
 html_extra_path = ["404.html"]
 
+# Copied to `_static/` under their own names, so each keeps a stable URL. The
+# landing page of https://mpm.run/, built by meta-package-manager, shows them from
+# `/app/_static/`: dropping or renaming an entry breaks a picture there.
+html_static_path = [
+    "assets/panel-grouped-table-rendering-dark.png",
+    "assets/panel-grouped-table-rendering-light.png",
+    "assets/swiftbar-grouped-standard-rendering-dark.png",
+    "assets/swiftbar-grouped-standard-rendering-light.png",
+]
+
 # Copy only the commands of a session block, without their prompt: `$ ` for a
 # shell, `>>> ` and `... ` for Python. A block holding no prompt is copied whole.
 copybutton_prompt_text = r"\$ |>>> |\.\.\. "
