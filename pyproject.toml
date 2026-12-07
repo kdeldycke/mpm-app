@@ -6,7 +6,10 @@ name = "mpm-app"
 # The app takes its version from the release tag, in tools/package.sh: this
 # placeholder only satisfies PEP 621.
 version = "0.0.0"
-description = "Native macOS menu bar app for Meta Package Manager."
+description = """\
+  A native macOS menubar app for Meta Package Manager: outdated packages from every package manager on your system, \
+  one click away.\
+  """
 authors = [ { name = "Kevin Deldycke" } ]
 requires-python = ">=3.11"
 classifiers = [
