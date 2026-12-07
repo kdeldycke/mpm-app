@@ -15,6 +15,8 @@ struct ConsoleView: View {
     let job: UpgradeJob
 
     @State private var showsLog = false
+    /// Shows a checkmark on the copy button for a moment after a copy.
+    @State private var copied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -23,23 +25,22 @@ struct ConsoleView: View {
                 Text(job.title)
                     .font(.subheadline.weight(.medium))
                 Spacer()
-                Button("Copy") {
-                    let pasteboard = NSPasteboard.general
-                    pasteboard.clearContents()
-                    pasteboard.setString(job.fullText, forType: .string)
-                }
-                .controlSize(.small)
-                .disabled(job.lines.isEmpty)
                 if job.isRunning {
-                    Button("Stop") {
+                    Button {
                         store.cancelActiveJob()
+                    } label: {
+                        Image(systemName: "stop.circle")
                     }
-                    .controlSize(.small)
+                    .buttonStyle(.borderless)
+                    .help("Stop the upgrade")
                 } else {
-                    Button("Close") {
+                    Button {
                         store.dismissJob()
+                    } label: {
+                        Image(systemName: "xmark.circle")
                     }
-                    .controlSize(.small)
+                    .buttonStyle(.borderless)
+                    .help("Close")
                 }
             }
             Text(job.command)
@@ -83,21 +84,25 @@ struct ConsoleView: View {
 
     private var log: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 1) {
-                    ForEach(job.lines) { line in
-                        Text(line.text.isEmpty ? " " : line.text)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(line.isStderr ? Color.secondary : Color.primary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .id(line.id)
+            FitHeightLayout(maxHeight: 140) {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 1) {
+                        ForEach(job.lines) { line in
+                            Text(line.text.isEmpty ? " " : line.text)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(line.isStderr ? Color.secondary : Color.primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .id(line.id)
+                        }
                     }
+                    .padding(6)
+                    .textSelection(.enabled)
                 }
-                .padding(6)
-                .textSelection(.enabled)
             }
-            .frame(height: 140)
             .background(Color(nsColor: .textBackgroundColor))
+            .overlay(alignment: .topTrailing) {
+                copyButton
+            }
             .onChange(of: job.lines.count) {
                 if let lastID = job.lines.last?.id {
                     proxy.scrollTo(lastID, anchor: .bottom)
@@ -106,10 +111,57 @@ struct ConsoleView: View {
         }
     }
 
+    /// Copies the whole log, from the top right corner of the log, like the
+    /// copy button Sphinx puts on a code block.
+    private var copyButton: some View {
+        Button {
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.setString(job.fullText, forType: .string)
+            copied = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1.5))
+                copied = false
+            }
+        } label: {
+            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                .frame(width: 14, height: 14)
+                .padding(5)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(copied ? Color.green : Color.secondary)
+        .help(copied ? "Copied" : "Copy the log")
+        .disabled(job.lines.isEmpty)
+        // Clear of the scroller, on the right edge.
+        .padding(.top, 6)
+        .padding(.trailing, 16)
+    }
+
     private var statusDot: some View {
         Circle()
             .fill(job.isRunning ? Color.orange : (job.succeeded ? Color.green : Color.red))
             .frame(width: 8, height: 8)
+    }
+}
+
+/// Takes the width it is offered, and the height of its content up to a
+/// maximum. A scroll view is as tall as it is offered, so a short log would
+/// otherwise leave blank space under its lines.
+struct FitHeightLayout: Layout {
+    let maxHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else {
+            return .zero
+        }
+        let width = proposal.width ?? child.sizeThatFits(.unspecified).width
+        let height = child.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        return CGSize(width: width, height: min(height, maxHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
