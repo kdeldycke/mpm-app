@@ -177,10 +177,9 @@ def test_check_mpm_keeps_the_release_suffix(printed, up_to_date):
     candidate = MPMPlugin().check_mpm((sys.executable, "-c", f'print("{printed}")'))
     assert candidate.runnable is True
     assert candidate.up_to_date is up_to_date
-    assert candidate.release == printed.rsplit(" ", 1)[1]
-    assert candidate.version == tuple(
-        int(part) for part in candidate.release.split(".")[:3]
-    )
+    release = printed.rsplit(" ", 1)[1]
+    assert candidate.release == release
+    assert candidate.version == tuple(int(part) for part in release.split(".")[:3])
     assert not candidate.error
 
 
@@ -910,8 +909,10 @@ def _capture_driver():
         "bar_screenshots_update",
         PROJECT_ROOT / "docs" / "bar_screenshots_update.py",
     )
-    module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
-    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
     return module
 
 

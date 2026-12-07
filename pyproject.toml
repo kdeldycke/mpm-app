@@ -43,6 +43,12 @@ docs = [
   # `og:description`; 0.13.0 is the first release built against Sphinx 8.
   "sphinxext-opengraph>=0.13",
 ]
+typing = [
+  # ty checks every Python file of the repository from this environment, the
+  # tests of `bar-plugin/` included, and they import pytest. Their own project
+  # in that folder installs it to run them.
+  "pytest",
+]
 
 [tool.uv]
 required-version = ">=0.12.22"
