@@ -33,6 +33,7 @@ struct SettingsView: View {
     @AppStorage(PrefKey.groupByManager) private var groupByManager = false
     @AppStorage(PrefKey.tableRendering) private var tableRendering = true
     @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
+    @AppStorage(PrefKey.cooldownPolicy) private var cooldownPolicy = CooldownPolicy.appDefault
     @AppStorage(PrefKey.managerPolicy) private var policy = ManagerPolicy.acceptAll
     @AppStorage(PrefKey.managerExceptions) private var exceptions = ""
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -57,12 +58,26 @@ struct SettingsView: View {
                     Text("In the panel").tag(false)
                     Text("In Terminal").tag(true)
                 }
+                Picker("Cooldown policy", selection: $cooldownPolicy) {
+                    Text("Best effort").tag(CooldownPolicy.bestEffort)
+                    Text("Enforce").tag(CooldownPolicy.enforce)
+                    Text("Off").tag(CooldownPolicy.off)
+                    Text("From the mpm configuration").tag(CooldownPolicy.configuration)
+                }
+                configurationRow
             } header: {
                 Text("Upgrades")
             } footer: {
-                Text("Hold Option while you click an upgrade to run it the other way.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Hold Option while you click an upgrade to run it the other way.")
+                    Text(
+                        "The mpm cooldown holds back releases younger than the period of its configuration. "
+                            + "Some managers cannot enforce it: Best effort upgrades them anyway, and Enforce skips them. "
+                            + "Off ignores the period."
+                    )
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             Section("System") {
                 Toggle("Launch at login", isOn: $launchAtLogin)
@@ -108,7 +123,50 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(minWidth: 480, idealWidth: 520, minHeight: 420, idealHeight: 640)
         .task {
+            await store.loadConfiguration()
+        }
+        .task {
             inventory = await store.loadManagersInventory()
+        }
+    }
+
+    // MARK: mpm configuration.
+
+    /// The configuration file that mpm reads, with shortcuts to it, or where
+    /// mpm looks for one.
+    @ViewBuilder
+    private var configurationRow: some View {
+        LabeledContent("mpm configuration") {
+            if let configuration = store.mpmConfiguration {
+                if let file = configuration.file {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(file.lastPathComponent)
+                            .textSelection(.enabled)
+                            .help(file.path)
+                        Button {
+                            NSWorkspace.shared.open(file)
+                        } label: {
+                            Image(systemName: "doc.text")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Open \(file.lastPathComponent)")
+                        Button {
+                            NSWorkspace.shared.activateFileViewerSelecting([file])
+                        } label: {
+                            Image(systemName: "folder")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Show in Finder")
+                    }
+                } else {
+                    Text("No file")
+                        .foregroundStyle(.secondary)
+                        .help(configuration.searchFolder.map { "mpm looks for one in \($0.path)" } ?? "")
+                }
+            } else {
+                Text("Unknown")
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 

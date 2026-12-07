@@ -7,6 +7,7 @@ import SwiftUI
 struct PanelView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.openSettings) private var openSettings
+    @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
 
     /// Narrowest the panel gets. The package table widens it to fit.
     static let minimumWidth: CGFloat = 400
@@ -171,10 +172,21 @@ struct PanelView: View {
                 }
             }
             Spacer()
-            Button("Upgrade everything") {
+            Button {
                 store.upgradeEverything()
+            } label: {
+                HStack(spacing: 6) {
+                    if store.isUpgrading(.everything) {
+                        UpgradeSpinner()
+                    }
+                    Text("Upgrade everything")
+                }
             }
             .disabled(jobRunning || (store.snapshot?.totalOutdated ?? 0) == 0)
+            .help(
+                store.upgradeEverythingCommandLine + "\n"
+                    + (upgradeInTerminal ? "Option-click runs it in the panel." : "Option-click runs it in Terminal.")
+            )
             Button("Quit") {
                 NSApp.terminate(nil)
             }
@@ -296,10 +308,16 @@ struct OutdatedList: View {
         let versions = VersionPair(package)
         let line = columns.map { versions.alignedLine(name: package.displayName, columns: $0) }
             ?? versions.line(name: package.displayName)
-        let command = MPMService.displayCommand(
+        let command = store.commandLine(
             MPMService.upgradeOneArguments(managerID: manager.id, packageID: package.id)
         )
+        let upgrading = store.isUpgrading(.package(managerID: manager.id, packageID: package.id))
         return Button {
+            // The row of the running upgrade stays enabled, to keep its
+            // spinner out of the dimmed look: a click on it does nothing.
+            guard !upgrading else {
+                return
+            }
             store.upgradePackage(package, manager: manager)
         } label: {
             HStack(spacing: 8) {
@@ -307,13 +325,17 @@ struct OutdatedList: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 8)
-                Image(systemName: "arrow.up.circle")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
+                if upgrading {
+                    UpgradeSpinner()
+                } else {
+                    Image(systemName: "arrow.up.circle")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .buttonStyle(MenuRowButtonStyle())
-        .disabled(store.activeJob?.isRunning == true)
+        .disabled(store.activeJob?.isRunning == true && !upgrading)
         // The full versions when the cut removed some, the command a click
         // runs, and where an Option-click runs it instead.
         .help([versions.tooltip, command, optionClickHint].compactMap { $0 }.joined(separator: "\n"))
@@ -324,20 +346,28 @@ struct OutdatedList: View {
     }
 
     private func upgradeAllRow(_ manager: ManagerOutdated) -> some View {
-        Button {
+        let upgrading = store.isUpgrading(.manager(manager.id))
+        return Button {
+            guard !upgrading else {
+                return
+            }
             store.upgradeAll(manager: manager)
         } label: {
             Label {
                 Text("Upgrade all \(manager.id) packages")
             } icon: {
-                Image(systemName: "arrow.up.square.fill")
-                    .foregroundStyle(.blue)
+                if upgrading {
+                    UpgradeSpinner()
+                } else {
+                    Image(systemName: "arrow.up.square.fill")
+                        .foregroundStyle(.blue)
+                }
             }
         }
         .buttonStyle(MenuRowButtonStyle())
         .font(.body)
-        .disabled(store.activeJob?.isRunning == true)
-        .help(MPMService.displayCommand(MPMService.upgradeManagerArguments(managerID: manager.id)))
+        .disabled(store.activeJob?.isRunning == true && !upgrading)
+        .help(store.commandLine(MPMService.upgradeManagerArguments(managerID: manager.id)))
     }
 
     private func errorLine(_ error: String) -> some View {
@@ -485,6 +515,17 @@ struct CountBadge: View {
             .padding(.horizontal, 7)
             .padding(.vertical, 1)
             .background(Capsule().fill(.quaternary))
+    }
+}
+
+/// The spinner that takes the place of an upgrade icon while the panel runs
+/// that upgrade. The frame matches the icon, so the row keeps its height.
+struct UpgradeSpinner: View {
+    var body: some View {
+        ProgressView()
+            .controlSize(.small)
+            .frame(width: 16, height: 16)
+            .help("Upgrading…")
     }
 }
 

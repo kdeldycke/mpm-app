@@ -15,6 +15,8 @@ final class AppStore {
     private(set) var managersInventory: [ManagerInfo] = []
     private(set) var activeJob: UpgradeJob?
     private(set) var mpmVersion: String?
+    /// The configuration file mpm reads, once probed.
+    private(set) var mpmConfiguration: MPMConfiguration?
     /// When the next automatic check runs.
     private(set) var nextCheck: Date?
     let binaryPath: String?
@@ -37,8 +39,18 @@ final class AppStore {
         observeDefaultsChanges()
         Task {
             await loadVersion()
+            await loadConfiguration()
             await refreshIfStale()
         }
+    }
+
+    /// Probes the configuration file of mpm again: the Settings call it when
+    /// they open, since a file can appear or move at any time.
+    func loadConfiguration() async {
+        guard let service else {
+            return
+        }
+        mpmConfiguration = try? await service.configuration()
     }
 
     // MARK: Refresh.
@@ -85,14 +97,16 @@ final class AppStore {
     func upgradePackage(_ package: OutdatedPackage, manager: ManagerOutdated) {
         launchUpgrade(
             title: "Upgrade \(package.displayName)",
-            arguments: MPMService.upgradeOneArguments(managerID: manager.id, packageID: package.id)
+            arguments: MPMService.upgradeOneArguments(managerID: manager.id, packageID: package.id),
+            target: .package(managerID: manager.id, packageID: package.id)
         )
     }
 
     func upgradeAll(manager: ManagerOutdated) {
         launchUpgrade(
             title: "Upgrade all \(manager.id) packages",
-            arguments: MPMService.upgradeManagerArguments(managerID: manager.id)
+            arguments: MPMService.upgradeManagerArguments(managerID: manager.id),
+            target: .manager(manager.id)
         )
     }
 
@@ -103,8 +117,39 @@ final class AppStore {
         }
         launchUpgrade(
             title: "Upgrade everything",
-            arguments: MPMService.upgradeEverythingArguments(selection: selection)
+            arguments: MPMService.upgradeEverythingArguments(selection: selection),
+            target: .everything
         )
+    }
+
+    /// Whether the panel runs the upgrade of this target right now. An
+    /// upgrade that runs in Terminal reports nothing back to the app.
+    func isUpgrading(_ target: UpgradeTarget) -> Bool {
+        guard let activeJob, activeJob.isRunning else {
+            return false
+        }
+        return activeJob.target == target
+    }
+
+    /// The command line of an upgrade, as the panel shows it.
+    func commandLine(_ arguments: [String]) -> String {
+        MPMService.displayCommand(cooldownFlags() + arguments)
+    }
+
+    /// The command line of "Upgrade everything", with the managers of the
+    /// Settings.
+    var upgradeEverythingCommandLine: String {
+        commandLine(MPMService.upgradeEverythingArguments(selection: managerSelection()))
+    }
+
+    /// `--cooldown` with the policy of the Settings, when the binary accepts
+    /// its keywords.
+    private func cooldownFlags() -> [String] {
+        guard mpmVersion.map(MPMService.supportsCooldownKeywords(version:)) == true else {
+            return []
+        }
+        let stored = defaults.string(forKey: PrefKey.cooldownPolicy) ?? ""
+        return (CooldownPolicy(rawValue: stored) ?? .appDefault).flags
     }
 
     /// Whether an upgrade runs in a Terminal window rather than in the console
@@ -115,11 +160,12 @@ final class AppStore {
         defaults.bool(forKey: PrefKey.upgradeInTerminal) != NSEvent.modifierFlags.contains(.option)
     }
 
-    private func launchUpgrade(title: String, arguments: [String]) {
+    private func launchUpgrade(title: String, arguments: [String], target: UpgradeTarget) {
+        let arguments = cooldownFlags() + arguments
         if upgradesInTerminal {
             openInTerminal(arguments: arguments)
         } else {
-            startJob(title: title, arguments: arguments)
+            startJob(title: title, arguments: arguments, target: target)
         }
     }
 
@@ -176,11 +222,11 @@ final class AppStore {
         }
     }
 
-    private func startJob(title: String, arguments: [String]) {
+    private func startJob(title: String, arguments: [String], target: UpgradeTarget) {
         guard let service, activeJob?.isRunning != true else {
             return
         }
-        let job = UpgradeJob(title: title, command: MPMService.displayCommand(arguments))
+        let job = UpgradeJob(title: title, command: MPMService.displayCommand(arguments), target: target)
         activeJob = job
         consumeTask = Task { [weak self] in
             do {
@@ -328,6 +374,13 @@ final class AppStore {
     }
 }
 
+/// What an upgrade job upgrades, so the panel can mark the row that started it.
+enum UpgradeTarget: Equatable {
+    case package(managerID: String, packageID: String)
+    case manager(String)
+    case everything
+}
+
 /// One streamed upgrade run, displayed by the console section.
 @MainActor
 @Observable
@@ -344,6 +397,7 @@ final class UpgradeJob: Identifiable {
     let title: String
     /// The human-typeable command, shown for transparency.
     let command: String
+    let target: UpgradeTarget
     private(set) var lines: [Line] = []
     private(set) var isRunning = true
     private(set) var succeeded = false
@@ -351,9 +405,10 @@ final class UpgradeJob: Identifiable {
 
     @ObservationIgnored private var counter = 0
 
-    init(title: String, command: String) {
+    init(title: String, command: String, target: UpgradeTarget) {
         self.title = title
         self.command = command
+        self.target = target
     }
 
     func append(_ line: OutputLine) {

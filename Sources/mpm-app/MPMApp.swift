@@ -4,6 +4,8 @@ import SwiftUI
 
 /// UserDefaults keys shared between views and the store.
 enum PrefKey {
+    /// A `CooldownPolicy` raw value.
+    static let cooldownPolicy = "cooldownPolicy"
     /// Comma-separated ids of the manager sections unfolded in grouped mode.
     static let expandedManagers = "expandedManagers"
     static let groupByManager = "groupByManager"
@@ -25,6 +27,12 @@ enum ManagerPolicy: String {
     case acceptAll
     /// Check no manager, except those turned on.
     case blockAll
+}
+
+extension CooldownPolicy {
+    /// Upgrades the managers that cannot enforce the cooldown, where mpm's own
+    /// default skips them with a warning.
+    static let appDefault = CooldownPolicy.bestEffort
 }
 
 @main

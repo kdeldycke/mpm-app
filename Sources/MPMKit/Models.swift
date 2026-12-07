@@ -133,3 +133,39 @@ public struct ManagerInfo: Codable, Equatable, Hashable, Identifiable, Sendable 
         return raw.values.sorted { $0.id < $1.id }
     }
 }
+
+/// The configuration file that mpm reads, as its debug log reports it.
+public struct MPMConfiguration: Equatable, Sendable {
+    /// The file mpm loads, or `nil` when it finds none.
+    public let file: URL?
+    /// The folder where mpm looks for a file.
+    public let searchFolder: URL?
+
+    public init(file: URL?, searchFolder: URL?) {
+        self.file = file
+        self.searchFolder = searchFolder
+    }
+
+    /// Reads the debug log of an mpm call that loads the configuration.
+    ///
+    /// `Load configuration matching <folder>/{*.toml,…}` names the search, and
+    /// `Parsing <file> with TOML` the file it loads. Without a file, mpm logs
+    /// `No configuration file found.` instead of the second line.
+    public static func parse(debugLog: String) -> MPMConfiguration {
+        var file: URL?
+        var searchFolder: URL?
+        for line in debugLog.split(whereSeparator: \.isNewline) {
+            if let start = line.range(of: "Load configuration matching /") {
+                let pattern = line[line.index(before: start.upperBound)...]
+                if let slash = pattern.lastIndex(of: "/") {
+                    searchFolder = URL(fileURLWithPath: String(pattern[..<slash]), isDirectory: true)
+                }
+            } else if let start = line.range(of: "Parsing /"),
+                      let end = line.range(of: " with ", options: .backwards),
+                      start.upperBound <= end.lowerBound {
+                file = URL(fileURLWithPath: String(line[line.index(before: start.upperBound)..<end.lowerBound]))
+            }
+        }
+        return MPMConfiguration(file: file, searchFolder: searchFolder)
+    }
+}

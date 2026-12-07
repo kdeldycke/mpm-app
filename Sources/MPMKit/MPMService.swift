@@ -47,6 +47,24 @@ public enum ManagerSelection: Equatable, Sendable {
     }
 }
 
+/// What an upgrade does with a manager that cannot enforce the release-age
+/// cooldown of the mpm configuration, as a keyword of mpm's `--cooldown`.
+public enum CooldownPolicy: String, CaseIterable, Sendable {
+    /// Upgrade such a manager anyway, without the safeguard.
+    case bestEffort = "best-effort"
+    /// Skip such a manager.
+    case enforce
+    /// Ignore the cooldown for every manager.
+    case off
+    /// Pass no keyword: the `policy` key of `[mpm.cooldown]` decides.
+    case configuration
+
+    /// The flags that select this policy.
+    public var flags: [String] {
+        self == .configuration ? [] : ["--cooldown", rawValue]
+    }
+}
+
 /// High-level operations over the vendored mpm binary.
 ///
 /// Reads (`version`, `managers`, `outdated`) run directly; mutating commands
@@ -62,6 +80,10 @@ public actor MPMService {
     /// looks for managers. The `PathResolver` merge stays as the fallback for
     /// an older binary, which rejects the option as unknown.
     public static let shellEnvMinimumVersion = [8, 0, 0]
+
+    /// First mpm release whose `--cooldown` accepts the `enforce`,
+    /// `best-effort` and `off` keywords. An older binary rejects them.
+    public static let cooldownKeywordsMinimumVersion = [8, 0, 0]
 
     public let binary: URL
     private let queue = SerialTaskQueue()
@@ -132,13 +154,24 @@ public actor MPMService {
     }
 
     /// Whether a parsed `mpm --version` answer is recent enough for
-    /// `--shell-env`. Numeric components only, missing ones read as zero.
+    /// `--shell-env`.
     public nonisolated static func supportsShellEnv(version: String) -> Bool {
+        isVersion(version, atLeast: shellEnvMinimumVersion)
+    }
+
+    /// Whether a parsed `mpm --version` answer accepts the policy keywords of
+    /// `--cooldown`.
+    public nonisolated static func supportsCooldownKeywords(version: String) -> Bool {
+        isVersion(version, atLeast: cooldownKeywordsMinimumVersion)
+    }
+
+    /// Compares numeric components only, missing ones read as zero.
+    nonisolated static func isVersion(_ version: String, atLeast minimum: [Int]) -> Bool {
         let components = version.split(separator: ".").map { Int($0) ?? 0 }
-        for (index, minimum) in shellEnvMinimumVersion.enumerated() {
+        for (index, floor) in minimum.enumerated() {
             let component = index < components.count ? components[index] : 0
-            if component != minimum {
-                return component > minimum
+            if component != floor {
+                return component > floor
             }
         }
         return true
@@ -164,6 +197,18 @@ public actor MPMService {
             throw MPMServiceError.emptyOutput
         }
         return version
+    }
+
+    /// The configuration file mpm reads. `--export-config` loads the
+    /// configuration before it prints it, where `--version` exits first, and
+    /// the debug log names the file it loads. Its JSON on standard output does
+    /// not reflect every table, like `[mpm.cooldown]`, so it is left unread.
+    public func configuration() async throws -> MPMConfiguration {
+        let result = try await run(
+            ["--no-color", "--verbosity", "DEBUG", "--export-config", "json"],
+            timeout: Self.quickTimeout
+        )
+        return MPMConfiguration.parse(debugLog: result.stderrText)
     }
 
     public func managers() async throws -> [ManagerInfo] {

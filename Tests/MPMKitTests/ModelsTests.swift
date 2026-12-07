@@ -117,6 +117,47 @@ struct MPMServiceCommandTests {
         #expect(!ManagerSelection.all.coversNothing)
     }
 
+    @Test func cooldownPolicyFlags() {
+        #expect(CooldownPolicy.bestEffort.flags == ["--cooldown", "best-effort"])
+        #expect(CooldownPolicy.enforce.flags == ["--cooldown", "enforce"])
+        #expect(CooldownPolicy.off.flags == ["--cooldown", "off"])
+        // The configuration of mpm decides when the app passes no keyword.
+        #expect(CooldownPolicy.configuration.flags == [])
+        #expect(
+            MPMService.displayCommand(CooldownPolicy.bestEffort.flags + ["--no-color", "--brew", "upgrade", "git"])
+                == "mpm --cooldown best-effort --brew upgrade git"
+        )
+    }
+
+    @Test func configurationFileFromTheDebugLog() {
+        let folder = "/Users/alice/Library/Application Support/mpm"
+        let found = MPMConfiguration.parse(debugLog: """
+        debug: Load configuration matching \(folder)/{*.toml,*.yaml,pyproject.toml}
+        debug: Found candidate: \(folder)/config.toml
+        debug: Parsing \(folder)/config.toml with TOML
+        """)
+        #expect(found.file == URL(fileURLWithPath: "\(folder)/config.toml"))
+        #expect(found.searchFolder == URL(fileURLWithPath: folder, isDirectory: true))
+
+        let missing = MPMConfiguration.parse(debugLog: """
+        debug: Load configuration matching \(folder)/{*.toml,*.yaml,pyproject.toml}
+        debug: No configuration file found.
+        """)
+        #expect(missing.file == nil)
+        #expect(missing.searchFolder == URL(fileURLWithPath: folder, isDirectory: true))
+    }
+
+    @Test(arguments: [
+        ("7.6.1", false),
+        ("8", true),
+        ("8.0.0", true),
+        ("8.3.1", true),
+        ("10.0", true),
+    ])
+    func cooldownKeywordsNeedMPM8(version: String, accepted: Bool) {
+        #expect(MPMService.supportsCooldownKeywords(version: version) == accepted)
+    }
+
     @Test func displayCommandHidesInternalFlags() {
         #expect(
             MPMService.displayCommand(["--no-color", "--brew", "upgrade", "git"])
