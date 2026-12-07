@@ -134,6 +134,79 @@ public struct ManagerInfo: Codable, Equatable, Hashable, Identifiable, Sendable 
     }
 }
 
+/// What an mpm command changed, as its `--table-format json` report lists it.
+public struct ChangeReport: Equatable, Sendable {
+    /// One package the command touched, or left outdated.
+    public struct Change: Equatable, Sendable, Identifiable {
+        public let managerID: String
+        public let packageID: String
+        public let name: String?
+        public let fromVersion: String?
+        public let toVersion: String?
+        /// The outcome word of mpm: `upgraded`, `downgraded`, `installed`,
+        /// `removed`, `cooldown`, `still outdated`, or another one a later mpm
+        /// adds.
+        public let status: String
+
+        public var id: String {
+            "\(managerID)/\(packageID)"
+        }
+
+        /// Mirrors the plugin's `name or id` fallback.
+        public var displayName: String {
+            guard let name, !name.isEmpty else {
+                return packageID
+            }
+            return name
+        }
+    }
+
+    /// The changes, by manager ID then in the order mpm lists them.
+    public let changes: [Change]
+    /// The errors the managers reported, prefixed by their manager ID.
+    public let errors: [String]
+
+    private struct ManagerPayload: Decodable {
+        let packages: [Row]
+        let errors: [String]?
+    }
+
+    private struct Row: Decodable {
+        let id: String
+        let name: String?
+        let fromVersion: String?
+        let toVersion: String?
+        let status: String
+    }
+
+    /// Decodes the report mpm prints on standard output, `nil` when the output
+    /// holds none, as from an mpm too old to serialize it.
+    public static func decode(_ data: Data) -> ChangeReport? {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        guard let payload = try? decoder.decode([String: ManagerPayload].self, from: data) else {
+            return nil
+        }
+        var changes: [Change] = []
+        var errors: [String] = []
+        for managerID in payload.keys.sorted() {
+            let manager = payload[managerID]!
+            changes += manager.packages.map {
+                Change(
+                    managerID: managerID,
+                    packageID: $0.id,
+                    name: $0.name,
+                    fromVersion: $0.fromVersion,
+                    toVersion: $0.toVersion,
+                    status: $0.status
+                )
+            }
+            errors += (manager.errors ?? []).map { "\(managerID): \($0)" }
+        }
+        return ChangeReport(changes: changes, errors: errors)
+    }
+}
+
 /// The configuration file that mpm reads, as its debug log reports it.
 public struct MPMConfiguration: Equatable, Sendable {
     /// The file mpm loads, or `nil` when it finds none.

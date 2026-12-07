@@ -282,9 +282,12 @@ final class AppStore {
         }
         let job = UpgradeJob(title: title, command: MPMService.displayCommand(arguments), target: target)
         activeJob = job
+        // The report of what moved comes as JSON, for the console to render.
+        // The displayed command leaves the flag out: it changes no outcome.
+        let reported = ["--table-format", "json"] + arguments
         consumeTask = Task { [weak self] in
             do {
-                for try await line in service.upgradeStream(arguments: arguments) {
+                for try await line in service.upgradeStream(arguments: reported) {
                     job.append(line)
                 }
                 job.finish(success: true, detail: nil)
@@ -473,10 +476,20 @@ final class UpgradeJob: Identifiable {
         }
     }
 
+    /// What the upgrade changed, once it ended, when mpm reported it as JSON.
+    private(set) var report: ChangeReport?
+
+    /// The last line mpm wrote on standard error: where the upgrade stands.
+    var progressLine: String? {
+        lines.last { $0.isStderr && !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }?.text
+    }
+
     func finish(success: Bool, detail: String?) {
         isRunning = false
         succeeded = success
         self.detail = detail
+        let output = lines.filter { !$0.isStderr }.map(\.text).joined(separator: "\n")
+        report = ChangeReport.decode(Data(output.utf8))
     }
 
     var fullText: String {
