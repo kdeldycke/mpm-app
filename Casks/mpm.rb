@@ -1,6 +1,7 @@
 # Cask of mpm.app. This file makes the repository a Homebrew tap:
 #
 #   brew tap kdeldycke/mpm-app https://github.com/kdeldycke/mpm-app
+#   brew trust --cask kdeldycke/mpm-app/mpm
 #   brew install --cask mpm
 #
 # The release job of `.github/workflows/package.yaml` writes the version and

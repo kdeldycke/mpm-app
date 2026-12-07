@@ -6,10 +6,11 @@ No release is out yet: the methods below work from the first one.
 
 ## With Homebrew
 
-This repository is a Homebrew tap. Its name does not start with `homebrew-`, so the tap command needs its address:
+This repository is a Homebrew tap. Its name does not start with `homebrew-`, so the tap command needs its address. Homebrew then loads the cask only once you trust it:
 
 ```shell-session
 $ brew tap kdeldycke/mpm-app https://github.com/kdeldycke/mpm-app
+$ brew trust --cask kdeldycke/mpm-app/mpm
 $ brew install --cask mpm
 ```
 

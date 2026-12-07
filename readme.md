@@ -12,6 +12,7 @@ mpm.app runs on Apple silicon Macs with macOS 14 or later. This repository is al
 
 ```shell-session
 $ brew tap kdeldycke/mpm-app https://github.com/kdeldycke/mpm-app
+$ brew trust --cask kdeldycke/mpm-app/mpm
 $ brew install --cask mpm
 ```
 
