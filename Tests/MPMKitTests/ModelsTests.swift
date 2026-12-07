@@ -94,13 +94,27 @@ struct MPMServiceCommandTests {
                 == ["--no-color", "--npm", "upgrade", "--all"]
         )
         #expect(
-            MPMService.upgradeEverythingArguments(managerIDs: ["brew", "npm"])
+            MPMService.upgradeEverythingArguments(selection: .allow(["brew", "npm"]))
                 == ["--no-color", "--brew", "--npm", "upgrade", "--all"]
         )
         #expect(
-            MPMService.upgradeEverythingArguments(managerIDs: [])
+            MPMService.upgradeEverythingArguments(selection: .block(["cpan"]))
+                == ["--no-color", "--no-cpan", "upgrade", "--all"]
+        )
+        #expect(
+            MPMService.upgradeEverythingArguments(selection: .all)
                 == ["--no-color", "upgrade", "--all"]
         )
+    }
+
+    @Test func managerSelection() {
+        #expect(ManagerSelection.all.flags == [])
+        #expect(ManagerSelection.allow(["brew", "npm"]).flags == ["--brew", "--npm"])
+        #expect(ManagerSelection.block(["cpan", "gem"]).flags == ["--no-cpan", "--no-gem"])
+        // An empty allow list must not run: no selector at all means every manager.
+        #expect(ManagerSelection.allow([]).coversNothing)
+        #expect(!ManagerSelection.block([]).coversNothing)
+        #expect(!ManagerSelection.all.coversNothing)
     }
 
     @Test func displayCommandHidesInternalFlags() {

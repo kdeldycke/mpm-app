@@ -1,15 +1,45 @@
+import AppKit
 import MPMKit
 import ServiceManagement
 import SwiftUI
+
+/// Opens the Settings window in front of the windows of other apps.
+///
+/// mpm is an accessory app, with no Dock icon: `SettingsLink` opens its window
+/// without making the app active, so the window lands behind the app the user
+/// was in. The app activates itself first, then lifts the window once SwiftUI
+/// has created it.
+@MainActor
+enum SettingsWindow {
+    static func present(_ openSettings: OpenSettingsAction) {
+        NSApp.activate()
+        openSettings()
+        // The action creates the window on its way out, so the window is there
+        // on the next turn of the run loop.
+        DispatchQueue.main.async {
+            let window = NSApp.windows.first { window in
+                window.identifier?.rawValue == "com_apple_SwiftUI_Settings_window"
+                    || window.title.hasSuffix("Settings")
+            }
+            window?.makeKeyAndOrderFront(nil)
+            window?.orderFrontRegardless()
+        }
+    }
+}
 
 struct SettingsView: View {
     @Environment(AppStore.self) private var store
     @AppStorage(PrefKey.refreshIntervalHours) private var refreshIntervalHours = 7.0
     @AppStorage(PrefKey.groupByManager) private var groupByManager = false
     @AppStorage(PrefKey.tableRendering) private var tableRendering = true
-    @AppStorage(PrefKey.selectedManagers) private var selectedManagers = ""
+    @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
+    @AppStorage(PrefKey.managerPolicy) private var policy = ManagerPolicy.acceptAll
+    @AppStorage(PrefKey.managerExceptions) private var exceptions = ""
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var inventory: [ManagerInfo] = []
+
+    /// The repository of mpm, as `vendor/mpm.json` names it.
+    private static let mpmRepository = "https://github.com/kdeldycke/meta-package-manager"
 
     var body: some View {
         Form {
@@ -22,41 +52,61 @@ struct SettingsView: View {
                 Toggle("Group packages by manager", isOn: $groupByManager)
                 Toggle("Align versions in a table", isOn: $tableRendering)
             }
+            Section {
+                Picker("Run an upgrade", selection: $upgradeInTerminal) {
+                    Text("In the panel").tag(false)
+                    Text("In Terminal").tag(true)
+                }
+            } header: {
+                Text("Upgrades")
+            } footer: {
+                Text("Hold Option while you click an upgrade to run it the other way.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("System") {
                 Toggle("Launch at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) {
                         applyLaunchAtLogin()
                     }
             }
-            Section("Managers") {
-                if inventory.isEmpty {
-                    Text("Loading manager inventory…")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(inventory) { manager in
-                        Toggle(isOn: managerBinding(manager.id)) {
-                            HStack {
-                                Text(manager.name)
-                                Spacer()
-                                Text(manager.available ? (manager.version ?? "") : "not found")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .disabled(!manager.available)
-                    }
-                    Text("No selection means every available manager.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            managersSection
             Section("Diagnostics") {
-                LabeledContent("mpm version", value: store.mpmVersion ?? "unknown")
-                LabeledContent("mpm binary", value: store.binaryPath ?? "not found")
+                LabeledContent("mpm version") {
+                    HStack(spacing: 8) {
+                        Text(store.mpmVersion ?? "unknown")
+                        if let version = store.mpmVersion {
+                            Link(destination: Self.changelogURL(version)) {
+                                Image(systemName: "doc.text")
+                            }
+                            .help("Changelog of mpm \(version)")
+                            Link(destination: Self.releaseURL(version)) {
+                                Image(systemName: "tag")
+                            }
+                            .help("GitHub release of mpm \(version)")
+                        }
+                    }
+                }
+                LabeledContent("mpm binary") {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(store.binaryPath ?? "not found")
+                            .multilineTextAlignment(.trailing)
+                            .textSelection(.enabled)
+                        if let path = store.binaryPath {
+                            Button {
+                                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+                            } label: {
+                                Image(systemName: "folder")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Show in Finder")
+                        }
+                    }
+                }
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480, height: 560)
+        .frame(minWidth: 480, idealWidth: 520, minHeight: 420, idealHeight: 640)
         .task {
             inventory = await store.loadManagersInventory()
         }
@@ -64,36 +114,144 @@ struct SettingsView: View {
 
     // MARK: Manager selection.
 
-    /// Empty stored selection means "all available managers".
-    private var availableIDs: [String] {
-        inventory.filter(\.available).map(\.id)
+    private var managersSection: some View {
+        Section {
+            if inventory.isEmpty {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Loading manager inventory…")
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Picker("Default policy", selection: policyBinding) {
+                    Text("Accept all").tag(ManagerPolicy.acceptAll)
+                    Text("Block all").tag(ManagerPolicy.blockAll)
+                }
+                .pickerStyle(.segmented)
+                HStack {
+                    // Each button sets the default policy with no exception,
+                    // so it covers the managers found later too.
+                    Button("Select All") {
+                        policy = .acceptAll
+                        exceptions = ""
+                    }
+                    Button("Select None") {
+                        policy = .blockAll
+                        exceptions = ""
+                    }
+                }
+                ForEach(inventory) { manager in
+                    managerRow(manager)
+                }
+            }
+        } header: {
+            Text("Managers")
+        } footer: {
+            Text(
+                policy == .acceptAll
+                    ? "mpm checks every manager except those turned off, and a manager that it finds later too."
+                    : "mpm checks only the managers turned on, and leaves out a manager that it finds later."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
     }
 
-    private var selectedSet: Set<String> {
+    private func managerRow(_ manager: ManagerInfo) -> some View {
+        LabeledContent {
+            HStack(spacing: 10) {
+                Text(manager.available ? (manager.version ?? "") : "not found")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Toggle(manager.name, isOn: managerBinding(manager.id))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(!manager.available)
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(manager.name)
+                Link(destination: Self.managerPage(manager.id)) {
+                    Image(systemName: "info.circle")
+                }
+                .help("The \(manager.name) page of the mpm documentation")
+            }
+        }
+    }
+
+    private var exceptionSet: Set<String> {
+        Self.idSet(exceptions)
+    }
+
+    /// Whether mpm checks a manager: the default policy, flipped by an
+    /// exception.
+    private func isOn(_ id: String) -> Bool {
+        (policy == .acceptAll) != exceptionSet.contains(id)
+    }
+
+    /// A switch is on when mpm checks its manager. A switch that differs from
+    /// the default policy is an exception.
+    private func managerBinding(_ id: String) -> Binding<Bool> {
+        Binding(
+            get: {
+                isOn(id)
+            },
+            set: { turnOn in
+                let differs = turnOn != (policy == .acceptAll)
+                exceptions = Self.joined(differs ? exceptionSet.union([id]) : exceptionSet.subtracting([id]))
+            }
+        )
+    }
+
+    /// A change of policy keeps every known manager as it is: the exceptions
+    /// are recomputed, and only a manager found later follows the new default.
+    private var policyBinding: Binding<ManagerPolicy> {
+        Binding(
+            get: {
+                policy
+            },
+            set: { newPolicy in
+                guard newPolicy != policy else {
+                    return
+                }
+                let known = Set(inventory.map(\.id))
+                let on = Set(known.filter(isOn))
+                exceptions = Self.joined(newPolicy == .acceptAll ? known.subtracting(on) : on)
+                policy = newPolicy
+            }
+        )
+    }
+
+    private static func idSet(_ stored: String) -> Set<String> {
         Set(
-            selectedManagers.split(separator: ",")
+            stored.split(separator: ",")
                 .map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty }
         )
     }
 
-    private func managerBinding(_ id: String) -> Binding<Bool> {
-        Binding(
-            get: {
-                selectedSet.isEmpty ? true : selectedSet.contains(id)
-            },
-            set: { isOn in
-                var selection = selectedSet.isEmpty ? Set(availableIDs) : selectedSet
-                if isOn {
-                    selection.insert(id)
-                } else {
-                    selection.remove(id)
-                }
-                selectedManagers = selection == Set(availableIDs)
-                    ? ""
-                    : selection.sorted().joined(separator: ",")
-            }
-        )
+    private static func joined(_ ids: Set<String>) -> String {
+        ids.sorted().joined(separator: ",")
+    }
+
+    // MARK: Links.
+
+    /// The entry of a release in the changelog of the mpm documentation, which
+    /// anchors each release on its version: `#v8-3-1` for `8.3.1`.
+    private static func changelogURL(_ version: String) -> URL {
+        let anchor = "v" + version.replacingOccurrences(of: ".", with: "-")
+        return URL(string: "https://mpm.run/changelog/#\(anchor)") ?? URL(fileURLWithPath: "/")
+    }
+
+    private static func releaseURL(_ version: String) -> URL {
+        URL(string: "\(mpmRepository)/releases/tag/v\(version)") ?? URL(fileURLWithPath: "/")
+    }
+
+    /// The page of a manager in the mpm documentation, which links to the
+    /// manager's own homepage.
+    private static func managerPage(_ managerID: String) -> URL {
+        URL(string: "https://mpm.run/managers/\(managerID)/") ?? URL(fileURLWithPath: "/")
     }
 
     // MARK: Launch at login.

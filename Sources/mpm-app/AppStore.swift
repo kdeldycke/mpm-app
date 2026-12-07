@@ -15,12 +15,15 @@ final class AppStore {
     private(set) var managersInventory: [ManagerInfo] = []
     private(set) var activeJob: UpgradeJob?
     private(set) var mpmVersion: String?
+    /// When the next automatic check runs.
+    private(set) var nextCheck: Date?
     let binaryPath: String?
 
     @ObservationIgnored private let service: MPMService?
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var scheduledInterval: TimeInterval = 0
+    /// Start of the last check, successful or not.
+    @ObservationIgnored private var lastAttempt: Date?
     @ObservationIgnored private var consumeTask: Task<Void, Never>?
     @ObservationIgnored private var observerTokens: [Any] = []
 
@@ -29,7 +32,7 @@ final class AppStore {
         binaryPath = binary?.path
         service = binary.map { MPMService(binary: $0) }
         snapshot = Self.loadCachedSnapshot()
-        scheduleTimer()
+        scheduleNextCheck()
         observeWake()
         observeDefaultsChanges()
         Task {
@@ -44,14 +47,18 @@ final class AppStore {
         guard let service, !isRefreshing else {
             return
         }
+        lastAttempt = Date()
+        let selection = managerSelection()
+        guard !selection.coversNothing else {
+            lastRefreshError = "No manager is turned on in Settings."
+            scheduleNextCheck()
+            return
+        }
         isRefreshing = true
         lastRefreshError = nil
-        defer {
-            isRefreshing = false
-        }
         do {
             let fresh = try await service.outdated(
-                managerIDs: selectedManagerIDs(),
+                selection: selection,
                 syncFirst: syncFirst
             )
             snapshot = fresh
@@ -59,6 +66,8 @@ final class AppStore {
         } catch {
             lastRefreshError = Self.friendlyMessage(error)
         }
+        isRefreshing = false
+        scheduleNextCheck()
     }
 
     func refreshIfStale() async {
@@ -74,24 +83,87 @@ final class AppStore {
     // MARK: Upgrades.
 
     func upgradePackage(_ package: OutdatedPackage, manager: ManagerOutdated) {
-        startJob(
+        launchUpgrade(
             title: "Upgrade \(package.displayName)",
             arguments: MPMService.upgradeOneArguments(managerID: manager.id, packageID: package.id)
         )
     }
 
     func upgradeAll(manager: ManagerOutdated) {
-        startJob(
+        launchUpgrade(
             title: "Upgrade all \(manager.id) packages",
             arguments: MPMService.upgradeManagerArguments(managerID: manager.id)
         )
     }
 
     func upgradeEverything() {
-        startJob(
+        let selection = managerSelection()
+        guard !selection.coversNothing else {
+            return
+        }
+        launchUpgrade(
             title: "Upgrade everything",
-            arguments: MPMService.upgradeEverythingArguments(managerIDs: selectedManagerIDs())
+            arguments: MPMService.upgradeEverythingArguments(selection: selection)
         )
+    }
+
+    /// Whether an upgrade runs in a Terminal window rather than in the console
+    /// of the panel. The Settings choose the default, and holding Option while
+    /// clicking picks the other one, like the alternate items of the SwiftBar
+    /// plugin.
+    var upgradesInTerminal: Bool {
+        defaults.bool(forKey: PrefKey.upgradeInTerminal) != NSEvent.modifierFlags.contains(.option)
+    }
+
+    private func launchUpgrade(title: String, arguments: [String]) {
+        if upgradesInTerminal {
+            openInTerminal(arguments: arguments)
+        } else {
+            startJob(title: title, arguments: arguments)
+        }
+    }
+
+    /// Runs an upgrade in a new Terminal window, through a `.command` file
+    /// that Terminal opens. No Automation permission is needed, unlike a
+    /// script that drives Terminal. The file deletes itself when it starts.
+    private func openInTerminal(arguments: [String]) {
+        guard let binaryPath else {
+            return
+        }
+        // A terminal shows the colors that the panel's console drops.
+        let visible = arguments.filter { $0 != "--no-color" }
+        let shellEnv = mpmVersion.map(MPMService.supportsShellEnv(version:)) == true ? ["--shell-env"] : []
+        let command = ([binaryPath] + shellEnv + visible).map(Self.shellQuoted).joined(separator: " ")
+        // The script waits for a key before it ends: a Terminal profile set to
+        // close the window when the shell exits cleanly would otherwise take
+        // the output away as soon as mpm succeeds.
+        let script = """
+        #!/bin/zsh
+        rm -f -- "$0"
+        print -r -- \(Self.shellQuoted("$ " + MPMService.displayCommand(arguments)))
+        \(command)
+        exit_code=$?
+        print
+        print -r -- "mpm exited with code $exit_code. Press any key to close this window."
+        read -sk1
+        exit $exit_code
+
+        """
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mpm-upgrade-\(UUID().uuidString).command")
+        do {
+            try script.write(to: url, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            NSWorkspace.shared.open(url)
+        } catch {
+            lastRefreshError = "Could not open the upgrade in Terminal: \(error.localizedDescription)"
+        }
+    }
+
+    /// One shell word in single quotes, a single quote inside closing and
+    /// reopening them.
+    private static func shellQuoted(_ word: String) -> String {
+        "'" + word.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
     func cancelActiveJob() {
@@ -143,11 +215,18 @@ final class AppStore {
 
     // MARK: Preferences plumbing.
 
-    private func selectedManagerIDs() -> [String] {
-        let raw = defaults.string(forKey: PrefKey.selectedManagers) ?? ""
-        return raw.split(separator: ",")
+    /// The managers that the Settings turn on: under the block-all policy, the
+    /// exceptions alone; under the accept-all policy, every manager but the
+    /// exceptions.
+    private func managerSelection() -> ManagerSelection {
+        let exceptions = (defaults.string(forKey: PrefKey.managerExceptions) ?? "")
+            .split(separator: ",")
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
+        if defaults.string(forKey: PrefKey.managerPolicy) == ManagerPolicy.blockAll.rawValue {
+            return .allow(exceptions)
+        }
+        return exceptions.isEmpty ? .all : .block(exceptions)
     }
 
     private func refreshInterval() -> TimeInterval {
@@ -156,21 +235,26 @@ final class AppStore {
         return (hours > 0 ? hours : 7) * 3600
     }
 
-    private func scheduleTimer() {
-        let interval = refreshInterval()
-        if interval == scheduledInterval, timer != nil {
+    /// Arms the one timer of the next automatic check, one interval after the
+    /// start of the last check, or after the cached snapshot at launch. The
+    /// panel shows the same date, which a check, a change of interval and a
+    /// wake from sleep all move.
+    private func scheduleNextCheck() {
+        let base = lastAttempt ?? snapshot?.generatedAt ?? Date()
+        let fireDate = max(base.addingTimeInterval(refreshInterval()), Date())
+        if fireDate == nextCheck, timer?.isValid == true {
             return
         }
         timer?.invalidate()
-        let newTimer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+        let newTimer = Timer(fire: fireDate, interval: 0, repeats: false) { [weak self] _ in
             Task { @MainActor in
-                await self?.refreshIfStale()
+                await self?.refresh()
             }
         }
         // .common mode: keep firing while menus and panels are open.
         RunLoop.main.add(newTimer, forMode: .common)
         timer = newTimer
-        scheduledInterval = interval
+        nextCheck = fireDate
     }
 
     private func observeWake() {
@@ -193,7 +277,7 @@ final class AppStore {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                self?.scheduleTimer()
+                self?.scheduleNextCheck()
             }
         }
         observerTokens.append(token)

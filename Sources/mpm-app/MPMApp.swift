@@ -4,10 +4,27 @@ import SwiftUI
 
 /// UserDefaults keys shared between views and the store.
 enum PrefKey {
+    /// Comma-separated ids of the manager sections unfolded in grouped mode.
+    static let expandedManagers = "expandedManagers"
     static let groupByManager = "groupByManager"
+    /// Comma-separated ids of the managers whose switch differs from the
+    /// default policy.
+    static let managerExceptions = "managerExceptions"
+    /// A `ManagerPolicy` raw value.
+    static let managerPolicy = "managerPolicy"
     static let refreshIntervalHours = "refreshIntervalHours"
-    static let selectedManagers = "selectedManagers"
     static let tableRendering = "tableRendering"
+    /// Whether an upgrade runs in Terminal by default, rather than in the panel.
+    static let upgradeInTerminal = "upgradeInTerminal"
+}
+
+/// What mpm does with a manager that the exceptions do not list, a manager
+/// it finds later included.
+enum ManagerPolicy: String {
+    /// Check every manager, except those turned off.
+    case acceptAll
+    /// Check no manager, except those turned on.
+    case blockAll
 }
 
 @main
@@ -43,6 +60,9 @@ struct MPMApp: App {
             SettingsView()
                 .environment(store)
         }
+        // The window starts at the ideal size of the view and resizes down to
+        // its minimum size.
+        .windowResizability(.contentMinSize)
     }
 }
 

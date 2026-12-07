@@ -16,6 +16,37 @@ public enum MPMServiceError: Error, LocalizedError {
     }
 }
 
+/// Which managers an mpm call covers, as chosen in the Settings.
+public enum ManagerSelection: Equatable, Sendable {
+    /// Every manager mpm finds, which is mpm's own default.
+    case all
+    /// The listed managers only.
+    case allow([String])
+    /// Every manager mpm finds, except the listed ones.
+    case block([String])
+
+    /// mpm's selector flags: `--brew` selects a manager, `--no-brew` drops it.
+    public var flags: [String] {
+        switch self {
+        case .all:
+            return []
+        case .allow(let managerIDs):
+            return MPMService.selectorFlags(for: managerIDs)
+        case .block(let managerIDs):
+            return MPMService.deselectorFlags(for: managerIDs)
+        }
+    }
+
+    /// An allow list with no manager covers nothing, where an mpm call with no
+    /// selector covers every manager: such a call must not run.
+    public var coversNothing: Bool {
+        if case .allow(let managerIDs) = self {
+            return managerIDs.isEmpty
+        }
+        return false
+    }
+}
+
 /// High-level operations over the vendored mpm binary.
 ///
 /// Reads (`version`, `managers`, `outdated`) run directly; mutating commands
@@ -49,6 +80,11 @@ public actor MPMService {
         managerIDs.map { "--\($0)" }
     }
 
+    /// mpm's per-manager deselector flags (`--no-brew`, `--no-npm`, ...).
+    public nonisolated static func deselectorFlags(for managerIDs: [String]) -> [String] {
+        managerIDs.map { "--no-\($0)" }
+    }
+
     public nonisolated static func upgradeOneArguments(managerID: String, packageID: String) -> [String] {
         ["--no-color", "--\(managerID)", "upgrade", packageID]
     }
@@ -57,8 +93,8 @@ public actor MPMService {
         ["--no-color", "--\(managerID)", "upgrade", "--all"]
     }
 
-    public nonisolated static func upgradeEverythingArguments(managerIDs: [String]) -> [String] {
-        ["--no-color"] + selectorFlags(for: managerIDs) + ["upgrade", "--all"]
+    public nonisolated static func upgradeEverythingArguments(selection: ManagerSelection) -> [String] {
+        ["--no-color"] + selection.flags + ["upgrade", "--all"]
     }
 
     /// Human-typeable form of an invocation, with internal flags hidden
@@ -139,8 +175,8 @@ public actor MPMService {
     }
 
     /// The plugin's refresh sequence: best-effort `sync`, then `outdated`.
-    public func outdated(managerIDs: [String] = [], syncFirst: Bool = true) async throws -> OutdatedSnapshot {
-        let selectors = Self.selectorFlags(for: managerIDs)
+    public func outdated(selection: ManagerSelection = .all, syncFirst: Bool = true) async throws -> OutdatedSnapshot {
+        let selectors = selection.flags
         if syncFirst {
             // A sync failure must not block the outdated listing.
             _ = try? await run(

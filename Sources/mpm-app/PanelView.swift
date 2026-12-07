@@ -6,6 +6,16 @@ import SwiftUI
 /// inline console, and footer status.
 struct PanelView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.openSettings) private var openSettings
+
+    /// Narrowest the panel gets. The package table widens it to fit.
+    static let minimumWidth: CGFloat = 400
+
+    /// Width at which long text wraps, so that it never widens the panel.
+    static let wrappingWidth: CGFloat = 380
+
+    /// Tallest the package list gets before it scrolls.
+    static let maxListHeight: CGFloat = 560
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -16,12 +26,17 @@ struct PanelView: View {
             if let job = store.activeJob {
                 Divider()
                 ConsoleView(job: job)
+                    // Long output lines must not widen the panel.
+                    .frame(idealWidth: Self.minimumWidth, maxWidth: .infinity)
             }
             Divider()
             footer
                 .padding(10)
         }
-        .frame(width: 400)
+        .frame(minWidth: Self.minimumWidth)
+        // A panel opens with the keyboard focus on its first control, the
+        // refresh button: like a menu, it draws no focus ring.
+        .focusEffectDisabled()
     }
 
     private var header: some View {
@@ -43,7 +58,9 @@ struct PanelView: View {
                 .buttonStyle(.borderless)
                 .help("Check for outdated packages now")
             }
-            SettingsLink {
+            Button {
+                SettingsWindow.present(openSettings)
+            } label: {
                 Image(systemName: "gearshape")
             }
             .buttonStyle(.borderless)
@@ -62,15 +79,15 @@ struct PanelView: View {
             if snapshot.totalOutdated == 0, snapshot.totalErrors == 0 {
                 allCaughtUp(snapshot)
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        ForEach(snapshot.activeManagers) { manager in
-                            ManagerSection(manager: manager)
-                        }
+                // The MenuBarExtra window gives the panel its minimum height,
+                // and a ScrollView has none: without this layout the list
+                // collapses to nothing between the header and the footer.
+                IdealSizeLayout(minWidth: Self.minimumWidth, maxHeight: Self.maxListHeight) {
+                    ScrollView {
+                        OutdatedList(snapshot: snapshot)
+                            .padding(10)
                     }
-                    .padding(10)
                 }
-                .frame(maxHeight: 440)
             }
         } else if store.isRefreshing {
             VStack(spacing: 8) {
@@ -121,6 +138,8 @@ struct PanelView: View {
                 .font(.caption.monospaced())
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(idealWidth: Self.wrappingWidth, maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
@@ -129,10 +148,21 @@ struct PanelView: View {
     private var footer: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                if let generatedAt = store.snapshot?.generatedAt {
-                    Text("Checked \(generatedAt, format: .relative(presentation: .named))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                // Redrawn every minute, so the relative times stay true while
+                // the panel stays open.
+                TimelineView(.everyMinute) { _ in
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let generatedAt = store.snapshot?.generatedAt {
+                            Text("Last check \(generatedAt, format: .relative(presentation: .named))")
+                        }
+                        if store.isRefreshing {
+                            Text("Checking now…")
+                        } else if let nextCheck = store.nextCheck {
+                            Text("Next check \(nextCheck, format: .relative(presentation: .named))")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
                 if let version = store.mpmVersion {
                     Text(verbatim: "mpm \(version)")
@@ -156,109 +186,333 @@ struct PanelView: View {
     }
 }
 
-/// One manager's section: header, package rows, optional errors.
-struct ManagerSection: View {
+/// The outdated packages of every manager, laid out like mpm's bar plugin
+/// renders them in SwiftBar: one section per manager with a count badge, the
+/// packages, an "Upgrade all" row, then the manager's errors in red.
+///
+/// In table mode, the rows are monospace lines padded like the plugin's
+/// aligned table, with one set of column widths across all the sections shown,
+/// so the arrows of every manager line up on one vertical line. Each row is a
+/// menu-like button that highlights under the pointer and upgrades its package.
+/// Grouping by manager folds each section into an accordion.
+struct OutdatedList: View {
     @Environment(AppStore.self) private var store
+    @AppStorage(PrefKey.expandedManagers) private var expandedManagers = ""
     @AppStorage(PrefKey.groupByManager) private var groupByManager = false
     @AppStorage(PrefKey.tableRendering) private var tableRendering = true
+    @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
 
-    let manager: ManagerOutdated
+    let snapshot: OutdatedSnapshot
+
+    /// Horizontal inset of every row, the space a menu item keeps around its
+    /// highlight.
+    static let inset: CGFloat = 6
+
+    /// The plugin's default `font=Menlo size=12`, in the system monospaced
+    /// design.
+    static let monospaced = Font.system(size: 12, design: .monospaced)
 
     var body: some View {
-        if groupByManager {
-            DisclosureGroup {
-                rows
-            } label: {
-                headerRow
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 4) {
-                headerRow
-                rows
-            }
+        VStack(alignment: .leading, spacing: 2) {
+            sections
         }
+        .font(tableRendering ? Self.monospaced : .body)
     }
 
-    private var headerRow: some View {
-        HStack {
-            // Mirrors the plugin's two header styles.
-            Text(headerText)
-                .font(tableRendering ? .callout.monospaced() : .callout)
-                .foregroundStyle(.secondary)
-            if !manager.errors.isEmpty {
-                Image(systemName: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
-                    .help("\(manager.errors.count) errors")
+    private var sections: some View {
+        let shown = snapshot.activeManagers.filter(isExpanded).flatMap(\.packages)
+        let columns = tableRendering ? ColumnWidths(shown) : nil
+        return ForEach(Array(snapshot.activeManagers.enumerated()), id: \.element.id) { index, manager in
+            if index > 0 {
+                Divider()
             }
-            Spacer()
-            if !manager.packages.isEmpty {
-                Button("Upgrade all") {
-                    store.upgradeAll(manager: manager)
+            sectionHeader(manager)
+            if isExpanded(manager) {
+                ForEach(manager.packages) { package in
+                    packageRow(package, manager: manager, columns: columns)
                 }
-                .controlSize(.small)
-                .disabled(store.activeJob?.isRunning == true)
-                .help(MPMService.displayCommand(MPMService.upgradeManagerArguments(managerID: manager.id)))
+                if !manager.packages.isEmpty {
+                    if groupByManager {
+                        Divider()
+                    }
+                    upgradeAllRow(manager)
+                }
+                ForEach(Array(manager.errors.enumerated()), id: \.offset) { _, error in
+                    Divider()
+                    errorLine(error)
+                }
             }
         }
     }
 
-    private var headerText: String {
-        let plural = manager.packages.count > 1 ? "s" : ""
-        if tableRendering {
-            return "\(manager.id) - \(manager.packages.count) package\(plural)"
-        }
-        return "\(manager.packages.count) outdated \(manager.name) package\(plural)"
-    }
+    // MARK: Section header.
 
     @ViewBuilder
-    private var rows: some View {
-        ForEach(manager.packages) { package in
-            PackageRow(package: package, manager: manager)
-        }
-        if !manager.errors.isEmpty {
-            DisclosureGroup("\(manager.errors.count) error\(manager.errors.count > 1 ? "s" : "")") {
-                Text(manager.errors.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.red)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+    private func sectionHeader(_ manager: ManagerOutdated) -> some View {
+        if groupByManager {
+            Button {
+                toggle(manager)
+            } label: {
+                headerLabel(manager)
             }
-            .font(.caption)
+            .buttonStyle(MenuRowButtonStyle())
+        } else {
+            headerLabel(manager)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, Self.inset)
         }
+    }
+
+    private func headerLabel(_ manager: ManagerOutdated) -> some View {
+        HStack(spacing: 6) {
+            if groupByManager, !manager.errors.isEmpty {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .symbolRenderingMode(.multicolor)
+                    .help("\(manager.errors.count) error\(manager.errors.count > 1 ? "s" : "")")
+            }
+            // SwiftBar's header: the manager id in table mode, its name
+            // otherwise. The badge carries the count.
+            Text(tableRendering ? manager.id : manager.name)
+                .font(tableRendering ? Self.monospaced : .body)
+            Spacer(minLength: 8)
+            if !manager.packages.isEmpty {
+                CountBadge(count: manager.packages.count)
+            }
+            if groupByManager {
+                Image(systemName: isExpanded(manager) ? "chevron.down" : "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 12)
+            }
+        }
+    }
+
+    // MARK: Package rows.
+
+    /// One package: a click upgrades it, like a line of the plugin's menu.
+    private func packageRow(
+        _ package: OutdatedPackage, manager: ManagerOutdated, columns: ColumnWidths?
+    ) -> some View {
+        let versions = VersionPair(package)
+        let line = columns.map { versions.alignedLine(name: package.displayName, columns: $0) }
+            ?? versions.line(name: package.displayName)
+        let command = MPMService.displayCommand(
+            MPMService.upgradeOneArguments(managerID: manager.id, packageID: package.id)
+        )
+        return Button {
+            store.upgradePackage(package, manager: manager)
+        } label: {
+            HStack(spacing: 8) {
+                Text(line)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 8)
+                Image(systemName: "arrow.up.circle")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(MenuRowButtonStyle())
+        .disabled(store.activeJob?.isRunning == true)
+        // The full versions when the cut removed some, the command a click
+        // runs, and where an Option-click runs it instead.
+        .help([versions.tooltip, command, optionClickHint].compactMap { $0 }.joined(separator: "\n"))
+    }
+
+    private var optionClickHint: String {
+        upgradeInTerminal ? "Option-click runs it in the panel." : "Option-click runs it in Terminal."
+    }
+
+    private func upgradeAllRow(_ manager: ManagerOutdated) -> some View {
+        Button {
+            store.upgradeAll(manager: manager)
+        } label: {
+            Label {
+                Text("Upgrade all \(manager.id) packages")
+            } icon: {
+                Image(systemName: "arrow.up.square.fill")
+                    .foregroundStyle(.blue)
+            }
+        }
+        .buttonStyle(MenuRowButtonStyle())
+        .font(.body)
+        .disabled(store.activeJob?.isRunning == true)
+        .help(MPMService.displayCommand(MPMService.upgradeManagerArguments(managerID: manager.id)))
+    }
+
+    private func errorLine(_ error: String) -> some View {
+        Text(error.trimmingCharacters(in: .whitespacesAndNewlines))
+            .font(Self.monospaced)
+            .foregroundStyle(.red)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(idealWidth: PanelView.wrappingWidth, maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Self.inset)
+    }
+
+    // MARK: Accordion state.
+
+    private var expandedIDs: Set<String> {
+        Set(expandedManagers.split(separator: ",").map(String.init))
+    }
+
+    private func isExpanded(_ manager: ManagerOutdated) -> Bool {
+        !groupByManager || expandedIDs.contains(manager.id)
+    }
+
+    private func toggle(_ manager: ManagerOutdated) {
+        var ids = expandedIDs
+        if ids.contains(manager.id) {
+            ids.remove(manager.id)
+        } else {
+            ids.insert(manager.id)
+        }
+        expandedManagers = ids.sorted().joined(separator: ",")
     }
 }
 
-struct PackageRow: View {
-    @Environment(AppStore.self) private var store
-    @AppStorage(PrefKey.tableRendering) private var tableRendering = true
+/// The two version cells of a package row, cut and colored the way the plugin
+/// renders them: gray common prefix, red installed suffix, green latest suffix.
+struct VersionPair {
+    let installed: AttributedString
+    let latest: AttributedString
+    /// The installed version as shown, after the cut, without colors.
+    let installedText: String
+    /// Both full versions, when the cut removed characters from either.
+    let tooltip: String?
 
-    let package: OutdatedPackage
-    let manager: ManagerOutdated
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Text(package.displayName)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            Spacer()
-            Text(versionTransition)
-                .font(tableRendering ? .caption.monospaced() : .caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Button {
-                store.upgradePackage(package, manager: manager)
-            } label: {
-                Image(systemName: "arrow.up.circle")
-            }
-            .buttonStyle(.borderless)
-            .disabled(store.activeJob?.isRunning == true)
-            .help(MPMService.displayCommand(
-                MPMService.upgradeOneArguments(managerID: manager.id, packageID: package.id)
-            ))
-        }
+    init(_ package: OutdatedPackage) {
+        // The plugin's placeholder for an installed version mpm cannot tell.
+        let fullOld = package.installedVersion ?? "?"
+        let fullNew = package.latestVersion
+        let (old, new) = VersionDiff.elide(fullOld, fullNew)
+        let split = VersionDiff.split(old, new)
+        installed = old.isEmpty ? AttributedString() : Self.cell(split.prefix, split.oldSuffix, .versionOld)
+        latest = new.isEmpty ? AttributedString() : Self.cell(split.prefix, split.newSuffix, .versionNew)
+        installedText = old
+        tooltip = old == fullOld && new == fullNew ? nil : "\(fullOld) → \(fullNew)"
     }
 
-    private var versionTransition: String {
-        "\(package.installedVersion ?? "?") → \(package.latestVersion)"
+    /// A row of the plugin's standard rendering: the name, two spaces, then
+    /// the versions around the arrow.
+    func line(name: String) -> AttributedString {
+        AttributedString(name + "  ") + installed + AttributedString(" → ") + latest
+    }
+
+    /// A row of the plugin's aligned table: the name padded to its column,
+    /// two spaces, the installed version flush right in its column, then the
+    /// arrow and the latest version. In a monospace font the padding lines up
+    /// the arrows of every row.
+    func alignedLine(name: String, columns: ColumnWidths) -> AttributedString {
+        let nameGap = String(repeating: " ", count: max(0, columns.name - name.count) + 2)
+        let versionGap = String(repeating: " ", count: max(0, columns.installed - installedText.count))
+        return AttributedString(name + nameGap + versionGap) + installed + AttributedString(" → ") + latest
+    }
+
+    private static func cell(_ prefix: String, _ suffix: String, _ color: Color) -> AttributedString {
+        var head = AttributedString(prefix)
+        head.swiftUI.foregroundColor = .secondary
+        var tail = AttributedString(suffix)
+        tail.swiftUI.foregroundColor = color
+        return head + tail
+    }
+}
+
+/// Widths of the aligned columns of the package rows, in characters of the
+/// monospace font: the widest package name and the widest installed version.
+struct ColumnWidths {
+    let name: Int
+    let installed: Int
+
+    init(_ packages: [OutdatedPackage]) {
+        name = packages.map(\.displayName.count).max() ?? 0
+        installed = packages.map { VersionPair($0).installedText.count }.max() ?? 0
+    }
+}
+
+extension Color {
+    /// Red of the installed version's suffix. On a light background mpm's
+    /// plugin swaps `systemRed`, too pale there, for `#af0000`.
+    static let versionOld = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.isDark ? .systemRed : NSColor(srgbRed: 0xAF / 255, green: 0, blue: 0, alpha: 1)
+    })
+
+    /// Green of the latest version's suffix: the plugin's `#006600` on a light
+    /// background and `#00ff00` on a dark one.
+    static let versionNew = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.isDark
+            ? NSColor(srgbRed: 0, green: 1, blue: 0, alpha: 1)
+            : NSColor(srgbRed: 0, green: 0x66 / 255, blue: 0, alpha: 1)
+    })
+}
+
+private extension NSAppearance {
+    var isDark: Bool {
+        bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    }
+}
+
+
+/// Sizes its only child to the child's ideal size, widened to `minWidth` and
+/// capped at `maxHeight`, whatever size the parent proposes. Its minimum,
+/// ideal and maximum sizes are then the same, so a window sized to the minimum
+/// of its content still shows a scroll view in full.
+struct IdealSizeLayout: Layout {
+    let minWidth: CGFloat
+    let maxHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else {
+            return .zero
+        }
+        let ideal = child.sizeThatFits(.unspecified)
+        return CGSize(width: max(ideal.width, minWidth), height: min(ideal.height, maxHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+/// SwiftBar's count badge on a section header.
+struct CountBadge: View {
+    let count: Int
+
+    var body: some View {
+        Text(verbatim: "\(count)")
+            .font(.caption.monospacedDigit().weight(.medium))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 1)
+            .background(Capsule().fill(.quaternary))
+    }
+}
+
+/// A full-width row that highlights under the pointer, like a menu item. The
+/// highlight is a light tint, so the colors of a version diff stay readable.
+struct MenuRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Row(configuration: configuration)
+    }
+
+    private struct Row: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var isHovered = false
+
+        var body: some View {
+            let highlighted = isEnabled && (isHovered || configuration.isPressed)
+            configuration.label
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, OutdatedList.inset)
+                .padding(.vertical, 2)
+                .opacity(isEnabled ? 1 : 0.4)
+                .background(
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(highlighted ? Color.accentColor.opacity(0.2) : Color.clear)
+                )
+                .contentShape(Rectangle())
+                .onHover { isHovered = $0 }
+        }
     }
 }
