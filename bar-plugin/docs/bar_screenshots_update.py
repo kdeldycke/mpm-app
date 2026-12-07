@@ -16,21 +16,21 @@
 
 """Capture the SwiftBar/Xbar plugin's menu, its About submenu and its preferences pane.
 
-The macOS counterpart of `docs/gnome_screenshots_update.py`, and the same
-bargain: a real host runs the real plugin, and only the package data is held
-still. Each host is installed from a pinned, checksummed release zip and handed
-`meta_package_manager/bar_plugin.py` itself. The `mpm` that plugin resolves is
-a stand-in planted at {data}`FAKE_MPM`, which answers `--version` with the
-project's own and serves the menu
-{class}`~meta_package_manager.bar_plugin_renderer.BarPluginRenderer` renders
-from {data}`FIXTURE`. So the About submenu names a resolution that really
-happened, and the preferences pane lists the variables the plugin really
-declares. Every frame is photographed by window bounds.
+The macOS counterpart of the GNOME Shell capture driver of Meta Package Manager,
+and the same bargain: a real host runs the real plugin, and only the package data
+is held still. Each host is installed from a pinned, checksummed release zip and
+handed `bar_plugin.py` itself. The `mpm` that plugin resolves is a stand-in
+planted at {data}`FAKE_MPM`, which answers `--version` with {data}`MPM_VERSION`
+and serves {data}`FIXTURE` as the JSON of `mpm outdated`. The plugin renders its
+menu from that payload, the way it renders the answer of a real `mpm`. So the
+About submenu names a resolution that really happened, and the preferences pane
+lists the variables the plugin really declares. Every frame is photographed by
+window bounds.
 
-Driven by `.github/workflows/docs-screenshots.yaml`. A local run works the same
-way, on any Mac whose login shell answers `mpm` with nothing, and leaves the
+Driven by `.github/workflows/bar-plugin-screenshots.yaml`. A local run works the
+same way, on any Mac whose login shell answers `mpm` with nothing, and leaves the
 machine's own SwiftBar configuration alone. A glob on the file stems selects a
-subset:
+subset, from the `bar-plugin` folder:
 
 ```shell-session
 $ uv run --frozen -- python docs/bar_screenshots_update.py --only 'swiftbar-about-*'
@@ -60,12 +60,10 @@ import time
 import urllib.request
 import zlib
 from contextlib import contextmanager, suppress
+from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory, gettempdir
 from typing import NamedTuple
-
-from meta_package_manager import __version__
-from meta_package_manager.bar_plugin_renderer import BarPluginRenderer
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -74,8 +72,9 @@ if TYPE_CHECKING:
 PROJECT_ROOT = Path(__file__).parent.parent
 
 FIXTURE = PROJECT_ROOT / "docs" / "outdated-sample.json"
-"""The payload the GNOME captures render too, so both frontends document one
-inventory and a reader comparing the two pages sees the same packages.
+"""A macOS inventory: the managers a Mac runs, with one error to show how the
+menu reports it. The GNOME Shell captures of Meta Package Manager render a Linux
+inventory instead, which a macOS menu bar would make no sense of.
 """
 
 ASSET_DIR = PROJECT_ROOT.parent / "docs" / "assets"
@@ -83,7 +82,7 @@ ASSET_DIR = PROJECT_ROOT.parent / "docs" / "assets"
 shows the captures.
 """
 
-PLUGIN_SOURCE = PROJECT_ROOT / "meta_package_manager" / "bar_plugin.py"
+PLUGIN_SOURCE = PROJECT_ROOT / "bar_plugin.py"
 """The plugin, planted into each host's folder as it ships.
 
 A copy rather than a symlink. The plugin resolves its own path and walks up the
@@ -110,12 +109,17 @@ that `PATH` would have its own resolved instead, so {func}`plant_fake_mpm`
 refuses to run there rather than photograph a real installation.
 """
 
+MPM_VERSION = version("meta-package-manager")
+"""The release the stand-in answers `--version` with: the `mpm` that the test
+group of this project pins, which the plugin checks its features against.
+"""
+
 FAKE_MPM_SOURCE = """#!/bin/bash
-# Stand-in for the `mpm` CLI, serving the plugin a recorded menu.
+# Stand-in for the `mpm` CLI, serving the plugin a recorded payload.
 #
 # Answers the three invocations the plugin makes: the `--version` probe, the
-# best-effort `sync`, and the `outdated --plugin-output` query whose output is
-# the menu. Every path is baked in at planting time, since a plugin's
+# best-effort `sync`, and the `outdated` query whose JSON output the plugin
+# renders. Every path is baked in at planting time, since a plugin's
 # environment is the host's to set.
 printf 'PATH=%s\\nargv=%s\\n' "$PATH" "$*" >> 'LOG'
 for arg in "$@"; do
@@ -125,17 +129,14 @@ for arg in "$@"; do
             exit 0
             ;;
         outdated)
-            cat 'MENU'
+            cat 'PAYLOAD'
             exit 0
             ;;
     esac
 done
 exit 0
 """
-"""Planted with its `LOG`, `VERSION` and `MENU` placeholders filled in."""
-
-MENU_FILE: Path | None = None
-"""The rendered menu of the shot in progress, which the stand-in serves verbatim."""
+"""Planted with its `LOG`, `VERSION` and `PAYLOAD` placeholders filled in."""
 
 FAKE_MPM_LOG: Path | None = None
 """Every invocation the stand-in received, with the `PATH` it ran under.
@@ -165,13 +166,6 @@ class Host(NamedTuple):
     bundle: str
     """Basename of the application bundle inside the archive."""
 
-    environment: dict[str, str]
-    """What the host sets for its plugins, and what the renderer keys its dialect
-    off. SwiftBar announces itself; Xbar says nothing, which is how
-    {meth}`~meta_package_manager.bar_plugin.MPMPlugin.is_swiftbar` tells them
-    apart.
-    """
-
     plugin_dir: Path | None
     """Where the host reads plugins from, or `None` when it is told at runtime.
 
@@ -191,7 +185,6 @@ SWIFTBAR = Host(
     ),
     sha256="fcdec490782d6587046304044951c63de49ac422fc63892a6fab2dd7bc70c0cd",
     bundle="SwiftBar.app",
-    environment={"SWIFTBAR": "1", "SWIFTBAR_VERSION": "2.1.1"},
     plugin_dir=None,
 )
 
@@ -204,7 +197,6 @@ XBAR = Host(
     ),
     sha256="60e595a2bc15d831a1b118e1940c4f2e91ac4fd0d22039282dc0b6d369e41bbe",
     bundle="xbar.app",
-    environment={},
     plugin_dir=Path.home() / "Library/Application Support/xbar/plugins",
 )
 
@@ -690,18 +682,15 @@ class Shot(NamedTuple):
         return (self.path,)
 
     @property
-    def environment(self) -> dict[str, str]:
-        """What the host would set for the plugin producing this menu.
+    def variables(self) -> dict[str, str]:
+        """The plugin variables of this shot, which the host hands to the plugin.
 
-        `OS_APPEARANCE` is set here rather than inherited because the menu is
-        rendered ahead of time: SwiftBar passes it to a plugin it runs itself,
-        and the renderer picks its version-diff colors from it.
+        The appearance is no variable: SwiftBar passes `OS_APPEARANCE` from the
+        system appearance, which the captures switch per shot.
         """
         return {
-            **self.host.environment,
             "VAR_GROUP_BY_MANAGER": str(self.group_by_manager).lower(),
             "VAR_ALIGN_COLUMNS": str(self.align_columns).lower(),
-            "OS_APPEARANCE": "Dark" if self.dark else "Light",
         }
 
 
@@ -723,9 +712,9 @@ SHOTS = (
 
 Both hosts, both layout switches, and both system appearances: the appearance is worth
 an axis of its own because the version diff has to stay legible on each, which is what
-{meth}`~meta_package_manager.bar_plugin_renderer.BarPluginRenderer.menu_diff_colors`
-picks its palette for. Then, on SwiftBar alone and in the default layout, the About
-submenu and the preferences pane, each in both appearances.
+the `menu_diff_colors()` method of the plugin picks its palette for. Then, on SwiftBar
+alone and in the default layout, the About submenu and the preferences pane, each in
+both appearances.
 """
 
 
@@ -841,10 +830,10 @@ def strip_profile(target: Path) -> None:
 def png_rows(target: Path) -> Frame:
     """Decode a PNG into its rows of pixel bytes.
 
-    The same decoder `docs/gnome_screenshots_update.py` carries, the two drivers
-    being standalone scripts: 8-bit RGB or RGBA, not interlaced, every filter
-    type unwound since any of the five is free to open any row. A per-byte loop,
-    which costs a second or so for a frame this size.
+    The same decoder as the GNOME Shell capture driver of Meta Package Manager,
+    the two drivers being standalone scripts: 8-bit RGB or RGBA, not interlaced,
+    every filter type unwound since any of the five is free to open any row. A
+    per-byte loop, which costs a second or so for a frame this size.
     """
     data = target.read_bytes()
     width, height = png_size(target)
@@ -1185,63 +1174,33 @@ def spend_consent_prompt() -> None:
     dismiss_prompts()
 
 
-def render_menu(shot: Shot) -> str:
-    """Render this shot's menu, as `mpm outdated --plugin-output` would print it.
-
-    Rendered here and served by the stand-in rather than produced by a real
-    `mpm` call: the subject is the menu, and an `mpm` querying the runner would
-    photograph whatever it happened to have outdated.
-    """
-    payload = json.loads(FIXTURE.read_text(encoding="UTF-8"))
-    previous = dict(os.environ)
-    os.environ.update(shot.environment)
-    # SwiftBar announces itself through the environment; Xbar says nothing, so
-    # anything left over from a SwiftBar shot would put the renderer in the
-    # wrong dialect.
-    if not shot.host.environment:
-        for key in ("SWIFTBAR", "SWIFTBAR_VERSION"):
-            os.environ.pop(key, None)
-    try:
-        renderer = BarPluginRenderer()
-        # A recorded `mpm outdated` payload carries no upgrade commands: those
-        # are the plugin dialect's own, derived per manager from what it
-        # implements, and `mpm outdated --plugin-output` adds them on the way
-        # out. Rendering without them raises `KeyError: 'upgrade_cli'`.
-        return renderer.render(renderer.add_upgrade_cli(payload))
-    finally:
-        os.environ.clear()
-        os.environ.update(previous)
-
-
 def write_plugin(plugins: Path, shot: Shot) -> None:
-    """Plant the plugin as it ships, and stage the menu its `mpm` will serve.
+    """Plant the plugin as it ships, with the variables of this shot.
 
     The plugin file is the real one, so the host reads its metadata (the
     variables the preferences pane lists, the title the sidebar shows), and the
     plugin itself prints the About submenu after resolving `mpm`. What it
-    resolves is the stand-in, which serves the menu rendered here.
+    resolves is the stand-in, which serves {data}`FIXTURE` for the plugin to
+    render with the variables of this shot.
     """
-    if MENU_FILE is None:
-        msg = "No menu file to stage the rendering in."
-        raise RuntimeError(msg)
-    MENU_FILE.write_text(render_menu(shot), encoding="UTF-8")
-
     script = plugins / PLUGIN_NAME
     shutil.copyfile(PLUGIN_SOURCE, script)
     script.chmod(0o755)
 
-    # Xbar starts a plugin with its own launchd environment, whose `PATH` holds
-    # the system folders alone. The `.vars.json` it merges into that environment
-    # is where the stand-in's folder is added, ahead of them.
-    variables = plugins / f"{PLUGIN_NAME}.vars.json"
+    # Both hosts hand a plugin the values of a `.vars.json` beside it. Xbar
+    # names that file after the whole plugin file name, and merges every key
+    # into the plugin's environment: its own launchd `PATH` holds the system
+    # folders alone, so the stand-in's folder goes there, ahead of them.
+    # SwiftBar drops the last extension of the plugin file name instead, and
+    # reads only the variables the plugin declares.
+    variables = shot.variables
     if shot.host is XBAR:
         system_path = "/usr/bin:/bin:/usr/sbin:/sbin"
-        variables.write_text(
-            json.dumps({"PATH": f"{FAKE_MPM.parent}:{system_path}"}),
-            encoding="UTF-8",
-        )
+        variables["PATH"] = f"{FAKE_MPM.parent}:{system_path}"
+        variables_file = plugins / f"{PLUGIN_NAME}.vars.json"
     else:
-        variables.unlink(missing_ok=True)
+        variables_file = plugins / f"{Path(PLUGIN_NAME).stem}.vars.json"
+    variables_file.write_text(json.dumps(variables), encoding="UTF-8")
 
     # `trim=false` or the host strips the title back to nothing and the item
     # collapses, taking the room it was planted for with it. Left out of a
@@ -1270,13 +1229,13 @@ def plant_fake_mpm(scratch: Path) -> None:
     if FAKE_MPM.exists():
         msg = f"{FAKE_MPM} exists already: the captures would replace a real mpm."
         raise RuntimeError(msg)
-    if MENU_FILE is None or FAKE_MPM_LOG is None:
-        msg = "The stand-in needs a menu file and a log to be planted."
+    if FAKE_MPM_LOG is None:
+        msg = "The stand-in needs a log to be planted."
         raise RuntimeError(msg)
     source = (
         FAKE_MPM_SOURCE
-        .replace("VERSION", __version__)
-        .replace("MENU", str(MENU_FILE))
+        .replace("VERSION", MPM_VERSION)
+        .replace("PAYLOAD", str(FIXTURE))
         .replace("LOG", str(FAKE_MPM_LOG))
     )
     staged = scratch / "mpm"
@@ -2312,7 +2271,7 @@ def capture_all(shots: tuple[Shot, ...]) -> None:
         install(host)
     raise_display()
     spend_consent_prompt()
-    global CLOCK_PINNED, SYSTEM_ITEMS_EDGE, MENU_FILE, FAKE_MPM_LOG
+    global CLOCK_PINNED, SYSTEM_ITEMS_EDGE, FAKE_MPM_LOG
     report_menu_bar("startup")
     wallpaper = desktop_picture()
     paint_desktop()
@@ -2326,7 +2285,6 @@ def capture_all(shots: tuple[Shot, ...]) -> None:
     with TemporaryDirectory(prefix="mpm-bar-capture-") as name:
         # Beside the plugin folder rather than in it: a host loads every file
         # it finds in that folder as a plugin.
-        MENU_FILE = Path(name) / "menu.txt"
         FAKE_MPM_LOG = (DIAGNOSTICS or Path(name)) / "fake-mpm.log"
         FAKE_MPM_LOG.parent.mkdir(parents=True, exist_ok=True)
         scratch = Path(name) / "plugins"

@@ -1,0 +1,118 @@
+---
+name: 📸 Bar plugin screenshots
+"on":
+  workflow_dispatch:
+    inputs:
+      capture_screens:
+        description: >
+          Photograph the whole screen beside every shot. Each capture is another
+          chance for macOS to raise its screen-recording consent sheet, which can
+          land in a frame, so this diagnostic stays off by default.
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/bar-plugin-screenshots.yaml
+      - bar-plugin/bar_plugin.py
+      - bar-plugin/docs/bar_screenshots_update.py
+      - bar-plugin/docs/outdated-sample.json
+      - bar-plugin/uv.lock
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Photographs the SwiftBar and Xbar menus of the plugin on a hosted macOS runner,
+# which ships Screen Recording and Accessibility already granted. The hosts and
+# the plugin are real; a stand-in `mpm` serves `bar-plugin/docs/outdated-sample.json`.
+# See bar-plugin/docs/bar_screenshots_update.py for the rationale.
+
+# Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
+env:
+  NPM_CONFIG_MIN_RELEASE_AGE: 7
+  UV_EXCLUDE_NEWER: "1 week"
+
+jobs:
+
+  # This workflow is owned by this repository: repomatic does not manage this file name.
+  update-bar-plugin-screenshots:
+    name: Capture the SwiftBar/Xbar plugin menu
+    runs-on: macos-26
+    permissions:
+      contents: write
+      pull-requests: write
+    # Twenty host restarts across two hosts and both appearances, since a system
+    # appearance change reaches a menu only through a restart.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          # Pin what CI downloads: unpinned, setup-uv installs the newest uv
+          # satisfying `required-version`.
+          version: "0.13.6"
+
+      # The stand-in `mpm` answers `--version` with the release that the test
+      # group of the bar plugin pins.
+      - name: Install the bar plugin project
+        run: uv --no-progress sync --frozen --directory bar-plugin
+
+      - name: Capture the menus
+        env:
+          MPM_CAPTURE_SCREENS: ${{ inputs.capture_screens && '1' || '' }}
+        run: >
+          uv --no-progress run --frozen --directory bar-plugin --
+          python docs/bar_screenshots_update.py --diagnostics "${RUNNER_TEMP}/diagnostics"
+
+      # The ambient `python3` is the one a SwiftBar or Xbar plugin runs under.
+      - name: Record the capture host
+        if: always()
+        run: |
+          plist=/Contents/Info.plist
+          key=CFBundleShortVersionString
+          macos="$(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+          python="$(/usr/bin/python3 --version | cut -d' ' -f2)"
+          swiftbar="$(defaults read "/Applications/SwiftBar.app${plist}" "${key}" \
+            2>/dev/null || echo 'absent')"
+          xbar="$(defaults read "/Applications/xbar.app${plist}" "${key}" \
+            2>/dev/null || echo 'absent')"
+          {
+            echo '## Capture host'
+            echo
+            echo '| Component | Version |'
+            echo '| :--- | :--- |'
+            echo "| macOS | ${macos} |"
+            echo "| Ambient \`/usr/bin/python3\` | ${python} |"
+            echo "| SwiftBar | ${swiftbar} |"
+            echo "| Xbar | ${xbar} |"
+          } | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      # Uploaded whether or not the captures worked: a shot that comes back wrong
+      # rather than missing leaves the job green.
+      - name: Upload the diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bar-diagnostics
+          path: ${{ runner.temp }}/diagnostics
+          if-no-files-found: warn
+
+      # `-a` rather than `--append`: BSD tee has no long options.
+      - name: Optimize the captures
+        run: |
+          set -euo pipefail
+          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0' \
+            format-images | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - name: Sync pull request
+        env:
+          GH_TOKEN: ${{ secrets.REPOMATIC_PAT || github.token }}
+        run: >
+          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0'
+          pr-sync --template-file .github/pr-templates/update-bar-plugin-screenshots.md
+          --add-path 'docs/assets/swiftbar-*.png'
+          --add-path 'docs/assets/xbar-*.png'
