@@ -1,0 +1,32 @@
+# Development environment of the SwiftBar and Xbar plugin. The plugin itself is
+# one script of the Python standard library, which the `python3` of the system
+# runs: this project holds what its tests and its capture driver need.
+[project]
+name = "mpm-bar-plugin"
+version = "0.0.0"
+requires-python = ">=3.11"
+dependencies = [  ]
+
+[dependency-groups]
+test = [
+  # The mpm that the tests drive: the version that `vendor/mpm.json` pins for
+  # the app. It also brings the click-extra and extra-platforms helpers of the
+  # tests.
+  "meta-package-manager==8.3.1",
+  # pytest 9 reads the native `[tool.pytest]` table below.
+  "pytest>=9",
+]
+
+[tool.uv]
+package = false
+default-groups = [ "test" ]
+# The cooldown of the repository root, set in `../pyproject.toml`.
+exclude-newer = "1 week"
+
+[tool.pytest]
+pythonpath = [ "." ]
+testpaths = [ "tests" ]
+markers = [
+  "integration: runs the plugin against the mpm and the package managers of the host.",
+  "xdist_group: keeps the marked tests on one pytest-xdist worker.",
+]

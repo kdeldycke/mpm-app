@@ -17,39 +17,77 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
 import subprocess
 import sys
-import threading
 from collections import Counter
 from itertools import product
 from pathlib import Path
 from typing import ClassVar, cast
 
+import bar_plugin
 import pytest
-from click_extra import COLOR_ENVVARS, args_cleanup, strip_ansi
-from extra_platforms import is_any_windows
-from extra_platforms.pytest import unless_macos
-
-from meta_package_manager import __version__, bar_plugin
-from meta_package_manager.bar_plugin_renderer import (
+from bar_plugin import (
     DARK_MENU_NEW_COLOR,
     LIGHT_MENU_NEW_COLOR,
     LIGHT_MENU_OLD_COLOR,
     MAX_VERSION_WIDTH,
     VERSION_ELLIPSIS,
     VERSION_PREFIX_COLOR,
-    BarPluginRenderer,
+    MPMPlugin,
+    common_prefix_length,
     elide_versions,
 )
-from meta_package_manager.version import parse_version
-
-from .conftest import PROJECT_ROOT
+from click_extra import COLOR_ENVVARS, args_cleanup, strip_ansi
+from extra_platforms import is_any_windows
+from extra_platforms.pytest import unless_macos
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
     from click_extra.envvar import TEnvVars
+
+PROJECT_ROOT = Path(__file__).parents[1]
+"""The `bar-plugin` folder, root of the plugin, its docs and its tests."""
+
+VERSION_DIFF_CORPUS = (
+    PROJECT_ROOT.parent
+    / "Tests"
+    / "MPMKitTests"
+    / "Fixtures"
+    / "version-diff-cases.json"
+)
+"""`mpm`'s corpus of version pairs, shared with the Swift port of the app."""
+
+
+def _plugin_with_mpm(
+    args: tuple[str, ...] = ("/somewhere/mpm",),
+    version: tuple[int, ...] | None = (9, 9, 9),
+    release: str = "9.9.9",
+) -> MPMPlugin:
+    """A plugin whose best `mpm` is set, so no test probes the system for one.
+
+    A `cached_property` reads back from the instance dictionary.
+    """
+    plugin = MPMPlugin()
+    plugin.__dict__["best_mpm"] = bar_plugin.Candidate(
+        args, True, True, version, None, release
+    )
+    return plugin
+
+
+def _fake_run(stdout: str = "{}", returncode: int = 0, stderr: str = "", calls=None):
+    """A stand-in for `subprocess.run` that answers every `mpm` call the same way."""
+
+    def fake_run(args, **kwargs):
+        if calls is not None:
+            calls.append(tuple(args))
+        return subprocess.CompletedProcess(
+            args, returncode, stdout=stdout, stderr=stderr
+        )
+
+    return fake_run
 
 
 @pytest.mark.parametrize(
@@ -78,12 +116,12 @@ if TYPE_CHECKING:
     ),
 )
 def test_normalize_params(param_string, results):
-    assert bar_plugin.MPMPlugin.normalize_params(param_string) == results
+    assert MPMPlugin.normalize_params(param_string) == results
 
 
 def test_check_mpm_missing_binary():
     """A probe whose binary does not exist reports the error rather than raising."""
-    candidate = bar_plugin.MPMPlugin().check_mpm(("/nonexistent/mpm-binary",))
+    candidate = MPMPlugin().check_mpm(("/nonexistent/mpm-binary",))
     assert candidate.runnable is False
     assert candidate.up_to_date is False
     assert candidate.version is None
@@ -106,7 +144,7 @@ def test_ranked_mpm_orders_candidates(monkeypatch):
             ("e",), runnable=True, up_to_date=True, version=(9, 0, 0)
         ),
     }
-    plugin = bar_plugin.MPMPlugin()
+    plugin = MPMPlugin()
     monkeypatch.setattr(plugin, "search_mpm", lambda: iter(candidates))
     monkeypatch.setattr(plugin, "check_mpm", candidates.__getitem__)
 
@@ -120,20 +158,29 @@ def test_ranked_mpm_orders_candidates(monkeypatch):
     assert plugin.best_mpm.args == ("e",)
 
 
-def test_check_mpm_keeps_the_release_suffix():
+@pytest.mark.parametrize(
+    ("printed", "up_to_date"),
+    (
+        ("mpm, version 8.0.0.dev0+abc1234", True),
+        # The first release whose `outdated` takes `--table-format json`.
+        ("mpm, version 6.4.0", True),
+        ("mpm, version 6.3.9", False),
+    ),
+)
+def test_check_mpm_keeps_the_release_suffix(printed, up_to_date):
     """Both readings of one string: the tuple compares, the release is verbatim.
 
     Spawned through the running interpreter rather than a shell, so the probe
     is the same on Windows. `check_mpm` appends its own `--no-color
     --version`, which the script ignores.
     """
-    candidate = bar_plugin.MPMPlugin().check_mpm(
-        (sys.executable, "-c", 'print("mpm, version 8.0.0.dev0+abc1234")'),
-    )
+    candidate = MPMPlugin().check_mpm((sys.executable, "-c", f'print("{printed}")'))
     assert candidate.runnable is True
-    assert candidate.up_to_date is True
-    assert candidate.version == (8, 0, 0)
-    assert candidate.release == "8.0.0.dev0+abc1234"
+    assert candidate.up_to_date is up_to_date
+    assert candidate.release == printed.rsplit(" ", 1)[1]
+    assert candidate.version == tuple(
+        int(part) for part in candidate.release.split(".")[:3]
+    )
     assert not candidate.error
 
 
@@ -152,47 +199,13 @@ def test_search_mpm_stops_at_home(monkeypatch, tmp_path):
     monkeypatch.setattr(bar_plugin, "__file__", str(project / "bar_plugin.py"))
     monkeypatch.setattr(bar_plugin.Path, "home", classmethod(lambda cls: home))
 
-    candidates = list(bar_plugin.MPMPlugin().search_mpm())
+    candidates = list(MPMPlugin().search_mpm())
 
     def uv_candidate(folder):
         return ("uv", "run", "--frozen", "--project", str(folder), "mpm")
 
     assert uv_candidate(project) in candidates
     assert uv_candidate(tmp_path) not in candidates
-
-
-def test_mpm_cli_ignores_the_spawn_directory(tmp_path):
-    """A menu action imports the installed `mpm`, wherever it is spawned from.
-
-    `-m` prepends the working directory to `sys.path`, so an action started
-    from a source checkout would import that tree, with the dependencies the
-    installed version pinned.
-    """
-    decoy = tmp_path / "meta_package_manager"
-    decoy.mkdir()
-    (decoy / "__init__.py").write_text(
-        'raise SystemExit("decoy imported")',
-        encoding="UTF-8",
-    )
-
-    # Point the child at the `mpm` this test imports: a distribution's test phase
-    # can run the suite from a source tree it has not installed yet.
-    source_root = str(Path(bar_plugin.__file__).parents[1])
-    pythonpath = os.pathsep.join(
-        filter(None, (source_root, os.environ.get("PYTHONPATH")))
-    )
-    process = subprocess.run(
-        (*BarPluginRenderer().mpm_cli, "--version"),
-        capture_output=True,
-        cwd=tmp_path,
-        encoding="UTF-8",
-        env={**os.environ, "PYTHONPATH": pythonpath},
-        check=False,
-    )
-
-    assert "decoy imported" not in process.stderr
-    assert process.returncode == 0
-    assert "mpm, version" in process.stdout
 
 
 @pytest.mark.skipif(is_any_windows(), reason="A symlink needs privileges on Windows.")
@@ -205,10 +218,10 @@ def test_search_mpm_resolves_a_symlinked_plugin(monkeypatch, tmp_path):
     """
     home = tmp_path / "home"
     project = home / "project"
-    package = project / "meta_package_manager"
-    package.mkdir(parents=True)
+    plugin_dir = project / "bar-plugin"
+    plugin_dir.mkdir(parents=True)
     (project / "uv.lock").touch()
-    target = package / "bar_plugin.py"
+    target = plugin_dir / "bar_plugin.py"
     target.touch()
 
     plugin_folder = home / ".swiftbar"
@@ -219,7 +232,7 @@ def test_search_mpm_resolves_a_symlinked_plugin(monkeypatch, tmp_path):
     monkeypatch.setattr(bar_plugin, "__file__", str(link))
     monkeypatch.setattr(bar_plugin.Path, "home", classmethod(lambda cls: home))
 
-    candidates = list(bar_plugin.MPMPlugin().search_mpm())
+    candidates = list(MPMPlugin().search_mpm())
 
     assert ("uv", "run", "--frozen", "--project", str(project), "mpm") in candidates
 
@@ -234,6 +247,7 @@ def _pin_plugin_env(
     """
     monkeypatch.setenv("VAR_ALIGN_COLUMNS", str(align_columns))
     for var in (
+        "NO_COLOR",
         "SWIFTBAR",
         "VAR_DEFAULT_FONT",
         "VAR_ALWAYS_VISIBLE",
@@ -250,16 +264,12 @@ def _pin_plugin_env(
 
 
 def _outdated_fixture(errors: list[str] | None = None) -> dict:
-    """Deterministic outdated data in the shape `mpm outdated` produces.
+    """Deterministic outdated data in the shape of `mpm --table-format json outdated`.
 
     Version pairs share a common prefix so all three diff segments (gray
     prefix, red installed suffix, green latest suffix) are exercised. The
     second package carries no upgrade CLI, like a manager without a
     single-package upgrade command.
-
-    Versions are parsed rather than left as strings, which is what `mpm
-    outdated` puts in this payload: a renderer helper reaching for a string
-    method fails on the real type alone.
     """
     return {
         "fakemanager": {
@@ -269,15 +279,15 @@ def _outdated_fixture(errors: list[str] | None = None) -> dict:
                 {
                     "id": "pkg-one",
                     "name": "pkg-one",
-                    "installed_version": parse_version("8.2.1"),
-                    "latest_version": parse_version("8.3.0"),
+                    "installed_version": "8.2.1",
+                    "latest_version": "8.3.0",
                     "upgrade_cli": "shell=/bin/fake param1=upgrade param2=pkg-one",
                 },
                 {
                     "id": "another-long-package",
                     "name": "another-long-package",
-                    "installed_version": parse_version("2.0.0"),
-                    "latest_version": parse_version("2.0.1"),
+                    "installed_version": "2.0.0",
+                    "latest_version": "2.0.1",
                     "upgrade_cli": None,
                 },
             ],
@@ -287,27 +297,44 @@ def _outdated_fixture(errors: list[str] | None = None) -> dict:
     }
 
 
-def test_print_honors_a_color_opt_out_off_the_main_thread(
-    monkeypatch, capsys, fake_pool
-):
-    """An explicit `--no-color` strips the plugin output wherever it is rendered.
+def _version_diff_cases() -> list:
+    return json.loads(VERSION_DIFF_CORPUS.read_text(encoding="UTF-8"))
 
-    Only the automatic color state is forced on (see
-    `test_plugin_output_keeps_ansi`). The opt-out comes from the color the
-    invocation published for every thread, so it holds on a worker thread too,
-    where the thread-local command context is absent.
+
+@pytest.mark.parametrize("case", _version_diff_cases(), ids=lambda case: case["id"])
+def test_common_prefix_length_matches_mpm(case):
+    """The split point matches every pair of `mpm`'s corpus."""
+    common = common_prefix_length(case["installed"], case["latest"])
+    assert case["installed"][:common] == case["prefix"]
+    assert case["installed"][common:] == case["oldSuffix"]
+    assert case["latest"][common:] == case["newSuffix"]
+
+
+@pytest.mark.parametrize(
+    ("variable", "options", "colored"),
+    (
+        (None, "", True),
+        ("1", "", False),
+        (None, "--no-color", False),
+    ),
+)
+def test_print_honors_a_color_opt_out(monkeypatch, capsys, variable, options, colored):
+    """`NO_COLOR` or a `--no-color` mpm option strips the colors of the menu.
+
+    The colors are on otherwise, although both hosts read the plugin through a
+    pipe.
     """
-    for var in (*COLOR_ENVVARS, "TERM"):
-        monkeypatch.delenv(var, raising=False)
-    monkeypatch.setattr("click_extra.color._invocation_color", False)
-    worker = threading.Thread(
-        target=BarPluginRenderer().print, args=(_outdated_fixture(),)
-    )
-    worker.start()
-    worker.join()
+    _pin_plugin_env(monkeypatch, align_columns=True)
+    if variable is not None:
+        monkeypatch.setenv("NO_COLOR", variable)
+    monkeypatch.setenv("VAR_MPM_OPTIONS", options)
+    monkeypatch.setattr(bar_plugin, "run", _fake_run(json.dumps(_outdated_fixture())))
+
+    _plugin_with_mpm().print_menu()
+
     output = capsys.readouterr().out
     assert "pkg-one" in output
-    assert "\x1b[" not in output
+    assert ("\x1b[" in output) is colored
 
 
 @pytest.mark.parametrize("align_columns", (True, False))
@@ -334,7 +361,7 @@ def test_print_honors_a_color_opt_out_off_the_main_thread(
         ),
     ),
 )
-def test_renderer_version_diff_colors_by_appearance(
+def test_render_version_diff_colors_by_appearance(
     monkeypatch, align_columns, os_appearance, present, absent
 ):
     """Package lines carry the version-diff colors with `ansi=true`.
@@ -343,7 +370,7 @@ def test_renderer_version_diff_colors_by_appearance(
     stay free of escape codes.
     """
     _pin_plugin_env(monkeypatch, align_columns, os_appearance=os_appearance)
-    output = BarPluginRenderer().render(_outdated_fixture())
+    output = MPMPlugin().render(_outdated_fixture())
 
     package_lines = [line for line in output.splitlines() if "ansi=true" in line]
     # 2 packages, each rendered twice (terminal and alternate menu entries).
@@ -432,11 +459,10 @@ def test_elide_versions(old, new, expected):
 def test_elide_versions_keeps_the_diff_boundary():
     """The `…` lands where the gray prefix hands over to the colored suffix.
 
-    The elision and {func}`~meta_package_manager.version.diff_versions` then agree on
-    one split point.
+    The elision and {func}`bar_plugin.diff_versions` then agree on one split point.
     """
     old, new = elide_versions("1.0.0+build.20260101", "1.0.0+build.20260102", 16)
-    assert (old, new) == ("1.0.0+\u2026.20260101", "1.0.0+\u2026.20260102")
+    assert (old, new) == ("1.0.0+….20260101", "1.0.0+….20260102")
     # The whole diverging token survives on both sides, so the eye lands on the
     # one character that differs.
     assert old.endswith(".20260101")
@@ -444,7 +470,7 @@ def test_elide_versions_keeps_the_diff_boundary():
 
 
 @pytest.mark.parametrize("swiftbar", (True, False))
-def test_renderer_caps_version_cells(monkeypatch, swiftbar):
+def test_render_caps_version_cells(monkeypatch, swiftbar):
     """An over-long version is elided in the menu line.
 
     SwiftBar alone gets the tooltip holding what was dropped.
@@ -458,7 +484,7 @@ def test_renderer_caps_version_cells(monkeypatch, swiftbar):
     fixture["fakemanager"]["packages"][0]["installed_version"] = full_old
     fixture["fakemanager"]["packages"][0]["latest_version"] = full_new
 
-    output = BarPluginRenderer().render(fixture)
+    output = MPMPlugin().render(fixture)
 
     lines = [line for line in strip_ansi(output).splitlines() if "ansi=true" in line]
     assert lines
@@ -486,7 +512,7 @@ def test_renderer_caps_version_cells(monkeypatch, swiftbar):
     ("value", "capped"),
     (("0", False), ("1", False), ("24", True), ("not-a-number", True)),
 )
-def test_renderer_version_cap_is_configurable(monkeypatch, value, capped):
+def test_render_version_cap_is_configurable(monkeypatch, value, capped):
     """`VAR_MAX_VERSION_WIDTH` overrides the cap.
 
     A width leaving no room for the ellipsis turns it off, and a value that is not a
@@ -498,14 +524,14 @@ def test_renderer_version_cap_is_configurable(monkeypatch, value, capped):
     fixture["fakemanager"]["packages"][0]["installed_version"] = "1.0." + "a" * 30
     fixture["fakemanager"]["packages"][0]["latest_version"] = "1.0." + "b" * 30
 
-    output = strip_ansi(BarPluginRenderer().render(fixture))
+    output = strip_ansi(MPMPlugin().render(fixture))
     assert (VERSION_ELLIPSIS in output) is capped
 
 
-def test_renderer_table_alignment_survives_ansi(monkeypatch):
+def test_render_table_alignment_survives_ansi(monkeypatch):
     """Column alignment is computed on visible widths, not raw string lengths."""
     _pin_plugin_env(monkeypatch, align_columns=True)
-    output = BarPluginRenderer().render(_outdated_fixture())
+    output = MPMPlugin().render(_outdated_fixture())
 
     arrow_lines = [line for line in strip_ansi(output).splitlines() if "→" in line]
     assert len(arrow_lines) == 4
@@ -513,23 +539,16 @@ def test_renderer_table_alignment_survives_ansi(monkeypatch):
     assert len({line.index(" | ") for line in arrow_lines}) == 1
 
 
-def test_renderer_elides_long_payload_versions(monkeypatch):
-    """A version pair past the cap is elided, as the payload's own type.
-
-    Regression test for the `TypeError` that took the whole menu down on any
-    package whose versions ran past
-    {data}`~meta_package_manager.bar_plugin_renderer.MAX_VERSION_WIDTH`:
-    `mpm outdated` fills this payload with `TokenizedString` versions, which
-    answer `len()` but cannot be sliced, and elision slices.
-    """
+def test_render_elides_long_payload_versions(monkeypatch):
+    """A version pair past the cap is elided, each token within the cap."""
     _pin_plugin_env(monkeypatch, align_columns=True)
     payload = _outdated_fixture()
     payload["fakemanager"]["packages"][0] |= {
-        "installed_version": parse_version("1:4.16.0-2+really2.41.3-3ubuntu2"),
-        "latest_version": parse_version("1:4.16.0-2+really2.41.3-3ubuntu2.2"),
+        "installed_version": "1:4.16.0-2+really2.41.3-3ubuntu2",
+        "latest_version": "1:4.16.0-2+really2.41.3-3ubuntu2.2",
     }
 
-    rendered = strip_ansi(BarPluginRenderer().render(payload))
+    rendered = strip_ansi(MPMPlugin().render(payload))
 
     elided = [token for token in rendered.split() if VERSION_ELLIPSIS in token]
     assert elided
@@ -537,13 +556,24 @@ def test_renderer_elides_long_payload_versions(monkeypatch):
         assert len(token) <= MAX_VERSION_WIDTH
 
 
-def test_renderer_sanitizes_error_lines(monkeypatch):
+def test_render_reads_an_unknown_installed_version(monkeypatch):
+    """A `null` installed version, which `mpm` reports when it cannot read one."""
+    _pin_plugin_env(monkeypatch, align_columns=True)
+    payload = _outdated_fixture()
+    payload["fakemanager"]["packages"][0]["installed_version"] = None
+
+    rendered = strip_ansi(MPMPlugin().render(payload))
+
+    assert "? → 8.3.0" in rendered
+
+
+def test_render_sanitizes_error_lines(monkeypatch):
     """ANSI codes from a manager's output are stripped from error lines.
 
     Error lines are marked `ansi=false`, which would render the codes as raw text.
     """
     _pin_plugin_env(monkeypatch, align_columns=True)
-    output = BarPluginRenderer().render(
+    output = MPMPlugin().render(
         _outdated_fixture(errors=["\x1b[31mboom\x1b[0m went wrong"]),
     )
 
@@ -573,7 +603,7 @@ def test_renderer_sanitizes_error_lines(monkeypatch):
         (True, True, True, False, "fakemanager | font=Menlo size=12 fold=true"),
     ),
 )
-def test_renderer_section_header(
+def test_render_section_header(
     monkeypatch, is_swiftbar, group_by_manager, align_columns, outdated, expected
 ):
     """The section header carries a count badge and a toggle on SwiftBar.
@@ -591,7 +621,7 @@ def test_renderer_section_header(
         data["fakemanager"]["packages"] = []
 
     # The menu bar line and the section separator precede the header.
-    assert BarPluginRenderer().render(data).splitlines()[2] == expected
+    assert MPMPlugin().render(data).splitlines()[2] == expected
 
 
 @pytest.mark.parametrize(
@@ -604,7 +634,7 @@ def test_renderer_section_header(
         (True, ["boom"], True),
     ),
 )
-def test_renderer_hides_when_up_to_date(monkeypatch, hide, errors, renders):
+def test_render_hides_when_up_to_date(monkeypatch, hide, errors, renders):
     """An empty rendering is produced only when asked and with nothing to say.
 
     An empty rendering is what makes the host drop the menu bar icon.
@@ -612,7 +642,7 @@ def test_renderer_hides_when_up_to_date(monkeypatch, hide, errors, renders):
     _pin_plugin_env(monkeypatch, align_columns=True)
     monkeypatch.setenv("VAR_ALWAYS_VISIBLE", str(not hide))
 
-    output = BarPluginRenderer().render({
+    output = MPMPlugin().render({
         "fakemanager": {
             "id": "fakemanager",
             "name": "Fake Manager",
@@ -626,41 +656,30 @@ def test_renderer_hides_when_up_to_date(monkeypatch, hide, errors, renders):
 
 
 @pytest.mark.parametrize(
-    ("hide", "reports_error"),
+    ("stdout", "hide", "prints", "reports_error"),
     (
-        (False, True),
-        (True, False),
+        # A run that prints no JSON fails, whatever the user asked to hide.
+        ("", False, True, True),
+        ("", True, True, True),
+        ("not JSON", False, True, True),
+        # An empty report shows the up-to-date icon, unless the user asked to
+        # hide it: producing nothing at all is what makes the host hide the
+        # plugin, so not even the About footer may slip out.
+        ("{}", False, True, False),
+        ("{}", True, False, False),
     ),
 )
-def test_plugin_empty_mpm_output(monkeypatch, capsys, hide, reports_error):
-    """An `mpm` producing nothing is a failure to report.
-
-    The exception is a user who asked for the icon to vanish while everything is up to
-    date.
-    """
+def test_plugin_empty_report(monkeypatch, capsys, stdout, hide, prints, reports_error):
+    """An `mpm` printing no JSON is a failure to report, an empty one is not."""
     monkeypatch.delenv("SWIFTBAR", raising=False)
     monkeypatch.setenv("VAR_ALWAYS_VISIBLE", str(not hide))
-    monkeypatch.setattr(
-        bar_plugin,
-        "run",
-        lambda *args, **kwargs: subprocess.CompletedProcess(
-            args, 0, stdout="", stderr=""
-        ),
-    )
+    monkeypatch.setattr(bar_plugin, "run", _fake_run(stdout))
 
-    plugin = bar_plugin.MPMPlugin()
-    # Short-circuit the search for a runnable mpm: a cached_property reads back
-    # from the instance dictionary.
-    plugin.__dict__["best_mpm"] = bar_plugin.Candidate(
-        ("mpm",), True, True, (9, 9, 9), None, "9.9.9"
-    )
-    plugin.print_menu()
+    _plugin_with_mpm().print_menu()
 
     out = capsys.readouterr().out
-    assert ("\u2757\ufe0f" in out) is reports_error
-    # Producing nothing at all is what makes the host hide the plugin, so not
-    # even the About footer may slip out.
-    assert bool(out) is reports_error
+    assert ("❗️" in out) is reports_error
+    assert bool(out) is prints
 
 
 @pytest.mark.parametrize(
@@ -682,18 +701,10 @@ def test_plugin_failure_reads_the_exit_code(
     monkeypatch.setenv("VAR_ALWAYS_VISIBLE", "true")
     listing = "\U0001f4e6✓ | dropdown=false"
     monkeypatch.setattr(
-        bar_plugin,
-        "run",
-        lambda *args, **kwargs: subprocess.CompletedProcess(
-            args, returncode, stdout=listing, stderr=stderr
-        ),
+        bar_plugin, "run", _fake_run("{}", returncode=returncode, stderr=stderr)
     )
 
-    plugin = bar_plugin.MPMPlugin()
-    plugin.__dict__["best_mpm"] = bar_plugin.Candidate(
-        ("mpm",), True, True, (9, 9, 9), None, "9.9.9"
-    )
-    plugin.print_menu()
+    _plugin_with_mpm().print_menu()
 
     out = capsys.readouterr().out
     assert ("❗️" in out) is reports_error
@@ -710,31 +721,21 @@ def test_plugin_options_reach_every_call(monkeypatch):
     _pin_plugin_env(monkeypatch, align_columns=True)
     monkeypatch.setenv("VAR_MPM_OPTIONS", "--verbosity INFO --no-cpan")
     calls: list[tuple[str, ...]] = []
-
-    def fake_run(args, **kwargs):
-        calls.append(tuple(args))
-        return subprocess.CompletedProcess(
-            args, 0, stdout="\U0001f4e6\u2713 | dropdown=false", stderr=""
-        )
-
-    monkeypatch.setattr(bar_plugin, "run", fake_run)
-    plugin = bar_plugin.MPMPlugin()
-    plugin.__dict__["best_mpm"] = bar_plugin.Candidate(
-        ("/somewhere/mpm",),
-        True,
-        True,
-        (9, 9, 9),
-        None,
-        "9.9.9",
-    )
+    monkeypatch.setattr(bar_plugin, "run", _fake_run(calls=calls))
+    plugin = _plugin_with_mpm()
 
     plugin.print_menu()
-    assert [args[-1] for args in calls] == ["sync", "--plugin-output"]
+    assert [args[-1] for args in calls] == ["sync", "outdated"]
     for args, subcommand in zip(calls, ("sync", "outdated")):
         cut = args.index(subcommand)
         assert args[cut - 3 : cut] == ("--verbosity", "INFO", "--no-cpan")
         # The plugin's own verbosity comes first, so the user's wins in click.
         assert args.index("--verbosity") < cut - 3
+    # The JSON payload the menu is drawn from.
+    outdated_call = calls[1]
+    json_option = outdated_call.index("--table-format")
+    assert outdated_call[json_option + 1] == "json"
+    assert json_option < outdated_call.index("--no-cpan")
 
     calls.clear()
     plugin.check_mpm(("/somewhere/mpm",))
@@ -759,21 +760,10 @@ def test_plugin_shell_env_follows_the_mpm_version(monkeypatch, version, passes):
     _pin_plugin_env(monkeypatch, align_columns=True)
     monkeypatch.setenv("VAR_MPM_OPTIONS", "--no-shell-env")
     calls: list[tuple[str, ...]] = []
+    monkeypatch.setattr(bar_plugin, "run", _fake_run(calls=calls))
 
-    def fake_run(args, **kwargs):
-        calls.append(tuple(args))
-        return subprocess.CompletedProcess(
-            args, 0, stdout="\U0001f4e6\u2713 | dropdown=false", stderr=""
-        )
-
-    monkeypatch.setattr(bar_plugin, "run", fake_run)
-    plugin = bar_plugin.MPMPlugin()
-    plugin.__dict__["best_mpm"] = bar_plugin.Candidate(
-        ("/somewhere/mpm",), True, True, version, None, "9.9.9"
-    )
-
-    plugin.print_menu()
-    assert [args[-1] for args in calls] == ["sync", "--plugin-output"]
+    _plugin_with_mpm(version=version).print_menu()
+    assert [args[-1] for args in calls] == ["sync", "outdated"]
     for args in calls:
         assert (args[1] == "--shell-env") is passes
         assert args.count("--shell-env") == int(passes)
@@ -781,39 +771,108 @@ def test_plugin_shell_env_follows_the_mpm_version(monkeypatch, version, passes):
         assert args.index("--no-shell-env") > args.index("--verbosity")
 
 
-def test_renderer_actions_carry_the_options(monkeypatch):
-    """The embedded upgrade commands carry the same options.
-
-    They read them from the environment the `outdated` call inherits.
-    """
+def test_action_cli_carries_the_options(monkeypatch):
+    """The upgrade commands of the menu carry the options of the `mpm` calls."""
     _pin_plugin_env(monkeypatch, align_columns=True)
     monkeypatch.setenv("VAR_MPM_OPTIONS", "--dry-run")
-    assert BarPluginRenderer().mpm_cli[-1] == "--dry-run"
+    action_cli = _plugin_with_mpm().action_cli
+    assert action_cli[1] == "--shell-env"
+    assert action_cli[-1] == "--dry-run"
 
 
-def test_renderer_ties_each_upgrade_to_its_manager(monkeypatch):
+def test_action_cli_resolves_the_program(monkeypatch):
+    """A bare program name becomes an absolute path.
+
+    A host starts an action with the `launchd` `PATH` alone, which a bare `uv` or
+    `python3` is not on.
+    """
+    _pin_plugin_env(monkeypatch, align_columns=True)
+    program = Path(sys.executable).name
+    monkeypatch.setenv("PATH", str(Path(sys.executable).parent))
+    action_cli = _plugin_with_mpm(args=(program, "--frozen")).action_cli
+    assert Path(action_cli[0]).is_absolute()
+    assert Path(action_cli[0]).name == program
+    assert action_cli[1] == "--frozen"
+
+
+@pytest.mark.parametrize(
+    ("version", "isolated"),
+    (((8, 3, 0), True), ((8, 2, 9), False)),
+)
+def test_action_cli_isolates_a_module_run(monkeypatch, version, isolated):
+    """`-P` reaches a `python -m` action of an `mpm` that needs Python 3.11 only."""
+    _pin_plugin_env(monkeypatch, align_columns=True)
+    plugin = _plugin_with_mpm(
+        args=(sys.executable, "-m", "meta_package_manager"), version=version
+    )
+    assert (plugin.action_cli[1] == "-P") is isolated
+    assert plugin.action_cli[1 + isolated : 3 + isolated] == (
+        "-m",
+        "meta_package_manager",
+    )
+
+
+def test_action_cli_ignores_the_spawn_directory(monkeypatch, tmp_path):
+    """A menu action imports the installed `mpm`, wherever it is spawned from.
+
+    `-m` prepends the working directory to `sys.path`, so an action started
+    from a source checkout would import that tree, with the dependencies the
+    installed version pinned.
+    """
+    _pin_plugin_env(monkeypatch, align_columns=True)
+    decoy = tmp_path / "meta_package_manager"
+    decoy.mkdir()
+    (decoy / "__init__.py").write_text(
+        'raise SystemExit("decoy imported")',
+        encoding="UTF-8",
+    )
+    plugin = _plugin_with_mpm(
+        args=(sys.executable, "-m", "meta_package_manager"), version=(8, 3, 1)
+    )
+
+    process = subprocess.run(
+        (*plugin.action_cli, "--version"),
+        capture_output=True,
+        cwd=tmp_path,
+        encoding="UTF-8",
+        check=False,
+    )
+
+    assert "decoy imported" not in process.stderr
+    assert process.returncode == 0
+    assert "mpm, version" in process.stdout
+
+
+@pytest.mark.parametrize(
+    ("version", "target"),
+    (
+        ((9, 9, 9), "pkg:npm/%40babel/core"),
+        # An `mpm` older than the first release whose own actions named a
+        # pURL gets the bare package ID.
+        ((7, 9, 9), "@babel/core"),
+    ),
+)
+def test_actions_tie_each_upgrade_to_its_manager(monkeypatch, version, target):
     """An upgrade command names its package with a pURL of the section manager.
 
     `mpm` then upgrades it without first looking for it in the installed packages.
     """
     _pin_plugin_env(monkeypatch, align_columns=True)
-    data = BarPluginRenderer().add_upgrade_cli({
+    data = _plugin_with_mpm(version=version).add_upgrade_cli({
         "npm": {"packages": [{"id": "@babel/core"}]},
     })
     upgrade_cli = data["npm"]["packages"][0]["upgrade_cli"]
     assert [param.partition("=")[2] for param in upgrade_cli.split(" ")[-3:]] == [
         "--npm",
         "upgrade",
-        "pkg:npm/%40babel/core",
+        target,
     ]
-
-
-def test_plugin_version_matches_the_package():
-    """The `<xbar.version>` header follows the package version.
-
-    bump-my-version keeps it in lockstep, like the GNOME extension's `version-name`.
-    """
-    assert bar_plugin.MPMPlugin().plugin_version == __version__
+    upgrade_all_cli = data["npm"]["upgrade_all_cli"]
+    assert [param.partition("=")[2] for param in upgrade_all_cli.split(" ")[-3:]] == [
+        "--npm",
+        "upgrade",
+        "--all",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -831,23 +890,9 @@ def test_plugin_about_footer(monkeypatch, capsys, swiftbar, host):
     else:
         monkeypatch.delenv("SWIFTBAR", raising=False)
     monkeypatch.setenv("VAR_ALWAYS_VISIBLE", "true")
-    monkeypatch.setattr(
-        bar_plugin,
-        "run",
-        lambda *args, **kwargs: subprocess.CompletedProcess(
-            args, 0, stdout="\U0001f4e6\u2713 | dropdown=false", stderr=""
-        ),
-    )
+    monkeypatch.setattr(bar_plugin, "run", _fake_run())
 
-    plugin = bar_plugin.MPMPlugin()
-    plugin.__dict__["best_mpm"] = bar_plugin.Candidate(
-        ("/somewhere/mpm",),
-        True,
-        True,
-        (9, 9, 9),
-        None,
-        "9.9.9.dev0+abc1234",
-    )
+    plugin = _plugin_with_mpm(release="9.9.9.dev0+abc1234")
     plugin.print_menu()
 
     out = capsys.readouterr().out
@@ -999,10 +1044,7 @@ def _subcmd_args(
 
 
 # The plugin suite drives mpm end-to-end and needs at least one live package
-# manager on the host, so it belongs to the integration layer even though its
-# module name does not match the `test_cli*` / `test_manager_*` convention
-# conftest keys on. The marker makes `-m "not integration"` and the hermetic-
-# build auto-skip cover it too.
+# manager on the host. The marker makes `-m "not integration"` skip it.
 @pytest.mark.integration
 @unless_macos
 class TestBarPlugin:
@@ -1051,8 +1093,7 @@ class TestBarPlugin:
         The ambient color knobs (`NO_COLOR`, `LLM`, `TERM=dumb`, ...) are
         scrubbed from the subprocess environment so the run reflects a real
         bar app launch: exported by the developer shell or the CI runner,
-        they would otherwise disable the version-diff colors mpm forces for
-        plugin output.
+        they would otherwise disable the version-diff colors of the menu.
         """
         env = {**os.environ, **(extra_env or {})}
         for var in (*COLOR_ENVVARS, "TERM"):
@@ -1093,9 +1134,9 @@ class TestBarPlugin:
                 raise Exception(msg)  # noqa: TRY002
 
         # A package line declaring ansi=true must back it with actual escape
-        # codes: the version-diff colors survive the non-TTY pipe the plugin
-        # captures mpm's output through. Opportunistic, as the host may have
-        # no outdated package to render.
+        # codes: the version-diff colors survive the pipe the host reads the
+        # plugin through. Opportunistic, as the host may have no outdated
+        # package to render.
         for line in process.stdout.splitlines():
             if "ansi=true" in line and "→" in line:
                 assert "\x1b[" in line
@@ -1194,11 +1235,10 @@ class TestBarPlugin:
         assert process.stdout
         assert process.returncode == 0
 
-        # We need to parse the version to account for alpha release,
-        # like Python `3.12.0a4`.
+        # The numeric part only, to account for a pre-release like `3.12.0a4`.
         # The bar plugin itself must run on macOS system Python (3.9+), even though
         # mpm requires 3.11+. The check_mpm() runnability test catches the gap.
         python_version = process.stdout.split()[1]
-        assert parse_version(python_version) >= parse_version(
-            "3.9",
-        ), f"{python_version} >= 3.9"
+        numbers = re.match(r"(\d+)\.(\d+)", python_version)
+        assert numbers
+        assert tuple(map(int, numbers.groups())) >= (3, 9), f"{python_version} >= 3.9"

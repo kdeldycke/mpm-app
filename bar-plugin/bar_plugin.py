@@ -27,6 +27,10 @@ Set the update cycle to several hours. One notice a day is enough, and each
 check uses many resources. A short cycle can also use up the GitHub API quota
 that Homebrew needs.
 
+The plugin reads the outdated packages from `mpm --table-format json outdated`
+and draws the menu itself. It uses the Python standard library only, so the
+`python3` of the system runs it.
+
 Both hosts give the plugin options to the script as environment variables:
 
 - [Xbar passes them](https://xbarapp.com/docs/2021/03/14/variables-in-xbar.html)
@@ -39,11 +43,15 @@ Both hosts give the plugin options to the script as environment variables:
 from __future__ import annotations
 
 import argparse
+import contextlib
+import json
 import os
 import re
 import sys
+import unicodedata
 from configparser import RawConfigParser
 from functools import cached_property
+from io import StringIO
 from operator import attrgetter, methodcaller
 from pathlib import Path
 from shlex import shlex
@@ -51,6 +59,7 @@ from shutil import which
 from subprocess import run
 from textwrap import dedent
 from typing import NamedTuple
+from urllib.parse import quote
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -67,8 +76,13 @@ exclude every SwiftBar release.
 See [swiftbar/SwiftBar#445](https://github.com/swiftbar/SwiftBar/issues/445).
 """
 
-MPM_MIN_VERSION = (5, 0, 0)
-"""`mpm` `5.0.0` is the first version that renders the complete menu layout."""
+MPM_MIN_VERSION = (6, 4, 0)
+"""`mpm` `6.4.0` is the first release whose `outdated` takes `--table-format json`.
+
+The plugin draws the menu from that JSON payload. An older `mpm` named the
+option `--output-format`. The GNOME Shell extension of meta-package-manager reads
+the same payload and needs the same release.
+"""
 
 SHELL_ENV_MIN_VERSION = (8, 0, 0)
 """First `mpm` release accepting `--shell-env`, which the plugin passes to it.
@@ -81,8 +95,20 @@ for managers, so the menu lists what a terminal would. An older `mpm` gets no
 such option: it would reject it as unknown, which is worse than the narrow
 `PATH`.
 
-The GNOME Shell extension carries the same gate, and
-`tests/test_gnome_extension.py` holds the two in sync.
+The GNOME Shell extension of meta-package-manager carries the same gate.
+"""
+
+PURL_ACTION_MIN_VERSION = (8, 0, 0)
+"""First `mpm` release whose own menu actions named their package with a pURL.
+
+From that release on, the upgrade actions of the menu name their package with
+{func}`manager_purl`. An older `mpm` gets the bare package ID.
+"""
+
+ISOLATED_PATH_MIN_VERSION = (8, 3, 0)
+"""First `mpm` release that needs Python `3.11`, the first Python with `-P`.
+
+See {attr}`MPMPlugin.action_cli`.
 """
 
 INSTALL_ARGV = ("uv", "tool", "install", "--upgrade", "meta-package-manager")
@@ -97,8 +123,8 @@ the latest release always satisfies {data}`MPM_MIN_VERSION`. Xbar also breaks
 a quoted `>=` specifier
 ([matryer/xbar#831](https://github.com/matryer/xbar/issues/831)).
 
-The GNOME Shell extension offers the same command in its own menu for a
-missing `mpm`. `tests/test_gnome_extension.py` checks that the two are equal.
+The GNOME Shell extension of meta-package-manager offers the same command in its
+own menu for a missing `mpm`.
 """
 
 INSTALL_DOCS_URL = "https://mpm.run/install/"
@@ -148,6 +174,272 @@ ANSI colors.
 build reports `8.0.0.dev0+40ce0879`, and its suffix identifies the build.
 """
 
+MAX_VERSION_WIDTH = 18
+"""Maximum width of a version in a menu line, in characters.
+
+A macOS menu cannot scroll sideways and a menu item is one line high, so a row
+wider than the menu loses its end. SwiftBar keeps the AppKit default paragraph
+style `.byWordWrapping`, which moves the last token to a second line that the
+item does not draw. That token is the new version, so one package with a long
+version hides the column that the menu shows. The limit also helps the other
+rows, because the table aligns on the widest cell of the column.
+
+The value `18` comes from a survey of 1087 version strings: 578 from the
+fixtures and the manager docstrings of `mpm`, and 509 from the inventory of one
+macOS system. The two groups are far apart. A version that a person reads is 17
+characters long at most (`152.0.7977.82-1.1`, a Homebrew cask). A machine
+identifier starts at 26 characters: a Julia build triple, a commit SHA of 40
+characters, and Homebrew's 50-character `version,revision` pair. `18` is the
+smallest limit that keeps all of the first group. In the fixtures, the Linux
+package managers reach 22 characters (`2.7+git1722+daf2f52-r0`, an OpenWrt
+package). This plugin never sees them, because SwiftBar and Xbar run on macOS
+only.
+
+Set the `VAR_MAX_VERSION_WIDTH` environment variable to change this value. See
+{attr}`MPMPlugin.max_version_width`.
+"""
+
+VERSION_ELLIPSIS = "…"
+"""Marker for the characters that {data}`MAX_VERSION_WIDTH` removes.
+
+It is one character wide in a monospace font, so the table loses one column.
+`...` would lose three.
+"""
+
+VERSION_PREFIX_COLOR = 245
+"""Index in the xterm-256 palette for the unchanged prefix of a version.
+
+The table of the `mpm` CLI keeps the default `bright_black` (SGR `90`), and a
+terminal changes that color to match its own theme. SwiftBar always maps SGR
+`90` to the fixed `NSColor.darkGray`, which is hard to see on a dark menu. Its
+support of 256 colors renders the palette index `245` as a mid-gray
+(`#8a8a8a`) that does not depend on the theme and is readable in both
+appearances. Xbar removes the ANSI codes that it does not render, so this
+choice has no effect there.
+"""
+
+LIGHT_MENU_OLD_COLOR = 124
+"""Palette index for the red suffix of the old version on a light menu.
+
+`#af0000`, with a contrast ratio of `6.5:1` on the cream material. See
+{attr}`MPMPlugin.menu_diff_colors` for the reason for this value.
+"""
+
+LIGHT_MENU_NEW_COLOR = 23
+"""Palette index for the green suffix of the new version on a light menu.
+
+`#006600`, with a contrast ratio of `6.3:1` on the cream material. See
+{attr}`MPMPlugin.menu_diff_colors`.
+"""
+
+DARK_MENU_NEW_COLOR = 46
+"""Palette index for the green suffix of the new version on a dark menu.
+
+`#00ff00`. It raises the worst contrast from `4.0:1`, the value of the adaptive
+`NSColor.systemGreen`, to `5.8:1` when a bright wallpaper shows through the
+translucent menu. The red suffix of the old version keeps `systemRed`. It is
+already the most readable red in the xterm-256 palette: a pure `#ff0000` has a
+lower ratio, and a brighter red looks orange. See
+{attr}`MPMPlugin.menu_diff_colors`.
+"""
+
+NAMED_COLORS = {"red": 31, "green": 32, "bright_black": 90}
+"""SGR codes of the color names that {func}`style` accepts."""
+
+ANSI_ESCAPE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")
+"""An ANSI control sequence (CSI) or operating system command (OSC)."""
+
+COLUMN_ALIGNMENTS = ("left", "left", "right", "center", "left")
+"""Alignment of the cells of a package row: name, spacer, old, arrow, new.
+
+The arrow is centered, so the user follows one vertical line down the column,
+and the versions grow away from it on both sides.
+"""
+
+
+def strip_ansi(text: str) -> str:
+    """Remove the ANSI escape sequences of `text`."""
+    return ANSI_ESCAPE.sub("", text)
+
+
+def display_width(text: str) -> int:
+    """Number of columns that `text` takes in a monospace font.
+
+    The ANSI codes take none. An East Asian wide or full-width character takes
+    two columns, and a combining mark none.
+    """
+    width = 0
+    for character in strip_ansi(text):
+        if unicodedata.combining(character):
+            continue
+        width += 2 if unicodedata.east_asian_width(character) in ("W", "F") else 1
+    return width
+
+
+def style(text: str, fg: str | int) -> str:
+    """Color `text` with a named color, or an index of the xterm-256 palette.
+
+    The escape codes are the ones that `click_extra.style` writes, and like it,
+    the function wraps an empty text too.
+    """
+    code = f"38;5;{fg}" if isinstance(fg, int) else NAMED_COLORS[fg]
+    return f"\x1b[{code}m{text}\x1b[0m"
+
+
+def common_prefix_length(old: str, new: str) -> int:
+    """Length of the leading run `old` and `new` share, snapped to a token boundary.
+
+    The split point snaps back to the nearest separator so a divergence landing
+    inside a token takes the whole token with it, plus the separator before it.
+    It does not snap when the divergence already sits on a boundary, one version
+    being the other plus a whole new token: `14ubuntu6` and `14ubuntu6.1` share
+    `14ubuntu6`, where walking back would swallow the tokens that did match.
+
+    Both {func}`diff_versions` and {func}`elide_versions` anchor on this one
+    boundary, so the gray-to-red transition and the `…` a capped cell shows
+    always land in the same place. The function is a copy of the one in `mpm`'s
+    `version.py`, and the test suite runs `mpm`'s corpus of version pairs against
+    it.
+    """
+    common = 0
+    for a, b in zip(old, new):
+        if a != b:
+            break
+        common += 1
+
+    diverges_mid_token = (
+        old[common : common + 1].isalnum() or new[common : common + 1].isalnum()
+    )
+    if not common or common >= max(len(old), len(new)) or not diverges_mid_token:
+        return common
+
+    snap = common
+    # Walk back past the partial alnum token.
+    while snap > 0 and old[snap - 1].isalnum():
+        snap -= 1
+    # Walk back past the separator itself.
+    while snap > 0 and not old[snap - 1].isalnum():
+        snap -= 1
+    return snap
+
+
+def diff_versions(
+    old: str,
+    new: str,
+    prefix_fg: str | int = "bright_black",
+    old_fg: str | int = "red",
+    new_fg: str | int = "green",
+) -> tuple[str, str]:
+    """Color the common prefix gray, the old suffix red, the new suffix green.
+
+    The split point is {func}`common_prefix_length`. `prefix_fg`, `old_fg` and
+    `new_fg` override the three colors, as a name or an xterm-256 palette index.
+    """
+    common = common_prefix_length(old, new)
+    prefix = style(old[:common], fg=prefix_fg) if common else ""
+    return (
+        prefix + style(old[common:], fg=old_fg) if old else "",
+        prefix + style(new[common:], fg=new_fg) if new else "",
+    )
+
+
+def elide_versions(old: str, new: str, width: int) -> tuple[str, str]:
+    """Shorten a pair of versions to `width` characters, and keep them different.
+
+    The function removes the end of each version first. The end holds the part
+    that nobody reads: a commit SHA, a platform triple, or Homebrew's
+    `version,revision` pair. That method does not work for a
+    rebuild whose last characters are the only difference
+    (`2.6.0-2.suse1699.10` against its `.11`), because the two results would be
+    the same string with an arrow between them. The function then removes the
+    common start instead. It puts the `…` at the boundary that
+    {func}`common_prefix_length` reports, so the marker sits between the gray
+    prefix and the colored suffix.
+
+    The function makes this choice for the pair, and not for each version on
+    its own. With a choice per version, one run rendered `5.0.0~beta1-0ubuntu7`
+    as `….0~beta1-0ubuntu7` next to `5.0.2-0ubuntu1~26…`, which had kept its
+    start. The column did not line up, and one side alone lost its `5.0`.
+    """
+    if max(len(old), len(new)) <= width:
+        return old, new
+
+    budget = width - len(VERSION_ELLIPSIS)
+    cut_tail = tuple(
+        version if len(version) <= width else version[:budget] + VERSION_ELLIPSIS
+        for version in (old, new)
+    )
+    if cut_tail[0] != cut_tail[1]:
+        return cut_tail[0], cut_tail[1]
+
+    # Removing the end made the two versions equal, so remove the common start.
+    common = common_prefix_length(old, new)
+    elided = []
+    for version in (old, new):
+        suffix = version[common:]
+        head = budget - len(suffix)
+        if head > 0:
+            elided.append(version[:head] + VERSION_ELLIPSIS + suffix)
+        else:
+            # No part of the common start fits. This happens when one
+            # version fills the whole budget and has no separator to cut on.
+            # Keep the end, where the two versions are different.
+            elided.append(VERSION_ELLIPSIS + version[-budget:])
+    return elided[0], elided[1]
+
+
+def purl_quote(text: str) -> str:
+    """Percent-encode one pURL segment, a `/` included, keeping `:` as is."""
+    return quote(text, safe="").replace("%3A", ":")
+
+
+def manager_purl(manager_id: str, package_id: str) -> str:
+    """Render the pURL that ties `package_id` to `manager_id`, its type.
+
+    Everything before the last slash of the ID is the namespace. The whole ID
+    stays the name when the split would leave an empty segment, like an absolute
+    path or a URL, which a pURL parser would not read back. The name of a `git`
+    pURL is a repository path, which keeps its slashes. The function renders
+    what `manager_purl()` of `mpm`'s `package.py` renders.
+    """
+    namespace, _, name = package_id.rpartition("/")
+    if not namespace or not name or "" in namespace.split("/"):
+        namespace, name = "", package_id
+    segments = namespace.split("/") if namespace else []
+    segments += name.split("/") if manager_id == "git" else [name]
+    return f"pkg:{manager_id}/{'/'.join(map(purl_quote, segments))}"
+
+
+def align_rows(rows: list[tuple[str, ...]]) -> list[str]:
+    """Put a set of package rows into aligned columns.
+
+    The columns follow {data}`COLUMN_ALIGNMENTS`, with one space between two
+    cells and no space at the end of a line. Widths are measured with
+    {func}`display_width`, so the ANSI codes of the version diff do not shift a
+    column. This is the `aligned` table format of `click_extra`.
+    """
+    if not rows:
+        return []
+    widths = [
+        max(display_width(str(row[column])) for row in rows)
+        for column in range(len(COLUMN_ALIGNMENTS))
+    ]
+    lines = []
+    for row in rows:
+        cells = []
+        for cell, width, alignment in zip(map(str, row), widths, COLUMN_ALIGNMENTS):
+            padding = width - display_width(cell)
+            if alignment == "right":
+                cells.append(" " * padding + cell)
+            elif alignment == "center":
+                cells.append(
+                    " " * (padding // 2) + cell + " " * (padding - padding // 2)
+                )
+            else:
+                cells.append(cell + " " * padding)
+        lines.append(" ".join(cells).rstrip())
+    return lines
+
 
 class Candidate(NamedTuple):
     """One way to run `mpm` found on the system, and the result of its version probe.
@@ -178,9 +470,7 @@ class Candidate(NamedTuple):
 
 
 class MPMPlugin:
-    """Finds the `mpm` CLI on the system and calls it.
-
-    `mpm` produces the main output of the plugin.
+    """Finds the `mpm` CLI on the system, calls it, and draws the menu.
 
     The output must follow both the
     [Xbar dialect](https://github.com/matryer/xbar-plugins/blob/main/CONTRIBUTING.md#plugin-api)
@@ -284,20 +574,117 @@ class MPMPlugin:
         """Center each version pair around its arrow, and align the package names.
 
         The rows use a fixed-width font, so every padding space has the same
-        width. See
-        {meth}`~meta_package_manager.bar_plugin_renderer.BarPluginRenderer.align_rows`
-        for the reason to align on the arrow.
+        width. See {data}`COLUMN_ALIGNMENTS` for the reason to align on the
+        arrow.
         """
         return self.getenv_bool("VAR_ALIGN_COLUMNS", True)
+
+    @cached_property
+    def group_by_manager(self) -> bool:
+        """Give each manager its own section, in place of one flat list.
+
+        Each host draws that section in its own way: Xbar opens a sub-menu, and
+        SwiftBar folds an accordion into the same menu. The name of this option
+        describes the grouping itself, and not the way one host draws it.
+
+        The value comes from the `VAR_GROUP_BY_MANAGER` environment variable.
+        """
+        return self.getenv_bool("VAR_GROUP_BY_MANAGER", True)
+
+    @cached_property
+    def fold_sections(self) -> bool:
+        """Render the manager sections as inline accordions instead of sub-menus.
+
+        SwiftBar `2.1.0` renders an item with `fold=true` and its
+        `--`-prefixed children as one collapsible section. A click on the
+        header expands the section in place. It does not open a sub-menu and it
+        does not close the menu. The expanded state stays after a refresh
+        ([swiftbar/SwiftBar#480](https://github.com/swiftbar/SwiftBar/pull/480)).
+
+        This option needs {attr}`group_by_manager`, which provides the children
+        to fold. Xbar has no equivalent parameter and ignores it, so its
+        grouped layout keeps the sub-menus.
+        """
+        return self.group_by_manager and self.is_swiftbar
+
+    @cached_property
+    def own_panel_per_manager(self) -> bool:
+        """`True` when the packages of each manager have a panel of their own.
+
+        This is true for Xbar's grouped layout only, where a
+        `--`-prefixed row opens a sub-menu. SwiftBar folds the same rows into
+        the same menu, and the flat layout stays in one menu too. In those
+        cases every package is in one continuous column.
+        """
+        return self.group_by_manager and not self.fold_sections
+
+    @cached_property
+    def max_version_width(self) -> int:
+        """Widest a version renders, in characters, before the plugin shortens it.
+
+        The value comes from the `VAR_MAX_VERSION_WIDTH` environment variable,
+        and its default is {data}`MAX_VERSION_WIDTH`. A value lower than `2`
+        leaves no space for the ellipsis and for one character of content, so
+        the code reads it as no limit.
+        """
+        width = self.getenv_int("VAR_MAX_VERSION_WIDTH", MAX_VERSION_WIDTH)
+        return width if width > 1 else 0
+
+    @cached_property
+    def menu_diff_colors(self) -> dict[str, int]:
+        """Colors of the version-diff suffixes, adapted to the menu appearance.
+
+        SwiftBar maps the default SGR `31` and `32` suffixes of
+        {func}`diff_versions` to the adaptive colors `NSColor.systemRed` and
+        `NSColor.systemGreen`. It also puts the menu appearance in the
+        `OS_APPEARANCE` environment variable. On the translucent "Liquid Glass"
+        menus of recent macOS releases, these system colors have too little
+        contrast with the material. The method replaces them for each
+        appearance:
+
+        - On a **light** menu, both suffixes are too pale. The measured
+          contrast of the green is `1.9:1`. The method uses the darker
+          {data}`LIGHT_MENU_OLD_COLOR` and {data}`LIGHT_MENU_NEW_COLOR`.
+        - On a **dark** menu above a bright wallpaper, the contrast of the green
+          falls to `4.0:1`. The method uses the brighter
+          {data}`DARK_MENU_NEW_COLOR`, and keeps `systemRed` for the red. That
+          red is already the most readable red in the palette.
+
+        The result is a set of keyword arguments for {func}`diff_versions`. The
+        method returns an empty mapping when the variable is not set, for a
+        host like Xbar that removes these codes. The system colors then stay in
+        force.
+        """
+        appearance = self.getenv_str("OS_APPEARANCE")
+        if appearance == "light":
+            return {"old_fg": LIGHT_MENU_OLD_COLOR, "new_fg": LIGHT_MENU_NEW_COLOR}
+        if appearance == "dark":
+            return {"new_fg": DARK_MENU_NEW_COLOR}
+        return {}
+
+    @cached_property
+    def use_color(self) -> bool:
+        """Whether the printed menu keeps the colors of the version diff.
+
+        The colors stay on by default. Both hosts read the plugin through a pipe,
+        and a terminal test has no meaning for their dialect, which sets the
+        rendering of ANSI codes line by line with `ansi=true` and `ansi=false`.
+        An explicit opt-out still applies: a non-empty `NO_COLOR` variable
+        ([no-color.org](https://no-color.org)), or `--no-color` in
+        `VAR_MPM_OPTIONS`.
+        """
+        if os.environ.get("NO_COLOR"):
+            return False
+        return "--no-color" not in self.mpm_options
 
     @cached_property
     def plugin_version(self) -> str:
         """Version that this script reports to its host.
 
         Read from the `<xbar.version>` header. That header is the only place
-        where the number is written: both hosts parse it from the source, and
-        `bump-my-version` updates it at each release. A constant beside it
-        would be a second copy, and the two could become different.
+        where the number is written: both hosts parse it from the source. A
+        constant beside it would be a second copy, and the two could become
+        different.
         """
         try:
             source = Path(__file__).read_text(encoding="UTF-8")
@@ -317,9 +704,8 @@ class MPMPlugin:
         The version probe does not use them. A mistyped option then makes
         `sync` fail with mpm's own usage error, which the menu shows.
         Without this, the same typo would look like a missing `mpm`. The
-        upgrade actions of the menu use these options too:
-        {class}`~meta_package_manager.bar_plugin_renderer.BarPluginRenderer`
-        builds them inside the `outdated` call and inherits this environment.
+        upgrade actions of the menu use these options too, through
+        {attr}`action_cli`.
 
         The value comes from `VAR_MPM_OPTIONS`, read without {meth}`getenv_str`
         because that method lowercases it. A `--verbosity INFO` level and a
@@ -337,10 +723,9 @@ class MPMPlugin:
         """Keep the menu bar icon when there is nothing to report.
 
         SwiftBar hides a plugin that produces no output. To make the icon
-        disappear, the plugin renders nothing. The plugin must then separate an
-        empty output that the user asked for from the empty output of a failed
-        `mpm` call. For this reason, {meth}`print_menu` accepts an empty output
-        only when this option is set.
+        disappear, {meth}`render` returns an empty menu when this option is off
+        and no manager reports a package or an error, and {meth}`print_menu`
+        then prints nothing at all.
 
         Xbar does not hide a plugin, so the variable is declared for SwiftBar
         only.
@@ -412,11 +797,10 @@ class MPMPlugin:
 
         {attr}`ranked_mpm` keeps the order of these candidates.
 
-        The commands from a virtual environment come first. The plugin prefers
-        the `mpm` that it belongs to. This file is part of the package, so the
-        walk up its parent folders reaches the project that installed it. That
-        `mpm` is the one released with this plugin, and its dependencies are
-        already resolved. Both hosts put a symlink to this file in their own
+        The commands from a virtual environment come first: the walk up the
+        parent folders of this file finds the project that holds it. A checkout
+        of the repository of this plugin is one, whose `uv.lock` pins the `mpm`
+        its tests drive. Both hosts put a symlink to this file in their own
         plugin folder, which is why the code below resolves the path first. An
         unresolved path would walk that plugin folder, find nothing, and leave
         the plugin with another `mpm` from the system.
@@ -521,6 +905,50 @@ class MPMPlugin:
             return ("--shell-env",)
         return ()
 
+    @cached_property
+    def action_cli(self) -> tuple[str, ...]:
+        """Absolute `mpm` command that the actions of the menu run.
+
+        A host starts an action with the `launchd` `PATH` alone, which cannot
+        find a bare program name like the `uv` of a project candidate, so the
+        program of {attr}`best_mpm` is resolved to its absolute path first. The
+        options are those of the `outdated` call, {attr}`shell_env_options`
+        then {attr}`mpm_options`: a click follows the same settings as the run
+        that rendered the menu.
+
+        `-P` keeps the folder that an action starts from out of `sys.path`.
+        Without it, `python -m` puts that folder first, and an action started
+        from a source checkout would import that tree, with the dependencies of
+        the installed version. Python `3.11` added `-P`, so the command gets it
+        from an `mpm` at {data}`ISOLATED_PATH_MIN_VERSION` or later.
+        """
+        best = self.best_mpm
+        args = list(best.args)
+        program = which(args[0])
+        if program:
+            args[0] = program
+        module_run = args[1:3] == ["-m", "meta_package_manager"]
+        if module_run and (best.version or ()) >= ISOLATED_PATH_MIN_VERSION:
+            args.insert(1, "-P")
+        return (*args, *self.shell_env_options, *self.mpm_options)
+
+    @staticmethod
+    def render_cli(cmd_args: tuple[str | Path, ...]) -> str:
+        """Return a command in the SwiftBar and Xbar plugin format.
+
+        The result is a string with this schema:
+
+        ```{code-block}
+
+        shell=cmd_args[0] param1=cmd_args[1] param2=cmd_args[2] ...
+        ```
+        """
+        plugin_params = []
+        for index, param_value in enumerate(map(str, cmd_args)):
+            param_id = "shell" if index == 0 else f"param{index}"
+            plugin_params.append(f"{param_id}={param_value}")
+        return " ".join(plugin_params)
+
     @staticmethod
     def pp(label: str, *args: str | None) -> None:
         """Print one menu line in the SwiftBar and Xbar dialect.
@@ -541,6 +969,29 @@ class MPMPlugin:
                 "|",
                 *(arg.strip() for arg in args if arg and arg.strip()),
                 sep=" ",
+            )
+
+    def print_cli_item(self, *args) -> None:
+        """Print two menu entries for one command:
+
+        - one that opens a visible terminal, so the user can follow the
+          execution
+        - one that runs with no terminal, which the user reaches with the
+          `Option` key
+        """
+        self.pp(*args, "terminal=true")
+        self.pp(*args, "terminal=false", "alternate=true")
+
+    def print_upgrade_all_item(self, manager: dict, submenu: str = "") -> None:
+        """Print the menu entry that upgrades every outdated package of one manager."""
+        if manager.get("upgrade_all_cli"):
+            if self.group_by_manager:
+                print("-----")
+            self.print_cli_item(
+                f"{submenu}🆙 Upgrade all {manager['id']} packages",
+                manager["upgrade_all_cli"],
+                self.default_font,
+                "refresh=true",
             )
 
     @staticmethod
@@ -569,6 +1020,236 @@ class MPMPlugin:
                     "emojize=false",
                     "symbolize=false" if self.is_swiftbar else "",
                 )
+
+    def add_upgrade_cli(self, outdated_data: dict) -> dict:
+        """Add the upgrade commands of the menu actions to the `outdated` payload.
+
+        Every menu action is one {attr}`action_cli` call limited to the manager
+        of the section (`mpm --brew upgrade wget`). It is never the native
+        command of that manager. A click that goes through `mpm` follows the
+        same settings as the run that rendered the menu: the configuration file
+        on the system, and with it the release-age cooldown, the manager
+        selection, the sudo policy and the per-manager overrides. A native
+        command ignores all of them, and would upgrade a package that `mpm`
+        would have stopped.
+
+        The command passes only the manager selector, the operation and the
+        package. From {data}`PURL_ACTION_MIN_VERSION` on, the package is a pURL
+        ({func}`manager_purl`), which names the section's manager. `mpm` then
+        upgrades the package without a search in the installed packages. That
+        search misses the packages that a manager reports as outdated but not as
+        installed.
+
+        Each manager with outdated packages gets both actions: the JSON payload
+        does not say which operations a manager supports. `mpm` refuses an
+        operation that the manager does not support, with an error in the
+        terminal that the action opens.
+
+        ```{todo}
+        Give each action only to the managers that support it, once `mpm`
+        reports the operations of a manager in its JSON output.
+        ```
+        """
+        purls = (self.best_mpm.version or ()) >= PURL_ACTION_MIN_VERSION
+        for manager_id, manager_data in outdated_data.items():
+            if not manager_data.get("packages"):
+                continue
+            selector = f"--{manager_id}"
+            manager_data["upgrade_all_cli"] = self.render_cli(
+                (*self.action_cli, selector, "upgrade", "--all"),
+            )
+            for package in manager_data["packages"]:
+                target = (
+                    manager_purl(manager_id, package["id"]) if purls else package["id"]
+                )
+                package["upgrade_cli"] = self.render_cli(
+                    (*self.action_cli, selector, "upgrade", target),
+                )
+        return outdated_data
+
+    def package_rows(self, manager: dict) -> list[tuple[tuple[str, ...], str, str]]:
+        """Return one row of cells for each outdated package.
+
+        Each result holds the cells, the command that the row runs, and the
+        tooltip with the full versions that the width limit removed.
+        """
+        rows: list[tuple[tuple[str, ...], str, str]] = []
+        for package in manager["packages"]:
+            # The payload holds `null` for a version that `mpm` cannot read.
+            full_old = str(package["installed_version"] or "?")
+            full_new = str(package["latest_version"])
+            old, new = (
+                elide_versions(full_old, full_new, self.max_version_width)
+                if self.max_version_width
+                else (full_old, full_new)
+            )
+            installed, latest = diff_versions(
+                old,
+                new,
+                prefix_fg=VERSION_PREFIX_COLOR,
+                **self.menu_diff_colors,
+            )
+            # The empty cell is a spacer. In the aligned layout it widens the
+            # gap between the longest name and its version from one space to
+            # two. In the joined layout it gives the same double space.
+            label = package.get("name") or package.get("id")
+            rows.append((
+                (label, "", installed, "→", latest),
+                package.get("upgrade_cli"),
+                self.version_tooltip(full_old, full_new, (old, new)),
+            ))
+        return rows
+
+    def version_tooltip(self, old: str, new: str, elided: tuple[str, str]) -> str:
+        """Return the full version pair for a menu item whose cells were shortened.
+
+        SwiftBar shows a `tooltip` when the pointer is above the item, so the
+        user can still read the characters that {attr}`max_version_width`
+        removed. The SwiftBar parser reads a quoted value as one piece, so the
+        spaces around the arrow are safe. Xbar has no such parameter and would
+        render the text as part of the label, so the method returns an empty
+        string for Xbar.
+        """
+        if not self.is_swiftbar or (old, new) == elided:
+            return ""
+        return f'tooltip="{old} → {new}"'
+
+    def align_managers(
+        self, rows_by_manager: dict[str, list[tuple[tuple[str, ...], str, str]]]
+    ) -> dict[str, list[str]]:
+        """Align the rows of every manager, in one table or in one table per manager.
+
+        One table serves the layouts where the managers share a column: the
+        flat layout and the SwiftBar accordion. A table sized for one manager
+        aligns its own arrows, but those arrows then do not line up with the
+        section above. In a menu that the user reads in one pass, that looks
+        like a mistake.
+
+        One table per manager serves the layouts where each manager has a panel
+        of its own. There, a width taken from all the managers would pad every
+        short sub-menu to the longest package name in the report.
+        """
+        if self.own_panel_per_manager:
+            return {
+                manager_id: align_rows([cells for cells, *_ in rows])
+                for manager_id, rows in rows_by_manager.items()
+            }
+        lines = align_rows([
+            cells for rows in rows_by_manager.values() for cells, *_ in rows
+        ])
+        aligned, start = {}, 0
+        for manager_id, rows in rows_by_manager.items():
+            aligned[manager_id] = lines[start : start + len(rows)]
+            start += len(rows)
+        return aligned
+
+    def _render(self, outdated_data: dict) -> None:
+        """Print the whole menu in the bar plugin dialect.
+
+        The version columns use the ANSI colors that {func}`diff_versions`
+        produces: a gray common prefix ({data}`VERSION_PREFIX_COLOR`), a red
+        suffix for the old version and a green suffix for the new one.
+        {attr}`menu_diff_colors` changes the two suffixes to match the
+        appearance of the menu. The table stays aligned with these escape
+        codes, because {func}`align_rows` measures a cell without them. The
+        package lines of the menu ask for these colors with the `ansi=true`
+        parameter.
+        """
+        managers = outdated_data.values()
+        font = self.monospace_font if self.align_columns else self.default_font
+
+        total_outdated = sum(len(m["packages"]) for m in managers)
+        total_errors = sum(len(m.get("errors", [])) for m in managers)
+
+        # The host hides the plugin when the plugin produces no output, so the
+        # rendering stops before its first line. Errors keep the icon visible:
+        # they are the report, and removing them would hide a broken manager.
+        if not self.always_visible and not total_outdated and not total_errors:
+            return
+
+        self.pp(
+            (f"🎁↑{total_outdated}" if total_outdated else "📦✓")
+            + (f" ⚠️{total_errors}" if total_errors else ""),
+            "dropdown=false",
+        )
+
+        submenu = "--" if self.group_by_manager else ""
+
+        rows_by_manager = {
+            manager["id"]: self.package_rows(manager) for manager in managers
+        }
+        aligned = self.align_managers(rows_by_manager) if self.align_columns else {}
+
+        for manager in managers:
+            package_count = len(manager["packages"])
+            plural = "s" if package_count > 1 else ""
+            package_label = f"package{plural}"
+            table = rows_by_manager[manager["id"]]
+
+            # SwiftBar renders the count as a native badge on the section
+            # header, so the label does not repeat it. A count of zero gets no
+            # badge. The badge is large, so it must show a number that asks for
+            # an action. The section itself already tells the user that the
+            # plugin queried the manager.
+            badge = ""
+            if self.is_swiftbar and package_count:
+                badge = f"badge={package_count}"
+
+            if self.align_columns:
+                header = (
+                    manager["id"]
+                    if self.is_swiftbar
+                    else f"{manager['id']} - {package_count} {package_label}"
+                )
+                formatted_lines = aligned[manager["id"]]
+            else:
+                header = (
+                    manager["name"]
+                    if self.is_swiftbar
+                    else f"{package_count} outdated {manager['name']} {package_label}"
+                )
+                formatted_lines = [" ".join(map(str, cells)) for cells, *_ in table]
+
+            print("---")
+            error = "⚠️ " if self.group_by_manager and manager.get("errors") else ""
+            self.pp(
+                f"{error}{header}",
+                font,
+                badge,
+                "fold=true" if self.fold_sections else "",
+            )
+
+            # `ansi=true` renders the colors of the version diff. The default
+            # is false in SwiftBar and true in Xbar, so it is always set here.
+            for line, (_, upgrade_cli, tooltip) in zip(formatted_lines, table):
+                self.print_cli_item(
+                    f"{submenu}{line}",
+                    upgrade_cli,
+                    font,
+                    "ansi=true",
+                    tooltip,
+                    "refresh=true",
+                )
+
+            self.print_upgrade_all_item(manager, submenu)
+
+            for error_msg in manager.get("errors", []):
+                print("-----" if self.group_by_manager else "---")
+                # The error lines use `ansi=false`, so an ANSI code from a
+                # manager's own output would reach the bar app as text.
+                self.print_error(strip_ansi(error_msg), submenu)
+
+    def render(self, outdated_data: dict) -> str:
+        """Call {meth}`_render` and capture its `<stdout>` output.
+
+        Every method on the `_render` path writes with a plain `print` call,
+        and that includes {meth}`pp` and {meth}`print_error`. One redirection
+        of `<stdout>` then captures the whole rendering.
+        """
+        capture = StringIO()
+        with contextlib.redirect_stdout(capture):
+            self._render(outdated_data)
+        return capture.getvalue()
 
     def print_about(self) -> None:
         """Print the menu footer, with the plugin and `mpm` versions.
@@ -658,8 +1339,8 @@ class MPMPlugin:
             check=False,
         )
 
-        # `mpm` renders the menu itself. A manager's errors come back in
-        # its own section, so only the CRITICAL logs are shown.
+        # A manager's errors come back in the JSON payload, in its own section,
+        # so only the CRITICAL logs are shown.
         process = run(
             (
                 *best.args,
@@ -668,35 +1349,41 @@ class MPMPlugin:
                 "CRITICAL",
                 "--timeout",
                 str(MPM_TIMEOUT),
+                "--table-format",
+                "json",
                 *self.mpm_options,
                 "outdated",
-                "--plugin-output",
             ),
             capture_output=True,
             encoding="utf-8",
             check=False,
         )
 
-        # Stop on an error in the execution of `mpm`, or when `mpm` produces no
-        # output. An empty output is expected when the user asked to hide the
-        # icon while every package is up to date. The plugin then sends that
-        # empty output to the host, which hides the plugin.
         # The exit code is the test for a failed run. `<stderr>` alone is not
         # enough: a `--verbosity` option from `VAR_MPM_OPTIONS` replaces the
         # CRITICAL value above, so a successful run writes to `<stderr>` too.
-        if process.returncode or (not process.stdout and self.always_visible):
+        outdated_data = None
+        if not process.returncode:
+            with contextlib.suppress(ValueError):
+                outdated_data = json.loads(process.stdout)
+        if not isinstance(outdated_data, dict):
             self.print_error_header()
-            self.print_error(process.stderr)
+            self.print_error(
+                process.stderr or "mpm printed no JSON list of outdated packages."
+            )
             self.print_about()
             return
 
-        # print() adds a line break, and the captured output already has one.
-        if process.stdout:
-            print(process.stdout.rstrip())
+        menu = self.render(self.add_upgrade_cli(outdated_data))
+        # An empty menu makes the host hide the plugin: not even the About
+        # footer may follow it.
+        if menu:
+            # print() adds a line break, and the rendering already has one.
+            print((menu if self.use_color else strip_ansi(menu)).rstrip())
             self.print_about()
 
 
-if __name__ == "__main__":  # bar_plugin_renderer imports this module too.
+if __name__ == "__main__":  # The test suite imports this module.
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--search-mpm",
