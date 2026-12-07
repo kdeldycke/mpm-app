@@ -53,31 +53,36 @@ struct SettingsView: View {
                 Toggle("Group packages by manager", isOn: $groupByManager)
                 Toggle("Align versions in a table", isOn: $tableRendering)
             }
-            Section {
-                Picker("Run an upgrade", selection: $upgradeInTerminal) {
+            // A second text in a label shows as the description of its option,
+            // in the row of that option.
+            Section("Upgrades") {
+                Picker(selection: $upgradeInTerminal) {
                     Text("In the panel").tag(false)
                     Text("In Terminal").tag(true)
+                } label: {
+                    Text("Run an upgrade")
+                    Text("Hold Option while you click an upgrade to run it the other way.")
                 }
-                Picker("Cooldown policy", selection: $cooldownPolicy) {
+                Picker(selection: $cooldownPolicy) {
                     Text("Best effort").tag(CooldownPolicy.bestEffort)
                     Text("Enforce").tag(CooldownPolicy.enforce)
                     Text("Off").tag(CooldownPolicy.off)
                     Text("From the mpm configuration").tag(CooldownPolicy.configuration)
-                }
-                configurationRow
-            } header: {
-                Text("Upgrades")
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Hold Option while you click an upgrade to run it the other way.")
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("Cooldown policy")
+                        Link(destination: Self.cooldownPage) {
+                            Image(systemName: "info.circle")
+                        }
+                        .help("The cooldown page of the mpm documentation")
+                    }
                     Text(
                         "The mpm cooldown holds back releases younger than the period of its configuration. "
                             + "Some managers cannot enforce it: Best effort upgrades them anyway, and Enforce skips them. "
                             + "Off ignores the period."
                     )
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                configurationRow
             }
             Section("System") {
                 Toggle("Launch at login", isOn: $launchAtLogin)
@@ -185,6 +190,9 @@ struct SettingsView: View {
     /// Where the mpm documentation describes its configuration file.
     private static let configurationPage = URL(string: "https://mpm.run/configuration/")!
 
+    /// Where the mpm documentation describes the release-age cooldown.
+    private static let cooldownPage = URL(string: "https://mpm.run/cooldown/")!
+
     // MARK: Manager selection.
 
     private var managersSection: some View {
@@ -197,9 +205,16 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Picker("Default policy", selection: policyBinding) {
+                Picker(selection: policyBinding) {
                     Text("Accept all").tag(ManagerPolicy.acceptAll)
                     Text("Block all").tag(ManagerPolicy.blockAll)
+                } label: {
+                    Text("Default policy")
+                    Text(
+                        policy == .acceptAll
+                            ? "mpm checks every manager except those turned off, and a manager that it finds later too."
+                            : "mpm checks only the managers turned on, and leaves out a manager that it finds later."
+                    )
                 }
                 .pickerStyle(.segmented)
                 HStack {
@@ -220,14 +235,6 @@ struct SettingsView: View {
             }
         } header: {
             Text("Managers")
-        } footer: {
-            Text(
-                policy == .acceptAll
-                    ? "mpm checks every manager except those turned off, and a manager that it finds later too."
-                    : "mpm checks only the managers turned on, and leaves out a manager that it finds later."
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
         }
     }
 
