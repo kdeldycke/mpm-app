@@ -7,6 +7,9 @@
 
 ## [`0.1.0` (2026-12-08)](https://github.com/kdeldycke/mpm-app/commits/v0.1.0)
 
+> [!NOTE]
+> `0.1.0` is the *first version* available on [🐙 GitHub](https://github.com/kdeldycke/mpm-app/releases/tag/v0.1.0).
+
 - First release: a menu bar app that lists the outdated packages of every manager `mpm` supports, and upgrades them one by one, per manager or all at once.
 - Bundle `mpm` `8.3.1` for Apple silicon, so the app needs no Python and no other installation.
 - Install the app with Homebrew, from the cask of the `kdeldycke/mpm-app` tap.
