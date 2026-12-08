@@ -49,6 +49,15 @@ A release follows the changelog, the way repomatic releases a Python package:
 
 `.github/workflows/release-app.yaml` runs steps 4 and 5. It replaces the release workflow of repomatic, which builds a Python wheel and publishes it to PyPI.
 
+```{todo}
+After a couple of `0.x.0` releases, contribute this release flow to repomatic, so that an app gets it from `repomatic init`. These gaps keep this repository on a release workflow of its own:
+
+- `repomatic init` scopes `changelog.yaml` and `release.yaml` to Python packages: `[tool.repomatic] include` opts this repository in to the first one.
+- The build and PyPI lanes of `release.yaml` run for any `[project]` table, so they would also run for a project with `[tool.uv] package = false`, like this one.
+- The release notes that repomatic writes say the version is on PyPI as soon as `[project] name` is set: hence `github-releases.sync = false`, and `tools/release_notes.py`.
+- The prepare-release pull request lists a PyPI release among its steps.
+```
+
 ## The documentation
 
 ```shell-session
