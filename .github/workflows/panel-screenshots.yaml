@@ -39,8 +39,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    # One Swift build and two renders.
-    timeout-minutes: 20
+    # One Swift build, two renders, and the bundle the menu bar capture opens.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -49,13 +49,17 @@ jobs:
           # satisfying `required-version`.
           version: "0.13.9"
 
+      # Each step carries its own cap: a job that dies on its own timeout reports
+      # no step, and nothing says which one hung.
       - name: Render the panel
+        timeout-minutes: 15
         run: python3 tools/panel_screenshots_update.py
 
       # The menu bar only holds the status item while the app runs, so this step
       # builds the bundle, opens it, and photographs the bar before quitting it.
       # See tools/desktop_screenshots_update.py for the rationale.
       - name: Build and open the app
+        timeout-minutes: 30
         run: |
           set -euo pipefail
           tools/package.sh
@@ -63,6 +67,7 @@ jobs:
           sleep 5
 
       - name: Photograph the menu bar
+        timeout-minutes: 10
         run: python3 tools/desktop_screenshots_update.py
 
       - name: Quit the app
