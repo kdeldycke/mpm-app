@@ -5,6 +5,8 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- Mount each release image as `mpm <version>`, so two mounted releases stay apart in the Finder sidebar.
+
 ## [`0.1.1` (2026-12-08)](https://github.com/kdeldycke/mpm-app/compare/v0.1.0...v0.1.1)
 
 > [!NOTE]

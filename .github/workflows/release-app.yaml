@@ -206,3 +206,80 @@ jobs:
           pr-sync --template-file .github/pr-templates/bump-cask.md
           --template-arg version="${VERSION}"
           --add-path Casks/mpm.rb
+
+  # The artifact the package job verified never leaves the runner: a corrupted or
+  # replaced upload would pass every check made before the release and only show
+  # up in a user's `brew install`. This job reads the bytes back from the release
+  # and checks them against the digest the cask pull request carries.
+  verify-release:
+    name: 🔎 Verify v${{ matrix.current_version }}
+    needs: [bump-cask, create-release, metadata]
+    strategy:
+      matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
+    runs-on: macos-26
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      - name: Download the published disk image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ matrix.current_version }}
+        run: |
+          mkdir -p dist
+          gh release download "v${VERSION}" --pattern "mpm-${VERSION}.dmg" --dir dist
+      - name: Compare its digest with the one the cask carries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ matrix.current_version }}
+        run: |
+          path="repos/${GITHUB_REPOSITORY}/contents/Casks/mpm.rb?ref=bump-cask"
+          cask="$(gh api "${path}" -H "Accept: application/vnd.github.raw")"
+          expected="$(printf '%s\n' "${cask}" | sed -n 's/^  sha256 "\([0-9a-f]\{64\}\)"$/\1/p')"
+          actual="$(shasum -a 256 "dist/mpm-${VERSION}.dmg" | cut -d' ' -f1)"
+          if [ -z "${expected}" ] || [ "${expected}" != "${actual}" ]; then
+            echo "The release holds ${actual}, the cask ${expected:-nothing}." >&2
+            exit 1
+          fi
+      - name: Mount it and run the app it holds
+        env:
+          VERSION: ${{ matrix.current_version }}
+        run: |
+          # The volume carries the version, so a mounted release names itself.
+          volume="/Volumes/mpm ${VERSION}"
+          hdiutil attach -readonly -nobrowse "dist/mpm-${VERSION}.dmg" > /dev/null
+          trap 'hdiutil detach "${volume}" > /dev/null' EXIT
+          test -f "${volume}/mpm.app/Contents/Resources/mpm.icns"
+          test -L "${volume}/Applications"
+          codesign --verify --strict --verbose=2 "${volume}/mpm.app"
+          grep --quiet "^app version: ${VERSION}$" <("${volume}/mpm.app/Contents/MacOS/mpm-app" --status)
+
+  # The cask pull request holds the version, the URL and the digest that
+  # `verify-release` just proved out of the release itself, so a hand merge adds
+  # nothing. This repository protects no branch: the merge lands at once, and
+  # lint runs on the commit afterwards, on `main`.
+  land-cask:
+    name: 🍺 Land the cask pull request
+    needs: [metadata, verify-release]
+    strategy:
+      matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge it
+        env:
+          GH_TOKEN: ${{ secrets.REPOMATIC_PAT || github.token }}
+        run: |
+          number="$(gh pr list --head bump-cask --state open --json number --jq '.[0].number')"
+          if [ -z "${number}" ]; then
+            echo "No open cask pull request: another run landed it." >&2
+            exit 1
+          fi
+          gh pr merge "${number}" --rebase --delete-branch

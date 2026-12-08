@@ -33,3 +33,27 @@ jobs:
       pull-requests: write
     secrets:
       REPOMATIC_PAT: ${{ secrets.REPOMATIC_PAT }}
+
+  # Downstream-owned, not part of the managed caller above: the sync carries
+  # this job through untouched. The pull request the run above keeps refreshed
+  # carries one availability line that repomatic writes, so it waits on no
+  # reviewer: landing it here saves a hand merge after each release.
+  land-changelog-note:
+    name: 📋 Land the changelog note
+    needs: changelog
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge the pull request when one is open
+        env:
+          GH_TOKEN: ${{ secrets.REPOMATIC_PAT || github.token }}
+        run: |
+          number="$(gh pr list --head fix-changelog --state open --json number --jq '.[0].number')"
+          if [ -z "${number}" ]; then
+            echo "No open changelog note: nothing to land."
+            exit 0
+          fi
+          gh pr merge "${number}" --rebase --delete-branch

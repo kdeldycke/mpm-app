@@ -51,9 +51,10 @@ A release follows the changelog, the way repomatic releases a Python package:
 2. Once that section holds a bullet, the *Changelog & versions* workflow opens a draft pull request, `Release vX.Y.Z`. Its first commit freezes the section, and writes the version into `pyproject.toml`, `uv.lock` and `Sources/mpm-app/AppVersion.swift`, the version that the app shows in its settings. Its second commit opens the section of the next version, and writes its `.dev0` version into the same files.
 3. Mark the pull request ready for review, then merge it with *Rebase and merge*. A squash merge loses the release commit, and the *Build & release* workflow then opens an issue instead of releasing.
 4. *Build & release* builds the app of the release commit, tags it, and publishes the GitHub release, with `mpm-<version>.dmg` and the notes of the changelog section.
-5. It then opens the `Bump the mpm cask` pull request, which points `Casks/mpm.rb` at the release and its checksum. Merge it: from then on, Homebrew installs that version.
+5. It then reads the image back out of the release, checks its digest against the one the cask carries, mounts it and runs the app it holds. It publishes the `Bump the mpm cask` pull request and merges it, which points `Casks/mpm.rb` at the release and its checksum: from then on, Homebrew installs that version.
+6. The *Changelog & versions* run that follows lands the availability note it writes, so the release needs no hand merge after the pull request of step 3.
 
-`.github/workflows/release-app.yaml` runs steps 4 and 5. It replaces the release workflow of repomatic, which builds a Python wheel and publishes it to PyPI.
+`.github/workflows/release-app.yaml` runs steps 4 and 5, and the job appended to `.github/workflows/changelog.yaml` runs step 6. It replaces the release workflow of repomatic, which builds a Python wheel and publishes it to PyPI.
 
 ```{todo}
 After a couple of `0.x.0` releases, contribute this release flow to repomatic, so that an app gets it from `repomatic init`. These gaps keep this repository on a release workflow of its own:
