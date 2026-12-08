@@ -7,4 +7,4 @@ footer: false
 
 ### Cask
 
-Points `Casks/mpm.rb` at release `v$version`: its version, and the SHA-256 of the `mpm.zip` that the release job published.
+Points `Casks/mpm.rb` at release `v$version`: its version, the URL of its disk image and the SHA-256 of that image.

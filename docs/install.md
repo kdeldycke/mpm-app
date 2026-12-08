@@ -26,9 +26,9 @@ $ brew uninstall --cask --zap mpm
 
 ## From a release
 
-1. Download `mpm.zip` from the [releases](https://github.com/kdeldycke/mpm-app/releases).
-2. Unzip it.
-3. Move `mpm.app` to the `Applications` folder.
+1. Download `mpm-<version>.dmg` from the [releases](https://github.com/kdeldycke/mpm-app/releases).
+2. Open it.
+3. Drag `mpm.app` onto the `Applications` shortcut.
 
 ## First launch
 

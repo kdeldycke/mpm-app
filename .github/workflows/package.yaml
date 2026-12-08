@@ -58,7 +58,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - name: Assemble, sign and zip the app
+      - name: Assemble, sign and pack the app
         env:
           VERSION: ${{ inputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
@@ -68,22 +68,23 @@ jobs:
           codesign --verify --strict --verbose=2 dist/mpm.app
           dist/mpm.app/Contents/MacOS/mpm-app --status | tee status.txt
           grep --quiet '^mpm version: [0-9]' status.txt
-      # A release names its archive after its version, which the release workflow knows: any other build names it
+          hdiutil verify dist/mpm.dmg
+      # A release names its disk image after its version, which the release workflow knows: any other build names it
       # after the commit it built.
-      - name: Name the archive
+      - name: Name the disk image
         id: archive
         env:
           VERSION: ${{ inputs.version }}
         # With `archive: false`, the artifact takes the name of the uploaded file, not the `name` input.
         run: |
-          name="mpm-${VERSION:-$(git rev-parse --short=7 HEAD)}.zip"
-          mv dist/mpm.zip "dist/$name"
+          name="mpm-${VERSION:-$(git rev-parse --short=7 HEAD)}.dmg"
+          mv dist/mpm.dmg "dist/$name"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "path=dist/$name" >> "$GITHUB_OUTPUT"
-      - name: Upload the zipped app
+      - name: Upload the disk image
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ steps.archive.outputs.path }}
-          # Upload the zip itself, so the download is the archive and not a zip of it.
+          # Upload the image itself, so the download is the image and not a zip of it.
           archive: false
           if-no-files-found: error

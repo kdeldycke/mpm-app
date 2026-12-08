@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Assemble dist/mpm.app from the SwiftPM release build and the vendored Apple
-# silicon mpm binary, then zip it as dist/mpm.zip. Ad-hoc signed for local use
+# silicon mpm binary, then pack it as dist/mpm.dmg. Ad-hoc signed for local use
 # only: the bundle has no Developer ID signature and is not notarized.
 set -euo pipefail
 
@@ -33,10 +33,10 @@ cp "${ROOT}/vendor/bin/mpm-arm64.bin" "${APP_DIR}/Contents/Resources/mpm-arm64.b
 # Pack assets/app-icon-1024.png into the .icns that CFBundleIconFile names.
 # sips and iconutil ship with macOS, and iconutil reads a folder only when its
 # name ends with `.iconset`.
-ICON_WORK_DIR="$(mktemp -d)"
-ICONSET_DIR="${ICON_WORK_DIR}/mpm.iconset"
+WORK_DIR="$(mktemp -d)"
+ICONSET_DIR="${WORK_DIR}/mpm.iconset"
 mkdir -p "${ICONSET_DIR}"
-trap 'rm -rf "${ICON_WORK_DIR}"' EXIT
+trap 'rm -rf "${WORK_DIR}"' EXIT
 for spec in \
 	16:icon_16x16 32:icon_16x16@2x \
 	32:icon_32x32 64:icon_32x32@2x \
@@ -85,10 +85,14 @@ PLIST
 codesign --force --sign - "${APP_DIR}/Contents/Resources/mpm-arm64.bin"
 codesign --force --sign - "${APP_DIR}"
 
-# ditto keeps the file modes and the signed layout of the bundle, which an
-# upload of the bare folder as a CI artifact does not.
-ZIP_PATH="${ROOT}/dist/mpm.zip"
-rm -f "${ZIP_PATH}"
-ditto -c -k --keepParent "${APP_DIR}" "${ZIP_PATH}"
+# The image holds the app beside an Applications shortcut, the target a user
+# drags it onto. ditto keeps the file modes and the signed layout of the bundle.
+STAGE_DIR="${WORK_DIR}/stage"
+mkdir -p "${STAGE_DIR}"
+ln -s /Applications "${STAGE_DIR}/Applications"
+ditto "${APP_DIR}" "${STAGE_DIR}/mpm.app"
+DMG_PATH="${ROOT}/dist/mpm.dmg"
+rm -f "${DMG_PATH}"
+hdiutil create -quiet -volname mpm -srcfolder "${STAGE_DIR}" -format UDZO -ov "${DMG_PATH}"
 
-echo "Built ${APP_DIR} and ${ZIP_PATH}"
+echo "Built ${APP_DIR} and ${DMG_PATH}"

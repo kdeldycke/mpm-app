@@ -8,6 +8,7 @@
 - Show the version of the app in its settings, with links to its changelog and release, and in the output of `mpm-app --status`.
 - Builds made outside a release now carry the version of their sources, like `0.1.1.dev0`, in place of `0.0.0`.
 - Ship the app with the official mpm icon, the package box of the tool itself.
+- Publish each release as the disk image `mpm-<version>.dmg`, named after its version, which opens on the app and its `Applications` shortcut.
 - Drop the stale pre-alpha status line from the readme, now that `0.1.0` is released and its Homebrew cask is live.
 - Fix the panel dropping away from the menu bar when its content gets shorter, like after you close the console of an upgrade.
 
