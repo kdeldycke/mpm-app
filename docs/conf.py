@@ -125,6 +125,8 @@ html_extra_path = ["404.html"]
 # landing page of https://mpm.run/, built by meta-package-manager, shows them from
 # `/app/_static/`: dropping or renaming an entry breaks a picture there.
 html_static_path = [
+    "assets/desktop-dark.png",
+    "assets/desktop-light.png",
     "assets/panel-grouped-table-rendering-dark.png",
     "assets/panel-grouped-table-rendering-light.png",
     "assets/swiftbar-grouped-standard-rendering-dark.png",

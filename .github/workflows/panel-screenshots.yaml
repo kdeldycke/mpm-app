@@ -10,6 +10,7 @@ name: 📸 Panel screenshots
       - Sources/**
       - bar-plugin/docs/outdated-sample.json
       - tools/panel_screenshots_update.py
+      - tools/desktop_screenshots_update.py
       - tools/panel_snapshot.swift
       - vendor/mpm.json
 
@@ -51,6 +52,22 @@ jobs:
       - name: Render the panel
         run: python3 tools/panel_screenshots_update.py
 
+      # The menu bar only holds the status item while the app runs, so this step
+      # builds the bundle, opens it, and photographs the bar before quitting it.
+      # See tools/desktop_screenshots_update.py for the rationale.
+      - name: Build and open the app
+        run: |
+          set -euo pipefail
+          tools/package.sh
+          open dist/mpm.app
+          sleep 5
+
+      - name: Photograph the menu bar
+        run: python3 tools/desktop_screenshots_update.py
+
+      - name: Quit the app
+        run: pkill -f 'mpm.app/Contents/MacOS/mpm-app' || true
+
       # `-a` rather than `--append`: BSD tee has no long options.
       - name: Optimize the renders
         run: |
@@ -65,3 +82,4 @@ jobs:
           uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0'
           pr-sync --template-file .github/pr-templates/update-panel-screenshots.md
           --add-path 'docs/assets/panel-*.png'
+          --add-path 'docs/assets/desktop-*.png'
