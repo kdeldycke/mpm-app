@@ -21,6 +21,12 @@ The Command Line Tools lack the `SwiftUIMacros` plugin. Under the macOS 27 SDK, 
 $ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk swift build
 ```
 
+The pictures of the panel come from `tools/panel_screenshots_update.py`, which the *Panel screenshots* workflow runs on a hosted macOS runner. It renders the panel off screen from the sources of the app, so it also runs locally, with the same `SDKROOT`:
+
+```shell-session
+$ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk python3 tools/panel_screenshots_update.py
+```
+
 ## The bar plugin
 
 The plugin is its own uv project, in `bar-plugin/`. Run its tests with:

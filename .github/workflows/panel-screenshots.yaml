@@ -1,0 +1,67 @@
+---
+name: 📸 Panel screenshots
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/panel-screenshots.yaml
+      - Sources/**
+      - bar-plugin/docs/outdated-sample.json
+      - tools/panel_screenshots_update.py
+      - tools/panel_snapshot.swift
+      - vendor/mpm.json
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Renders the menu bar panel of mpm.app on a hosted macOS runner, from the
+# sources of the app, against a stand-in `mpm` that serves
+# `bar-plugin/docs/outdated-sample.json`. The landing page of https://mpm.run/
+# shows the pictures. See tools/panel_screenshots_update.py for the rationale.
+
+# Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
+env:
+  NPM_CONFIG_MIN_RELEASE_AGE: 7
+  UV_EXCLUDE_NEWER: "1 week"
+
+jobs:
+
+  # This workflow is owned by this repository: repomatic does not manage this file name.
+  update-panel-screenshots:
+    name: Render the mpm.app panel
+    runs-on: macos-26
+    permissions:
+      contents: write
+      pull-requests: write
+    # One Swift build and two renders.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          # Pin what CI downloads: unpinned, setup-uv installs the newest uv
+          # satisfying `required-version`.
+          version: "0.13.6"
+
+      - name: Render the panel
+        run: python3 tools/panel_screenshots_update.py
+
+      # `-a` rather than `--append`: BSD tee has no long options.
+      - name: Optimize the renders
+        run: |
+          set -euo pipefail
+          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0' \
+            format-images | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - name: Sync pull request
+        env:
+          GH_TOKEN: ${{ secrets.REPOMATIC_PAT || github.token }}
+        run: >
+          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0'
+          pr-sync --template-file .github/pr-templates/update-panel-screenshots.md
+          --add-path 'docs/assets/panel-*.png'
