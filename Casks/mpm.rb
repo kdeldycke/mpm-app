@@ -4,8 +4,8 @@
 #   brew trust --cask kdeldycke/mpm-app/mpm
 #   brew install --cask mpm
 #
-# The release job of `.github/workflows/package.yaml` writes the version and
-# the checksum of each release, through `tools/bump_cask.py`.
+# The `bump-cask` job of `.github/workflows/release-app.yaml` writes the
+# version and the checksum of each release, through `tools/bump_cask.py`.
 cask "mpm" do
   version "0.0.0"
   sha256 :no_check

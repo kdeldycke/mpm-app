@@ -2,8 +2,9 @@
 """Point the Homebrew cask at one release of mpm.app.
 
 Writes the version of the release and the SHA-256 of its `mpm.zip` into
-`Casks/mpm.rb`. The release job of the Package workflow runs it after it
-published the zip: the checksum exists only once CI built the archive.
+`Casks/mpm.rb`. The `bump-cask` job of `.github/workflows/release-app.yaml`
+runs it after the release published the zip: the checksum exists only once CI
+built the archive.
 
 Usage: ``tools/bump_cask.py <version> <path to mpm.zip> [<path to cask>]``
 """
