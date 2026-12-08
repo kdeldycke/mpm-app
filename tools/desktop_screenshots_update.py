@@ -47,8 +47,11 @@ and the panel hanging under the bar takes 420 points of height."""
 BAR_HEIGHT = 24
 """Height of the menu bar, in points, which the two frames are measured on."""
 
-SETTLE = 5.0
-"""Seconds the menu bar takes to repaint after an appearance switch."""
+SETTLE = 1.0
+"""Seconds the appearance preference takes to land before a display reads it."""
+
+BAR_PLUGIN_DOCS = ROOT / "bar-plugin" / "docs"
+"""Folder of the capture tool of the bar plugin, which holds the display helper."""
 
 
 class CGPoint(Structure):
@@ -102,7 +105,12 @@ def app_running() -> bool:
 
 
 def set_appearance(dark: bool) -> None:
-    """Switch the system appearance, and repaint the menu bar.
+    """Switch the system appearance.
+
+    A menu bar already up ignores the preference until its process restarts, and
+    restarting `SystemUIServer` does not bring it back on macOS 26. The caller
+    raises a display afterwards instead: a bar that appears with a display reads
+    the appearance as it is then.
 
     :param dark: Whether to switch to the dark appearance.
     """
@@ -118,12 +126,23 @@ def set_appearance(dark: bool) -> None:
             check=False,
             stderr=subprocess.DEVNULL,
         )
-    # The bar is drawn by SystemUIServer, and macOS 26 hands it to WindowManager
-    # too: each reads the preference when it starts, so the bar repaints only
-    # once both are restarted. A process that is not running fails the kill.
-    for process in ("SystemUIServer", "WindowManager"):
-        subprocess.run(["killall", process], check=False, stderr=subprocess.DEVNULL)
     time.sleep(SETTLE)
+
+
+def display_helper():
+    """Load the capture tool of the bar plugin, for its virtual display.
+
+    It already raises the 2x display a runner lacks, which is the only way a
+    capture here comes back at the resolution the landing page needs.
+
+    :return: The loaded module.
+    """
+    sys.path.insert(0, str(BAR_PLUGIN_DOCS))
+    try:
+        import bar_screenshots_update  # noqa: PLC0415
+    finally:
+        sys.path.remove(str(BAR_PLUGIN_DOCS))
+    return bar_screenshots_update
 
 
 def photograph(path: Path, rect: str) -> None:
@@ -259,16 +278,20 @@ def main() -> int:
         print("mpm.app is not running: build it with tools/package.sh and open it")
         return 1
 
-    width, _height = display_size()
+    helper = display_helper()
     ASSETS.mkdir(parents=True, exist_ok=True)
-    rect = f"{width - CAPTURE[0]},0,{CAPTURE[0]},{CAPTURE[1]}"
     pictures = {}
     brightness = {}
     scale = 1.0
     for dark, appearance in ((False, "light"), (True, "dark")):
         set_appearance(dark)
         pictures[appearance] = ASSETS / f"{PICTURE_STEM}-{appearance}.png"
-        photograph(pictures[appearance], rect)
+        # A fresh display per frame: its bar is drawn after the switch, where a
+        # bar already up keeps the appearance it started with.
+        with helper.virtual_display():
+            width, _height = display_size()
+            rect = f"{width - CAPTURE[0]},0,{CAPTURE[0]},{CAPTURE[1]}"
+            photograph(pictures[appearance], rect)
         header = struct.unpack(">II", pictures[appearance].read_bytes()[16:24])
         scale = header[1] / CAPTURE[1]
         brightness[appearance] = bar_brightness(pictures[appearance], scale)

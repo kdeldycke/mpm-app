@@ -60,7 +60,7 @@ import time
 import urllib.request
 import zlib
 from contextlib import contextmanager, suppress
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from tempfile import TemporaryDirectory, gettempdir
 from typing import NamedTuple
@@ -109,7 +109,21 @@ that `PATH` would have its own resolved instead, so {func}`plant_fake_mpm`
 refuses to run there rather than photograph a real installation.
 """
 
-MPM_VERSION = version("meta-package-manager")
+def installed_version() -> str:
+    """Read the release of `mpm` the test group pins.
+
+    A tool that imports this module for its display helper does not install the
+    package, and the import would fail on the lookup alone.
+
+    :return: The installed release, or `0.0.0` when `mpm` is not installed.
+    """
+    try:
+        return version("meta-package-manager")
+    except PackageNotFoundError:
+        return "0.0.0"
+
+
+MPM_VERSION = installed_version()
 """The release the stand-in answers `--version` with: the `mpm` that the test
 group of this project pins, which the plugin checks its features against.
 """
