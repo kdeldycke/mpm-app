@@ -5,6 +5,8 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- Fix the panel dropping away from the menu bar when its content gets shorter, like after you close the console of an upgrade.
+
 ## [`0.1.0` (2026-12-08)](https://github.com/kdeldycke/mpm-app/commits/v0.1.0)
 
 > [!NOTE]

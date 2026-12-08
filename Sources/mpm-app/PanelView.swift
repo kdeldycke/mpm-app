@@ -505,14 +505,17 @@ struct IdealSizeLayout: Layout {
     }
 }
 
-/// Keeps the window of the panel hanging from the menu bar when its content
-/// changes height.
+/// Shrinks the window of the panel to its content, and keeps it hanging from
+/// the menu bar.
 ///
-/// `MenuBarExtra` resizes its window to the content, but keeps the bottom edge
-/// in place, the way AppKit resizes a window. When the content shrinks, as when
-/// the console of an upgrade closes or its log folds, the panel drops away from
-/// the menu bar and leaves a gap above it. This puts the top edge back where it
-/// was when the panel opened.
+/// `MenuBarExtra` grows its window to fit the content and keeps the top edge in
+/// place, but it never shrinks the window. When the content gets shorter, as
+/// when the console of an upgrade closes or its log folds, the content stays
+/// centered in the old frame: the panel drops away from the menu bar, and the
+/// transparent band left under it catches the clicks meant for the windows
+/// behind. This view sits behind the content, so it has the height of the
+/// content: when the window is taller, it lowers the bottom edge of the window
+/// to match, and leaves the top edge in place.
 struct PanelWindowAnchor: NSViewRepresentable {
     func makeNSView(context: Context) -> AnchorView {
         AnchorView()
@@ -521,49 +524,27 @@ struct PanelWindowAnchor: NSViewRepresentable {
     func updateNSView(_ view: AnchorView, context: Context) {}
 
     final class AnchorView: NSView {
-        /// The top edge of the open panel, `nil` while it is closed: the
-        /// panel opens at a new place, which must not be overridden.
-        private var top: CGFloat?
-        private var observers: [NSObjectProtocol] = []
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            observers.forEach(NotificationCenter.default.removeObserver)
-            observers = []
-            top = nil
-            guard let window else {
-                return
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            // Out of the layout pass that resized this view: a window resize
+            // inside it would lay out the content again, reentrantly.
+            DispatchQueue.main.async { [weak self] in
+                self?.shrinkWindow()
             }
-            let center = NotificationCenter.default
-            // The panel becomes key once `MenuBarExtra` placed it under its item.
-            observers.append(center.addObserver(
-                forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main
-            ) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.top = self?.window?.frame.maxY
-                }
-            })
-            observers.append(center.addObserver(
-                forName: NSWindow.didResignKeyNotification, object: window, queue: .main
-            ) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.top = nil
-                }
-            })
-            observers.append(center.addObserver(
-                forName: NSWindow.didResizeNotification, object: window, queue: .main
-            ) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.keepTop()
-                }
-            })
         }
 
-        private func keepTop() {
-            guard let window, let top, abs(window.frame.maxY - top) > 0.5 else {
+        private func shrinkWindow() {
+            guard let window, let content = window.contentView else {
                 return
             }
-            window.setFrameOrigin(NSPoint(x: window.frame.minX, y: top - window.frame.height))
+            let excess = content.bounds.height - frame.height
+            guard excess > 0.5 else {
+                return
+            }
+            var frame = window.frame
+            frame.origin.y += excess
+            frame.size.height -= excess
+            window.setFrame(frame, display: true)
         }
     }
 }
