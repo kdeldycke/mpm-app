@@ -63,64 +63,6 @@ exclude-newer = "1 week"
 exclude-newer-package = { soupsieve = "2026-12-03T00:00:00Z", ty = "2026-12-03T00:00:00Z" }
 package = false
 
-[tool.repomatic]
-# A Swift package: its tests depend on the SwiftPM manifest, the sources and the
-# tests, none of which the Python defaults of the `paths:` filter name.
-workflow.paths."tests.yaml" = [
-  ".github/workflows/tests.yaml",
-  "Package.swift",
-  "Sources/**",
-  "Tests/**",
-]
-# Not `swiftpackagemanager`: its `*.xcodeproj` rule ignores an Xcode project
-# whole, which the re-includes of the `xcode` template cannot undo. `swiftpm` is
-# an empty template.
-gitignore.extra-categories = [ "swift", "xcode" ]
-# Setting this key replaces repomatic's default extra content, so the first
-# blocks repeat that default before the entries of this repository.
-gitignore.extra-content = '''
-# Claude Code local files.
-.claude/scheduled_tasks.lock
-.claude/settings.local.json
-**/.claude/.cc-writes/
-
-# Agent skill scripts, which the virtualenv `[Ss]cripts` rule ignores.
-!**/skills/*/scripts/
-
-# Cloudflare wrangler local state.
-.wrangler/
-
-# Sphinx linkcheck output.
-docs/_linkcheck/
-
-# Workspace that Xcode writes when it opens `Package.swift`, which the `swift`
-# template leaves commented out.
-.swiftpm/
-
-# App bundle and archive that tools/package.sh writes.
-dist/
-
-# mpm binaries that tools/vendor_mpm.py downloads.
-vendor/bin/
-'''
-# Publish the site to the Cloudflare Pages project named after the repository.
-# mpm.run serves it under `/app/`, beside the documentation of the mpm CLI.
-site.deploy = "cloudflare-pages"
-# Publish every page as `<name>/index.html`, like the rest of mpm.run, so the
-# site serves `/app/install/` instead of `/app/install.html`.
-sphinx.builder = "dirhtml"
-sphinx.fail-on-warning = true
-# The changelog component is for packages only: this repository is an app, and
-# borrows the prepare-release pull request of its workflow. Its own release
-# workflow builds the app, tags, and publishes the release.
-include = [ "changelog", "workflows/changelog.yaml" ]
-# The notes repomatic rebuilds name PyPI as soon as `[project] name` is set, and
-# this app is not on PyPI: the release workflow writes the notes instead.
-github-releases.sync = false
-# The pre-release of the next version mirrors the changelog without the app,
-# which repomatic uploads only as a wheel or a Nuitka binary.
-dev-release.sync = false
-
 [tool.bumpversion]
 current_version = "0.1.0.dev0"
 # Parse versions with an optional .devN suffix (PEP 440).
@@ -194,3 +136,61 @@ filename = "./citation.cff"
 regex = true
 search = "date-released: \\d{{4}}-\\d{{2}}-\\d{{2}}"
 replace = "date-released: {utcnow:%Y-%m-%d}"
+
+[tool.repomatic]
+# A Swift package: its tests depend on the SwiftPM manifest, the sources and the
+# tests, none of which the Python defaults of the `paths:` filter name.
+workflow.paths."tests.yaml" = [
+  ".github/workflows/tests.yaml",
+  "Package.swift",
+  "Sources/**",
+  "Tests/**",
+]
+# Not `swiftpackagemanager`: its `*.xcodeproj` rule ignores an Xcode project
+# whole, which the re-includes of the `xcode` template cannot undo. `swiftpm` is
+# an empty template.
+gitignore.extra-categories = [ "swift", "xcode" ]
+# Setting this key replaces repomatic's default extra content, so the first
+# blocks repeat that default before the entries of this repository.
+gitignore.extra-content = '''
+# Claude Code local files.
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
+**/.claude/.cc-writes/
+
+# Agent skill scripts, which the virtualenv `[Ss]cripts` rule ignores.
+!**/skills/*/scripts/
+
+# Cloudflare wrangler local state.
+.wrangler/
+
+# Sphinx linkcheck output.
+docs/_linkcheck/
+
+# Workspace that Xcode writes when it opens `Package.swift`, which the `swift`
+# template leaves commented out.
+.swiftpm/
+
+# App bundle and archive that tools/package.sh writes.
+dist/
+
+# mpm binaries that tools/vendor_mpm.py downloads.
+vendor/bin/
+'''
+# Publish the site to the Cloudflare Pages project named after the repository.
+# mpm.run serves it under `/app/`, beside the documentation of the mpm CLI.
+site.deploy = "cloudflare-pages"
+# Publish every page as `<name>/index.html`, like the rest of mpm.run, so the
+# site serves `/app/install/` instead of `/app/install.html`.
+sphinx.builder = "dirhtml"
+sphinx.fail-on-warning = true
+# The changelog component is for packages only: this repository is an app, and
+# borrows the prepare-release pull request of its workflow. Its own release
+# workflow builds the app, tags, and publishes the release.
+include = [ "changelog", "workflows/changelog.yaml" ]
+# The notes repomatic rebuilds name PyPI as soon as `[project] name` is set, and
+# this app is not on PyPI: the release workflow writes the notes instead.
+github-releases.sync = false
+# The pre-release of the next version mirrors the changelog without the app,
+# which repomatic uploads only as a wheel or a Nuitka binary.
+dev-release.sync = false
