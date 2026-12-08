@@ -901,6 +901,8 @@ def test_plugin_about_footer(monkeypatch, capsys, swiftbar, host):
     assert "--mpm 9.9.9.dev0+abc1234" in out
     assert "--/somewhere/mpm" in out
     assert f"href={bar_plugin.PLUGIN_DOCS_URL}" in out
+    invite = "Switch to mpm.app, the app that replaces this plugin"
+    assert f"{invite} | href={bar_plugin.APP_INSTALL_URL}" in out
 
 
 def _capture_driver():
@@ -1080,6 +1082,10 @@ class TestBarPlugin:
         ),
         # About footer. Every one of its rows is required: the footer closes
         # any menu that renders at all, and these runs all render one.
+        (
+            r"Switch to mpm\.app, the app that replaces this plugin \| href=\S+( .+)?$",
+            True,
+        ),
         (r"About \|( .+)?$", True),
         (r"--Meta Package Manager \((SwiftBar|Xbar) plugin\) \S+ \|( .+)?$", True),
         (r"--mpm (\S+|not found) \|( .+)?$", True),

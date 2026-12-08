@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # <xbar.title>Meta Package Manager</xbar.title>
-# <xbar.version>0.1.0.dev0</xbar.version>
+# XXX The version stays at 8.3.1, the last release of Meta Package Manager that
+# shipped the plugin: the plugin is legacy, and mpm.app replaces it.
+# <xbar.version>8.3.1</xbar.version>
 # <xbar.author>Kevin Deldycke</xbar.author>
 # <xbar.author.github>kdeldycke</xbar.author.github>
 # <xbar.desc>List outdated packages and manage upgrades.</xbar.desc>
@@ -133,6 +135,9 @@ INSTALL_DOCS_URL = "https://mpm.run/install/"
 `uv` may be missing too, and it is not the only method: a distribution
 package, Homebrew or a standalone binary also install `mpm`.
 """
+
+APP_INSTALL_URL = "https://mpm.run/app/install/"
+"""Installation page of mpm.app, which the footer of the menu invites to switch to."""
 
 PLUGIN_DOCS_URL = "https://mpm.run/app/bar-plugin/"
 """Documentation of this plugin, linked from the About submenu.
@@ -1252,7 +1257,7 @@ class MPMPlugin:
         return capture.getvalue()
 
     def print_about(self) -> None:
-        """Print the menu footer, with the plugin and `mpm` versions.
+        """Print the menu footer: an invitation to switch to mpm.app, then the versions.
 
         This script and `mpm` are installed and updated separately. A plugin
         file copied into the host's folder keeps its version while `mpm`
@@ -1260,12 +1265,19 @@ class MPMPlugin:
         line reports the release as printed, with its suffix. The ranking
         compares the numeric part only.
 
-        The footer is one collapsed row. Three visible rows would push the
-        package list down for a user who opened the menu to read it.
+        mpm.app replaces this plugin, so the first row of the footer links to its
+        installation. The versions share one collapsed row: three more visible
+        rows would push the package list down for a user who opened the menu to
+        read it.
         """
         host = "SwiftBar" if self.is_swiftbar else "Xbar"
         best = self.best_mpm
         print("---")
+        self.pp(
+            "Switch to mpm.app, the app that replaces this plugin",
+            f"href={APP_INSTALL_URL}",
+            self.default_font,
+        )
         self.pp("About", self.default_font)
         self.pp(
             f"--Meta Package Manager ({host} plugin) {self.plugin_version}",

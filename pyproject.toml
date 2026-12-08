@@ -194,9 +194,3 @@ filename = "./citation.cff"
 regex = true
 search = "date-released: \\d{{4}}-\\d{{2}}-\\d{{2}}"
 replace = "date-released: {utcnow:%Y-%m-%d}"
-
-[[tool.bumpversion.files]]
-# Update the version that the bar plugin reports to its host and in its About menu.
-filename = "./bar-plugin/bar_plugin.py"
-search = "<xbar.version>{current_version}</xbar.version>"
-replace = "<xbar.version>{new_version}</xbar.version>"

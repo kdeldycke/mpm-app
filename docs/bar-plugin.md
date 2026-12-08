@@ -1,5 +1,9 @@
 # {octicon}`plug` SwiftBar & Xbar plugin
 
+```{tip}
+[mpm.app](index.md) replaces this plugin on macOS: a native menu bar app that bundles its own `mpm`. See [its installation](install.md). The footer of the plugin menu links there too.
+```
+
 The Meta Package Manager project is actively maintaining a plugin that is both compatible with [SwiftBar](https://github.com/swiftbar/SwiftBar) and [Xbar](https://github.com/matryer/xbar).
 
 The plugin is written in Python and is a small wrapper around the `mpm` CLI: the menu it puts in the macOS menu bar lists the outdated packages `mpm outdated` reports across every package manager on the system, and upgrades them one by one or per manager. `mpm` `6.4.0` or newer is required, and is installed separately: see [its installation page](https://mpm.run/install/).
@@ -357,7 +361,7 @@ To run a checkout as the installed plugin, symlink its file into the plugin fold
 $ ln -sf "${PWD}/bar-plugin/bar_plugin.py" ~/.swiftbar/meta_package_manager.7h.py
 ```
 
-Its `<xbar.version>` header carries the version of mpm.app: each release of the app writes it.
+Its version stays at `8.3.1`, the last release of Meta Package Manager that shipped it: the plugin is legacy, and mpm.app replaces it.
 
 When the plugin changes, a [copy of it is pushed](https://github.com/matryer/xbar-plugins/pulls?q=is%3Apr%20%22Meta%20Package%20Manager%22) under the name `meta_package_manager.7h.py`, to the [official Xbar plugin repository](https://github.com/matryer/xbar-plugins/blob/master/Dev/meta_package_manager.7h.py).
 

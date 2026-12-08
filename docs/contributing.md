@@ -42,7 +42,7 @@ Its screenshots come from `bar-plugin/docs/bar_screenshots_update.py`, which the
 A release follows the changelog, the way repomatic releases a Python package:
 
 1. Each change adds a bullet to the unreleased section of `changelog.md`.
-2. Once that section holds a bullet, the *Changelog & versions* workflow opens a draft pull request, `Release vX.Y.Z`. Its first commit freezes the section, and writes the version into `pyproject.toml`, `uv.lock` and the header of the bar plugin. Its second commit opens the section of the next version.
+2. Once that section holds a bullet, the *Changelog & versions* workflow opens a draft pull request, `Release vX.Y.Z`. Its first commit freezes the section, and writes the version into `pyproject.toml` and `uv.lock`. Its second commit opens the section of the next version.
 3. Mark the pull request ready for review, then merge it with *Rebase and merge*. A squash merge loses the release commit, and the *Build & release* workflow then opens an issue instead of releasing.
 4. *Build & release* builds the app of the release commit, tags it, and publishes the GitHub release, with `mpm.zip` and the notes of the changelog section.
 5. It then opens the `Bump the mpm cask` pull request, which points `Casks/mpm.rb` at the release and its checksum. Merge it: from then on, Homebrew installs that version.
