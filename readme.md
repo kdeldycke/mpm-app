@@ -4,8 +4,6 @@ A native macOS menubar app for [Meta Package Manager](https://github.com/kdeldyc
 
 mpm.app vendors the standalone `mpm` binary (pinned in [`vendor/mpm.json`](https://github.com/kdeldycke/mpm-app/blob/main/vendor/mpm.json)).
 
-Status: pre-alpha playground.
-
 ## Installation
 
 mpm.app runs on Apple silicon Macs with macOS 14 or later. This repository is also a [Homebrew](https://brew.sh) tap:
