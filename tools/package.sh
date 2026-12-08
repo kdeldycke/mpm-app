@@ -93,6 +93,8 @@ ln -s /Applications "${STAGE_DIR}/Applications"
 ditto "${APP_DIR}" "${STAGE_DIR}/mpm.app"
 DMG_PATH="${ROOT}/dist/mpm.dmg"
 rm -f "${DMG_PATH}"
-hdiutil create -quiet -volname mpm -srcfolder "${STAGE_DIR}" -format UDZO -ov "${DMG_PATH}"
+# The volume carries the version, so two mounted releases stay apart in the
+# Finder sidebar.
+hdiutil create -quiet -volname "mpm ${VERSION}" -srcfolder "${STAGE_DIR}" -format UDZO -ov "${DMG_PATH}"
 
 echo "Built ${APP_DIR} and ${DMG_PATH}"
