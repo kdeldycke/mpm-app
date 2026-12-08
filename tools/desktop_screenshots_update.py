@@ -18,6 +18,13 @@ The menu bar follows the system appearance, so the script switches
 two frames it got: a bar that never repainted reads as bright in both, and that
 is an error rather than a pair of pictures.
 
+The bar carries the clock, and the clock reads differently every minute, so left
+alone it rewrites both pictures on every run. The script switches the date and
+the day off and pins the time, the way
+`bar-plugin/docs/bar_screenshots_update.py` pins the clock of the plugin
+captures. The pin needs passwordless `sudo`, which a runner has: a local run
+without it keeps a live clock, and its pictures stay out of the documentation.
+
 `monitorscale` gives the frames their resolution: `screencapture` returns one
 pixel per point on a display that announces no backing scale, which is what a
 runner has.
@@ -52,6 +59,37 @@ BAR_HEIGHT = 24
 
 SETTLE = 5.0
 """Seconds the menu bar takes to repaint after an appearance switch."""
+
+CLOCK_KEYS = (
+    ("ShowDate", "-int", "2"),
+    ("ShowDayOfWeek", "-bool", "false"),
+    ("ShowSeconds", "-bool", "false"),
+    ("Show24Hour", "-bool", "true"),
+)
+"""Settings that leave the clock as a bare reading of the pinned time.
+
+The date and the day are switched off: neither can be pinned, and each reads
+differently on every run. `bar-plugin/docs/bar_screenshots_update.py` measured
+what each value does to the width of the clock.
+"""
+
+CLOCK_REPAINT_WAIT = 5
+"""Seconds to wait for the menu bar clock to redraw after the time is set."""
+
+CLOCK_STAMP: str | None = None
+"""The reading the clock is put back at, in the form `date` takes.
+
+Computed once, when the clock is pinned: by the second call the machine already
+believes it is `CLOCK_TIME`, so asking again for the most recent past reading
+would answer yesterday.
+"""
+
+CLOCK_TIME = (10, 30)
+"""Hour and minute the menu bar clock is held at, in 24-hour form.
+
+The reading the plugin captures pin, so the two documentation sets agree on
+what time it is.
+"""
 
 
 class CGPoint(Structure):
@@ -127,6 +165,106 @@ def set_appearance(dark: bool) -> None:
     for process in ("SystemUIServer", "WindowManager"):
         subprocess.run(["killall", process], check=False, stderr=subprocess.DEVNULL)
     time.sleep(SETTLE)
+
+
+def can_sudo() -> bool:
+    """Tell whether `sudo` runs without a password or a terminal.
+
+    :return: Whether a privileged command can run unattended.
+    """
+    return (
+        subprocess.run(
+            ["sudo", "-n", "true"], capture_output=True, check=False
+        ).returncode
+        == 0
+    )
+
+
+def hold_clock() -> None:
+    """Put the clock back, landing a few seconds short of the pinned reading.
+
+    Setting the time does not repaint the menu bar, and a frame taken before it
+    repaints carries whatever the clock last said. Landing just short of the
+    minute makes the clock repaint itself, since it always holds a timer for the
+    next boundary.
+    """
+    if CLOCK_STAMP is None:
+        return
+    subprocess.run(["sudo", "date", CLOCK_STAMP], check=False)
+    time.sleep(CLOCK_REPAINT_WAIT)
+
+
+def pin_clock() -> bool:
+    """Hold the menu bar clock still, and report whether it stayed.
+
+    The frames reach up to the top of the screen, where the clock reads
+    differently every minute: left alone it rewrites both pictures on every run.
+    So the date and the day are switched off, and the time is pinned with
+    network time off, since macOS would otherwise correct the clock partway
+    through the run.
+
+    :return: Whether the clock was pinned. `False` on a machine where `sudo`
+        wants a password, which is every local run.
+    :raises RuntimeError: When `sudo` answers and the clock still keeps its own
+        time.
+    """
+    if not can_sudo():
+        print(
+            "  no passwordless sudo: the clock stays live, so these pictures "
+            "are for a local look only"
+        )
+        return False
+    for key, kind, value in CLOCK_KEYS:
+        subprocess.run(
+            ["defaults", "write", "com.apple.menuextra.clock", key, kind, value],
+            check=False,
+        )
+    subprocess.run(["killall", "ControlCenter"], check=False, stderr=subprocess.DEVNULL)
+
+    # Backwards, never forwards: GitHub enforces a job's `timeout-minutes`
+    # against the wall clock, so a jump ahead can retire a job that has barely
+    # started, where a jump back only makes it look younger than it is.
+    hour, minute = CLOCK_TIME
+    now = time.time()
+    target = time.localtime(now)
+    pinned = time.mktime(target[:3] + (hour, minute, 0) + target[6:])
+    if pinned > now:
+        pinned -= 24 * 60 * 60
+    global CLOCK_STAMP
+    CLOCK_STAMP = time.strftime(
+        "%m%d%H%M.%S", time.localtime(pinned - CLOCK_REPAINT_WAIT + 2)
+    )
+    subprocess.run(["sudo", "systemsetup", "-setusingnetworktime", "off"], check=False)
+    hold_clock()
+
+    reading = subprocess.run(
+        ["date", "+%H:%M"],
+        capture_output=True,
+        text=True,
+        encoding="UTF-8",
+        check=False,
+    ).stdout.strip()
+    pinned_reading = f"{hour:02d}:{minute:02d}"
+    if reading != pinned_reading:
+        msg = f"the clock reads {reading!r}, not the pinned {pinned_reading}"
+        raise RuntimeError(msg)
+    print(f"  the clock reads {reading}")
+    return True
+
+
+def unpin_clock() -> None:
+    """Hand the clock back to the network, and the menu bar its date.
+
+    The clock settings are deleted rather than put back as they were: a machine
+    that had its own reads the defaults again afterwards, which is what
+    `bar-plugin/docs/bar_screenshots_update.py` leaves behind too.
+    """
+    subprocess.run(["sudo", "systemsetup", "-setusingnetworktime", "on"], check=False)
+    for key, _kind, _value in CLOCK_KEYS:
+        subprocess.run(
+            ["defaults", "delete", "com.apple.menuextra.clock", key], check=False
+        )
+    subprocess.run(["killall", "ControlCenter"], check=False, stderr=subprocess.DEVNULL)
 
 
 def capture_region(rect: str) -> bytes:
@@ -242,17 +380,23 @@ def main() -> int:
     rect = f"{width - CAPTURE[0]},0,{CAPTURE[0]},{CAPTURE[1]}"
     pictures = {}
     brightness = {}
-    for dark, appearance in ((False, "light"), (True, "dark")):
-        set_appearance(dark)
-        bitmap = capture_region(rect)
-        scale = struct.unpack("<ii", bitmap[18:26])[1] / CAPTURE[1]
-        brightness[appearance] = bar_brightness(bitmap, scale)
-        pictures[appearance] = ASSETS / f"{PICTURE_STEM}-{appearance}.png"
-        write_png(bitmap, pictures[appearance])
-        name = pictures[appearance].relative_to(ROOT)
-        print(f"{name}: bar at {brightness[appearance]:.0f}")
-    # Leave the runner as it was found, so a later capture starts light.
-    set_appearance(dark=False)
+    pinned = pin_clock()
+    try:
+        for dark, appearance in ((False, "light"), (True, "dark")):
+            set_appearance(dark)
+            hold_clock()
+            bitmap = capture_region(rect)
+            scale = struct.unpack("<ii", bitmap[18:26])[1] / CAPTURE[1]
+            brightness[appearance] = bar_brightness(bitmap, scale)
+            pictures[appearance] = ASSETS / f"{PICTURE_STEM}-{appearance}.png"
+            write_png(bitmap, pictures[appearance])
+            name = pictures[appearance].relative_to(ROOT)
+            print(f"{name}: bar at {brightness[appearance]:.0f}")
+        # Leave the runner as it was found, so a later capture starts light.
+        set_appearance(dark=False)
+    finally:
+        if pinned:
+            unpin_clock()
 
     # The switch is the part that fails silently: a bar that never repainted
     # gives two bright frames, and nothing in the pictures says so.
