@@ -1,0 +1,35 @@
+---
+name: 🆙 Changelog & versions
+"on":
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * *"
+  push:
+    branches:
+      - main
+    paths:
+      - changelog.md
+      - "**/pyproject.toml"
+      - ".github/workflows/*.yaml"
+      - uv.lock
+      - "**/*.py"
+      - "docs/**"
+  workflow_run:
+    workflows:
+      - "🚀 Build & release"
+    types:
+      - completed
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+
+  changelog:
+    uses: kdeldycke/repomatic/.github/workflows/changelog.yaml@fbb99a04648e6137634a56d25711d15741248acc # v8.6.0
+    permissions:
+      contents: write
+      pull-requests: write
+    secrets:
+      REPOMATIC_PAT: ${{ secrets.REPOMATIC_PAT }}

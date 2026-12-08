@@ -16,7 +16,7 @@ $ brew trust --cask kdeldycke/mpm-app/mpm
 $ brew install --cask mpm
 ```
 
-No release is out yet, so the cask has nothing to install until the first one. See [`docs/install.md`](docs/install.md) for the other methods, and for the first launch, which macOS blocks while the app is not notarized.
+See [`docs/install.md`](docs/install.md) for the other methods, and for the first launch, which macOS blocks while the app is not notarized.
 
 ## Development
 

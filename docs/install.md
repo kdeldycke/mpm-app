@@ -2,8 +2,6 @@
 
 mpm.app runs on Apple silicon Macs with macOS 14 (Sonoma) or later. It bundles its own `mpm`, so it needs no other installation.
 
-No release is out yet: the methods below work from the first one.
-
 ## With Homebrew
 
 This repository is a Homebrew tap. Its name does not start with `homebrew-`, so the tap command needs its address. Homebrew then loads the cask only once you trust it:

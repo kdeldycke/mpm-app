@@ -1,0 +1,11 @@
+# Changelog
+
+## [`0.1.0.dev0` (unreleased)](https://github.com/kdeldycke/mpm-app/compare/main...main)
+
+> [!WARNING]
+> This version is **not released yet** and is under active development.
+
+- First release: a menu bar app that lists the outdated packages of every manager `mpm` supports, and upgrades them one by one, per manager or all at once.
+- Bundle `mpm` `8.3.1` for Apple silicon, so the app needs no Python and no other installation.
+- Install the app with Homebrew, from the cask of the `kdeldycke/mpm-app` tap.
+- Host the SwiftBar and Xbar plugin, which moved here from Meta Package Manager.

@@ -357,6 +357,8 @@ To run a checkout as the installed plugin, symlink its file into the plugin fold
 $ ln -sf "${PWD}/bar-plugin/bar_plugin.py" ~/.swiftbar/meta_package_manager.7h.py
 ```
 
+Its `<xbar.version>` header carries the version of mpm.app: each release of the app writes it.
+
 When the plugin changes, a [copy of it is pushed](https://github.com/matryer/xbar-plugins/pulls?q=is%3Apr%20%22Meta%20Package%20Manager%22) under the name `meta_package_manager.7h.py`, to the [official Xbar plugin repository](https://github.com/matryer/xbar-plugins/blob/master/Dev/meta_package_manager.7h.py).
 
 ## Release process

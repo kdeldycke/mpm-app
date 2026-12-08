@@ -5,10 +5,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# A build for a version tag takes its version from that tag.
-if [[ -z "${VERSION:-}" && "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
-    VERSION="${GITHUB_REF_NAME#v}"
-fi
+# The release workflow passes the version of the release it builds.
 VERSION="${VERSION:-0.0.0}"
 BUILD_NUMBER="${BUILD_NUMBER:-1}"
 BUNDLE_ID="${BUNDLE_ID:-com.deldycke.mpm}"

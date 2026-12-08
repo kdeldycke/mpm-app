@@ -1,0 +1,205 @@
+---
+# The name is the one that the `workflow_run` trigger of changelog.yaml waits for: after each run of this workflow on
+# `main`, that workflow syncs the changelog and the next release pull request.
+name: 🚀 Build & release
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  # The merge of a release pull request pushes the release commit under the post-release commit. That push takes a
+  # group of its own, so that no later push cancels the release. Any other push cancels the run of the push before it.
+  group: >-
+    ${{ github.workflow }}-${{
+    (startsWith(github.event.head_commit.message, '[changelog] Release')
+    || startsWith(github.event.head_commit.message, '[changelog] Post-release'))
+    && github.sha || github.ref }}
+  cancel-in-progress: true
+
+# Releases mpm.app the way repomatic releases a Python package, with the steps that fit an app. The prepare-release
+# pull request of changelog.yaml freezes the changelog and the versions in a `[changelog] Release vX.Y.Z` commit. Once
+# that commit lands on `main`, this workflow builds the app of that commit, tags it, publishes the GitHub release with
+# `mpm.zip` and the notes of its changelog section, then opens the pull request that points the cask at the release.
+# repomatic's own release.yaml builds a wheel and publishes to PyPI instead, which an app has no use for.
+
+# Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
+env:
+  NPM_CONFIG_MIN_RELEASE_AGE: 7
+  UV_EXCLUDE_NEWER: "1 week"
+
+jobs:
+
+  # This workflow is owned by this repository: repomatic manages `release.yaml` for Python packages only.
+  squashed-release:
+    name: 🧯 No squash on release
+    # A squash merge of the release pull request loses the release commit that the tag needs. The check opens an
+    # issue instead of releasing.
+    if: >-
+      github.event_name == 'push'
+      && startsWith(github.event.head_commit.message, 'Release `v')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.6"
+      - name: Open or update the squash-merge issue, then fail
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0' squashed-release
+
+  metadata:
+    name: 🧬 Release commits
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      # An empty string, not "null", when the push holds no release commit: "null" is truthy for the `if:` below.
+      release_commits_matrix: >-
+        ${{
+          fromJSON(steps.metadata.outputs.metadata).release_commits_matrix
+          && toJSON(fromJSON(steps.metadata.outputs.metadata).release_commits_matrix)
+          || ''
+        }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The commit range of the push is read back from the history.
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.6"
+      - name: Find the release commits of the push
+        id: metadata
+        run: >
+          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0'
+          show-metadata --output-format github-json --output "$GITHUB_OUTPUT"
+          release_commits_matrix
+
+  build:
+    name: 📦 Build v${{ matrix.current_version }}
+    needs: metadata
+    if: needs.metadata.outputs.release_commits_matrix
+    strategy:
+      matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
+    # repomatic `8.6.0` pins an actionlint that rejects the `$/` self-repository syntax zizmor asks for.
+    uses: ./.github/workflows/package.yaml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+    with:
+      ref: ${{ matrix.commit }}
+      version: ${{ matrix.current_version }}
+
+  create-tag:
+    name: 📌 Tag v${{ matrix.current_version }}
+    needs: [metadata, build]
+    strategy:
+      matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.commit }}
+          # git-tag pushes the tag with the credentials of the checkout. The workflow token is enough: no workflow
+          # runs on a tag, the jobs below release from this run.
+          persist-credentials: true
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.6"
+      # Skips a tag that already exists, so a re-run of an interrupted release goes on.
+      - name: Create and push the tag
+        env:
+          VERSION: ${{ matrix.current_version }}
+          COMMIT: ${{ matrix.commit }}
+        run: >
+          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0'
+          git-tag --tag "v${VERSION}" --commit "${COMMIT}" --skip-existing
+
+  create-release:
+    name: 🐙 Publish v${{ matrix.current_version }}
+    needs: [metadata, create-tag]
+    strategy:
+      matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mpm-${{ matrix.current_version }}.zip
+          path: downloaded
+          # The artifact is the zip itself: without this, the action extracts the app from it.
+          skip-decompress: true
+      # The cask downloads `mpm.zip` from the release named after the tag. A release that already exists is left as it
+      # is, so a re-run goes on to the cask.
+      - name: Publish the release with mpm.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ matrix.current_version }}
+        run: |
+          if gh release view "v${VERSION}" > /dev/null 2>&1; then
+            echo "Release v${VERSION} already exists."
+            exit 0
+          fi
+          mkdir dist
+          mv downloaded/* dist/mpm.zip
+          python3 tools/release_notes.py "${VERSION}" > notes.md
+          gh release create "v${VERSION}" dist/mpm.zip --verify-tag --title "v${VERSION}" --notes-file notes.md
+
+  bump-cask:
+    name: 🍺 Point the cask at v${{ matrix.current_version }}
+    needs: [metadata, create-release]
+    strategy:
+      matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # The head of the push, past the post-release commit: the pull request applies to `main` as it is.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mpm-${{ matrix.current_version }}.zip
+          path: downloaded
+          skip-decompress: true
+      - name: Point the cask at the release
+        env:
+          VERSION: ${{ matrix.current_version }}
+        run: |
+          mkdir dist
+          mv downloaded/* dist/mpm.zip
+          python3 tools/bump_cask.py "${VERSION}" dist/mpm.zip
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.6"
+      - name: Sync pull request
+        env:
+          GH_TOKEN: ${{ secrets.REPOMATIC_PAT || github.token }}
+          VERSION: ${{ matrix.current_version }}
+        run: >
+          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0'
+          pr-sync --template-file .github/pr-templates/bump-cask.md
+          --template-arg version="${VERSION}"
+          --add-path Casks/mpm.rb
