@@ -6,6 +6,11 @@
 // synthetic click. So this hosts the real PanelView of a real AppStore in an
 // offscreen window, against the stand-in `mpm` that MPM_APP_BINARY names.
 //
+// To probe how the real `MenuBarExtraWindow` behaves, like how it resizes, a
+// process can open its own panel through private AppKit API: read `_statusItem`
+// from the `NSStatusBarButton`, then call `_requestExpandedInterfaceSession` on
+// it. Private API, so fit for a throwaway probe only, never for the app.
+//
 // One appearance per process: the footer says how long ago the last check ran,
 // and a second render in the same process would read "1 second ago".
 //
