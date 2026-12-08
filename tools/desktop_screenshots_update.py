@@ -47,8 +47,9 @@ and the panel hanging under the bar takes 420 points of height."""
 BAR_HEIGHT = 24
 """Height of the menu bar, in points, which the two frames are measured on."""
 
-SETTLE = 1.0
-"""Seconds the appearance preference takes to land before a display reads it."""
+SETTLE = 3.0
+"""Seconds the preference daemon and the Dock take to come back before a display
+is raised, which then draws its bar in the new appearance."""
 
 BAR_PLUGIN_DOCS = ROOT / "bar-plugin" / "docs"
 """Folder of the capture tool of the bar plugin, which holds the display helper."""
@@ -112,6 +113,9 @@ def set_appearance(dark: bool) -> None:
     raises a display afterwards instead: a bar that appears with a display reads
     the appearance as it is then.
 
+    `cfprefsd` caches the preference for every other process, so the write above
+    is invisible until it restarts, which it does on its own.
+
     :param dark: Whether to switch to the dark appearance.
     """
     if dark:
@@ -126,6 +130,11 @@ def set_appearance(dark: bool) -> None:
             check=False,
             stderr=subprocess.DEVNULL,
         )
+    # The preference daemon answers every other process from its cache, so the
+    # write lands only once it restarts. `Dock` follows the appearance and is
+    # restarted with it, so the bar and the desktop agree.
+    for process in ("cfprefsd", "Dock"):
+        subprocess.run(["killall", process], check=False, stderr=subprocess.DEVNULL)
     time.sleep(SETTLE)
 
 
