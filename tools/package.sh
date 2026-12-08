@@ -30,6 +30,24 @@ mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
 cp "${ROOT}/.build/release/mpm-app" "${APP_DIR}/Contents/MacOS/mpm-app"
 cp "${ROOT}/vendor/bin/mpm-arm64.bin" "${APP_DIR}/Contents/Resources/mpm-arm64.bin"
 
+# Pack assets/app-icon-1024.png into the .icns that CFBundleIconFile names.
+# sips and iconutil ship with macOS, and iconutil reads a folder only when its
+# name ends with `.iconset`.
+ICON_WORK_DIR="$(mktemp -d)"
+ICONSET_DIR="${ICON_WORK_DIR}/mpm.iconset"
+mkdir -p "${ICONSET_DIR}"
+trap 'rm -rf "${ICON_WORK_DIR}"' EXIT
+for spec in \
+	16:icon_16x16 32:icon_16x16@2x \
+	32:icon_32x32 64:icon_32x32@2x \
+	128:icon_128x128 256:icon_128x128@2x \
+	256:icon_256x256 512:icon_256x256@2x \
+	512:icon_512x512 1024:icon_512x512@2x; do
+	sips -z "${spec%%:*}" "${spec%%:*}" "${ROOT}/assets/app-icon-1024.png" \
+		--out "${ICONSET_DIR}/${spec#*:}.png" >/dev/null
+done
+iconutil --convert icns "${ICONSET_DIR}" --output "${APP_DIR}/Contents/Resources/mpm.icns"
+
 cat >"${APP_DIR}/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -39,6 +57,8 @@ cat >"${APP_DIR}/Contents/Info.plist" <<PLIST
 	<string>mpm-app</string>
 	<key>CFBundleIdentifier</key>
 	<string>${BUNDLE_ID}</string>
+	<key>CFBundleIconFile</key>
+	<string>mpm</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>

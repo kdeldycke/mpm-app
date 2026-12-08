@@ -27,6 +27,12 @@ The pictures of the panel come from `tools/panel_screenshots_update.py`, which t
 $ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk python3 tools/panel_screenshots_update.py
 ```
 
+The app icon is the package box of [meta-package-manager](https://github.com/kdeldycke/meta-package-manager), its `docs/assets/icon.svg`, on the squircle that a macOS icon needs. `tools/package.sh` packs the PNG into the `.icns` of the bundle. Render that PNG after a change to `assets/app-icon.svg`:
+
+```shell-session
+$ rsvg-convert --output assets/app-icon-1024.png --width 1024 --height 1024 assets/app-icon.svg
+```
+
 ## The bar plugin
 
 The plugin is its own uv project, in `bar-plugin/`. Run its tests with:
