@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # <xbar.title>Meta Package Manager</xbar.title>
-# XXX The version stays at 8.3.1, the last release of Meta Package Manager that
-# shipped the plugin: the plugin is legacy, and mpm.app replaces it.
-# <xbar.version>8.3.1</xbar.version>
+# XXX The version stays at 9.0.0, above every 8.x release of Meta Package Manager,
+# which shipped the plugin until 8.3.1: the plugin is legacy, and mpm.app replaces it.
+# <xbar.version>9.0.0</xbar.version>
 # <xbar.author>Kevin Deldycke</xbar.author>
 # <xbar.author.github>kdeldycke</xbar.author.github>
 # <xbar.desc>List outdated packages and manage upgrades.</xbar.desc>
