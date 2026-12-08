@@ -51,6 +51,11 @@ SETTLE = 3.0
 """Seconds the preference daemon and the Dock take to come back before a display
 is raised, which then draws its bar in the new appearance."""
 
+WALLPAPER = ROOT / "assets" / "wallpaper.png"
+"""Ground of the frames, the same gradient the landing page draws around the
+capture: a runner has no wallpaper of its own, and a black desktop behind the
+bar says nothing about the app."""
+
 BAR_PLUGIN_DOCS = ROOT / "bar-plugin" / "docs"
 """Folder of the capture tool of the bar plugin, which holds the display helper."""
 
@@ -149,6 +154,21 @@ def set_appearance(dark: bool) -> None:
     for process in ("cfprefsd", "Dock"):
         subprocess.run(["killall", process], check=False, stderr=subprocess.DEVNULL)
     time.sleep(SETTLE)
+
+
+def set_wallpaper() -> None:
+    """Put the ground of the frames on the display, in both appearances.
+
+    A wallpaper set through System Events lands on every desktop of the session,
+    which is what a display raised afterwards picks up.
+    """
+    script = (
+        'tell application "System Events" to tell every desktop to set picture to '
+        f'"{WALLPAPER}"'
+    )
+    done = subprocess.run(["osascript", "-e", script], check=False, capture_output=True)
+    if done.returncode != 0:
+        print(f"System Events refused the wallpaper: {done.stderr.decode().strip()}")
 
 
 def display_helper():
@@ -301,6 +321,7 @@ def main() -> int:
         return 1
 
     helper = display_helper()
+    set_wallpaper()
     ASSETS.mkdir(parents=True, exist_ok=True)
     pictures = {}
     brightness = {}

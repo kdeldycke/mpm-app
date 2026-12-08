@@ -64,7 +64,9 @@ jobs:
           set -euo pipefail
           tools/package.sh
           open dist/mpm.app
-          sleep 5
+          # The item draws a box in a circle while the first check runs, and the
+          # box alone once it settles: the frame wants the settled one.
+          sleep 25
 
       - name: Photograph the menu bar
         timeout-minutes: 10
