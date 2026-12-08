@@ -92,6 +92,23 @@ struct SettingsView: View {
             }
             managersSection
             Section("Diagnostics") {
+                LabeledContent("mpm.app version") {
+                    HStack(spacing: 8) {
+                        Text(AppVersion.current)
+                        Link(destination: AppVersion.changelogURL) {
+                            Image(systemName: "doc.text")
+                        }
+                        .help("Changelog of mpm.app \(AppVersion.current)")
+                        Link(destination: AppVersion.releaseURL) {
+                            Image(systemName: "tag")
+                        }
+                        .help(
+                            AppVersion.isRelease
+                                ? "GitHub release of mpm.app \(AppVersion.current)"
+                                : "GitHub releases of mpm.app"
+                        )
+                    }
+                }
                 LabeledContent("mpm version") {
                     HStack(spacing: 8) {
                         Text(store.mpmVersion ?? "unknown")

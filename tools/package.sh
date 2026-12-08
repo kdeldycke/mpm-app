@@ -5,8 +5,19 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# The release workflow passes the version of the release it builds.
-VERSION="${VERSION:-0.0.0}"
+# The version that bump-my-version writes into the sources of the app.
+SOURCE_VERSION="$(sed -n 's/.*static let current = "\([^"]*\)".*/\1/p' "${ROOT}/Sources/mpm-app/AppVersion.swift")"
+if [[ -z "${SOURCE_VERSION}" ]]; then
+	echo "Sources/mpm-app/AppVersion.swift holds no version." >&2
+	exit 1
+fi
+# The release workflow passes the version of the release it builds: the sources
+# of that release must carry it.
+VERSION="${VERSION:-${SOURCE_VERSION}}"
+if [[ "${VERSION}" != "${SOURCE_VERSION}" ]]; then
+	echo "The release version ${VERSION} is not the version of the sources, ${SOURCE_VERSION}." >&2
+	exit 1
+fi
 BUILD_NUMBER="${BUILD_NUMBER:-1}"
 BUNDLE_ID="${BUNDLE_ID:-com.deldycke.mpm}"
 APP_DIR="${ROOT}/dist/mpm.app"

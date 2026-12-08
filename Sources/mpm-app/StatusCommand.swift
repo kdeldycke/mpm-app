@@ -17,6 +17,7 @@ enum StatusCommand {
     }
 
     private static func printStatus() async {
+        print("app version: \(AppVersion.current)")
         guard let binary = MPMBinary.locate() else {
             print("mpm binary : not found (run tools/vendor_mpm.py or set \(MPMBinary.overrideVariable))")
             return

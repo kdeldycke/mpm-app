@@ -5,6 +5,8 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- Show the version of the app in its settings, with links to its changelog and release, and in the output of `mpm-app --status`.
+- Builds made outside a release now carry the version of their sources, like `0.1.1.dev0`, in place of `0.0.0`.
 - Fix the panel dropping away from the menu bar when its content gets shorter, like after you close the console of an upgrade.
 
 ## [`0.1.0` (2026-12-08)](https://github.com/kdeldycke/mpm-app/commits/v0.1.0)

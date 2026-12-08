@@ -3,8 +3,8 @@
 # project: it carries the documentation dependencies, and nothing builds it.
 [project]
 name = "mpm-app"
-# The app takes its version from the release tag, in tools/package.sh: this
-# placeholder only satisfies PEP 621.
+# The version of mpm.app. bump-my-version also writes it into
+# Sources/mpm-app/AppVersion.swift, through the last entry of [tool.bumpversion].
 version = "0.1.1.dev0"
 description = """\
   A native macOS menubar app for Meta Package Manager: outdated packages from every package manager on your system, \
@@ -136,6 +136,13 @@ filename = "./citation.cff"
 regex = true
 search = "date-released: \\d{{4}}-\\d{{2}}-\\d{{2}}"
 replace = "date-released: {utcnow:%Y-%m-%d}"
+
+[[tool.bumpversion.files]]
+# Update the version that mpm.app shows in its settings, and that
+# tools/package.sh writes into its Info.plist.
+filename = "./Sources/mpm-app/AppVersion.swift"
+search = 'static let current = "{current_version}"'
+replace = 'static let current = "{new_version}"'
 
 [tool.repomatic]
 # A Swift package: its tests depend on the SwiftPM manifest, the sources and the
