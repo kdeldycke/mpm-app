@@ -46,7 +46,7 @@ jobs:
         with:
           # Pin what CI downloads: unpinned, setup-uv installs the newest uv
           # satisfying `required-version`.
-          version: "0.13.6"
+          version: "0.13.9"
 
       - name: Render the panel
         run: python3 tools/panel_screenshots_update.py

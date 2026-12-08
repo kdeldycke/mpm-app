@@ -54,7 +54,7 @@ jobs:
         with:
           # Pin what CI downloads: unpinned, setup-uv installs the newest uv
           # satisfying `required-version`.
-          version: "0.13.6"
+          version: "0.13.9"
 
       # The stand-in `mpm` answers `--version` with the release that the test
       # group of the bar plugin pins.
