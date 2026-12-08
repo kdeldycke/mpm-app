@@ -108,16 +108,29 @@ def app_running() -> bool:
 def set_appearance(dark: bool) -> None:
     """Switch the system appearance.
 
-    A menu bar already up ignores the preference until its process restarts, and
-    restarting `SystemUIServer` does not bring it back on macOS 26. The caller
-    raises a display afterwards instead: a bar that appears with a display reads
-    the appearance as it is then.
+    The supported switch is the one System Events offers, which asks the
+    appearance preferences directly. A runner that grants no automation to
+    `osascript` refuses it, and the preference is then written by hand, with
+    `cfprefsd` restarted since it caches that write for every other process.
 
-    `cfprefsd` caches the preference for every other process, so the write above
-    is invisible until it restarts, which it does on its own.
+    Either way, the caller raises a display afterwards: a bar already up keeps
+    the appearance it started with, and restarting `SystemUIServer` does not
+    bring it back on macOS 26.
 
     :param dark: Whether to switch to the dark appearance.
     """
+    wanted = "true" if dark else "false"
+    script = (
+        'tell application "System Events" to tell appearance preferences '
+        f"to set dark mode to {wanted}"
+    )
+    switched = subprocess.run(
+        ["osascript", "-e", script], check=False, capture_output=True
+    )
+    if switched.returncode == 0:
+        time.sleep(SETTLE)
+        return
+    print(f"System Events refused the switch: {switched.stderr.decode().strip()}")
     if dark:
         subprocess.run(
             ["defaults", "write", "-g", "AppleInterfaceStyle", "Dark"], check=True
