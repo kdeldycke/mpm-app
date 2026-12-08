@@ -7,6 +7,9 @@
 
 ## [`0.1.1` (2026-12-08)](https://github.com/kdeldycke/mpm-app/compare/v0.1.0...v0.1.1)
 
+> [!NOTE]
+> `0.1.1` is available on [🐙 GitHub](https://github.com/kdeldycke/mpm-app/releases/tag/v0.1.1).
+
 - Show the version of the app in its settings, with links to its changelog and release, and in the output of `mpm-app --status`.
 - Builds made outside a release now carry the version of their sources, like `0.1.1.dev0`, in place of `0.0.0`.
 - Ship the app with the official mpm icon, the package box of the tool itself.
