@@ -11,13 +11,21 @@
 // from the `NSStatusBarButton`, then call `_requestExpandedInterfaceSession` on
 // it. Private API, so fit for a throwaway probe only, never for the app.
 //
-// One appearance per process: the footer says how long ago the last check ran,
-// and a second render in the same process would read "1 second ago".
+// One appearance per process: the window, the store and its refresh are built
+// once, and the footer is re-dated before the draw (see FOOTER_AGE).
 //
 // Arguments: <output PNG> <light|dark> [-prefKey value ...]
 
 import AppKit
 import SwiftUI
+
+/// Seconds the last check is made to look old before the panel is drawn.
+///
+/// The footer formats that age relatively. `Date.RelativeFormatStyle` rounds to
+/// the nearest minute, so 75 seconds reads `1 minute ago` and keeps reading it
+/// for any draw that lands under 14 seconds later. At the age a fresh decode
+/// carries, the reading flips between `now` and `1 second ago` from run to run.
+let FOOTER_AGE: TimeInterval = 75
 
 @MainActor
 func renderPanel() -> Int32 {
@@ -50,6 +58,7 @@ func renderPanel() -> Int32 {
         "snapshot: \(snapshot.totalOutdated) packages, \(snapshot.managers.count) managers, "
             + "\(snapshot.totalErrors) errors"
     )
+    store.pinSnapshotDate(Date().addingTimeInterval(-FOOTER_AGE))
 
     let appearance = NSAppearance(named: appearanceName)
     let root = PanelView()

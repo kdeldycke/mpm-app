@@ -96,6 +96,23 @@ final class AppStore {
         }
     }
 
+    /// Re-dates the snapshot without a new check, for a draw with a stable footer.
+    ///
+    /// The footer formats how long ago the last check ran, and a decode stamps
+    /// that date when it runs: a draw that waits for layout reads `now` in one
+    /// run and `1 second ago` in the next. `tools/panel_snapshot.swift` calls
+    /// this to land the reading in a minute that does not move. Nothing is
+    /// persisted, so the cache keeps the date of the real check.
+    func pinSnapshotDate(_ date: Date) {
+        guard let snapshot else {
+            return
+        }
+        self.snapshot = OutdatedSnapshot(
+            generatedAt: date,
+            managers: snapshot.managers
+        )
+    }
+
     // MARK: Upgrades.
 
     func upgradePackage(_ package: OutdatedPackage, manager: ManagerOutdated) {
