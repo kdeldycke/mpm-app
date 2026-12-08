@@ -21,11 +21,10 @@ Usage: ``tools/desktop_screenshots_update.py``
 
 from __future__ import annotations
 
-import json
-import re
 import subprocess
 import sys
 import time
+from ctypes import CDLL, Structure, c_double, c_uint32
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,33 +43,39 @@ SETTLE = 2.0
 """Seconds the menu bar takes to repaint after an appearance switch."""
 
 
+class CGPoint(Structure):
+    """A point of a CoreGraphics rectangle."""
+
+    _fields_ = [("x", c_double), ("y", c_double)]
+
+
+class CGSize(Structure):
+    """The size of a CoreGraphics rectangle."""
+
+    _fields_ = [("width", c_double), ("height", c_double)]
+
+
+class CGRect(Structure):
+    """The rectangle CoreGraphics answers a display bounds with."""
+
+    _fields_ = [("origin", CGPoint), ("size", CGSize)]
+
+
 def display_size() -> tuple[int, int]:
     """Return the main display's size in points.
 
-    The Finder reports the same rectangle, but reaching it takes an automation
-    grant that a runner does not hold, where `system_profiler` needs none.
+    `system_profiler` lists no display on a runner, the framebuffer having no
+    screen behind it, so the size comes from CoreGraphics, which answers from the
+    framebuffer alone.
 
-    :return: The width and height the system reports for the first display.
-    :raises RuntimeError: When the report carries no resolution.
+    :return: The width and height CoreGraphics reports for the main display.
     """
-    out = subprocess.run(
-        ["system_profiler", "SPDisplaysDataType", "-json"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    try:
-        resolution = json.loads(out)["SPDisplaysDataType"][0]["spdisplays_ndrvs"][0][
-            "_spdisplays_resolution"
-        ]
-    except (json.JSONDecodeError, KeyError, IndexError) as exc:
-        msg = "the display report carries no resolution"
-        raise RuntimeError(msg) from exc
-    match = re.match(r"\s*(\d+)\s*x\s*(\d+)", resolution)
-    if match is None:
-        msg = f"the display reports {resolution!r}, not a resolution"
-        raise RuntimeError(msg)
-    return int(match.group(1)), int(match.group(2))
+    cg = CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+    cg.CGMainDisplayID.restype = c_uint32
+    cg.CGDisplayBounds.restype = CGRect
+    cg.CGDisplayBounds.argtypes = [c_uint32]
+    bounds = cg.CGDisplayBounds(cg.CGMainDisplayID())
+    return int(bounds.size.width), int(bounds.size.height)
 
 
 def app_running() -> bool:
