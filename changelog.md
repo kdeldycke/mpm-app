@@ -1,9 +1,6 @@
 # Changelog
 
-## [`0.1.0.dev0` (unreleased)](https://github.com/kdeldycke/mpm-app/compare/main...main)
-
-> [!WARNING]
-> This version is **not released yet** and is under active development.
+## [`0.1.0` (2026-12-08)](https://github.com/kdeldycke/mpm-app/commits/v0.1.0)
 
 - First release: a menu bar app that lists the outdated packages of every manager `mpm` supports, and upgrades them one by one, per manager or all at once.
 - Bundle `mpm` `8.3.1` for Apple silicon, so the app needs no Python and no other installation.
