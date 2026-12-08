@@ -16,18 +16,8 @@ the status item, which is why the page composes the two pictures.
 The menu bar follows the system appearance, so the script switches
 `AppleInterfaceStyle`, restarts the processes that draw the bar, and measures the
 two frames it got: a bar that never repainted reads as bright in both, and that
-is an error rather than a pair of pictures.
-
-The bar carries the clock, and the clock reads differently every minute, so left
-alone it rewrites both pictures on every run. The script switches the date and
-the day off and pins the time, the way
-`bar-plugin/docs/bar_screenshots_update.py` pins the clock of the plugin
-captures. The pin needs passwordless `sudo`, which a runner has: a local run
-without it keeps a live clock, and its pictures stay out of the documentation.
-
-`monitorscale` gives the frames their resolution: `screencapture` returns one
-pixel per point on a display that announces no backing scale, which is what a
-runner has.
+is an error rather than a pair of pictures. A frame that came back at one pixel
+per point is refused too, since every other capture of the page is at 2x.
 
 Usage: ``tools/desktop_screenshots_update.py``
 """
@@ -59,37 +49,6 @@ BAR_HEIGHT = 24
 
 SETTLE = 5.0
 """Seconds the menu bar takes to repaint after an appearance switch."""
-
-CLOCK_KEYS = (
-    ("ShowDate", "-int", "2"),
-    ("ShowDayOfWeek", "-bool", "false"),
-    ("ShowSeconds", "-bool", "false"),
-    ("Show24Hour", "-bool", "true"),
-)
-"""Settings that leave the clock as a bare reading of the pinned time.
-
-The date and the day are switched off: neither can be pinned, and each reads
-differently on every run. `bar-plugin/docs/bar_screenshots_update.py` measured
-what each value does to the width of the clock.
-"""
-
-CLOCK_REPAINT_WAIT = 5
-"""Seconds to wait for the menu bar clock to redraw after the time is set."""
-
-CLOCK_STAMP: str | None = None
-"""The reading the clock is put back at, in the form `date` takes.
-
-Computed once, when the clock is pinned: by the second call the machine already
-believes it is `CLOCK_TIME`, so asking again for the most recent past reading
-would answer yesterday.
-"""
-
-CLOCK_TIME = (10, 30)
-"""Hour and minute the menu bar clock is held at, in 24-hour form.
-
-The reading the plugin captures pin, so the two documentation sets agree on
-what time it is.
-"""
 
 
 class CGPoint(Structure):
@@ -167,202 +126,128 @@ def set_appearance(dark: bool) -> None:
     time.sleep(SETTLE)
 
 
-def can_sudo() -> bool:
-    """Tell whether `sudo` runs without a password or a terminal.
+def photograph(path: Path, rect: str) -> None:
+    """Photograph a rectangle of the screen into a picture.
 
-    :return: Whether a privileged command can run unattended.
-    """
-    return (
-        subprocess.run(
-            ["sudo", "-n", "true"], capture_output=True, check=False
-        ).returncode
-        == 0
-    )
-
-
-def hold_clock() -> None:
-    """Put the clock back, landing a few seconds short of the pinned reading.
-
-    Setting the time does not repaint the menu bar, and a frame taken before it
-    repaints carries whatever the clock last said. Landing just short of the
-    minute makes the clock repaint itself, since it always holds a timer for the
-    next boundary.
-    """
-    if CLOCK_STAMP is None:
-        return
-    subprocess.run(["sudo", "date", CLOCK_STAMP], check=False)
-    time.sleep(CLOCK_REPAINT_WAIT)
-
-
-def pin_clock() -> bool:
-    """Hold the menu bar clock still, and report whether it stayed.
-
-    The frames reach up to the top of the screen, where the clock reads
-    differently every minute: left alone it rewrites both pictures on every run.
-    So the date and the day are switched off, and the time is pinned with
-    network time off, since macOS would otherwise correct the clock partway
-    through the run.
-
-    :return: Whether the clock was pinned. `False` on a machine where `sudo`
-        wants a password, which is every local run.
-    :raises RuntimeError: When `sudo` answers and the clock still keeps its own
-        time.
-    """
-    if not can_sudo():
-        print(
-            "  no passwordless sudo: the clock stays live, so these pictures "
-            "are for a local look only"
-        )
-        return False
-    for key, kind, value in CLOCK_KEYS:
-        subprocess.run(
-            ["defaults", "write", "com.apple.menuextra.clock", key, kind, value],
-            check=False,
-        )
-    subprocess.run(["killall", "ControlCenter"], check=False, stderr=subprocess.DEVNULL)
-
-    # Backwards, never forwards: GitHub enforces a job's `timeout-minutes`
-    # against the wall clock, so a jump ahead can retire a job that has barely
-    # started, where a jump back only makes it look younger than it is.
-    hour, minute = CLOCK_TIME
-    now = time.time()
-    target = time.localtime(now)
-    pinned = time.mktime(target[:3] + (hour, minute, 0) + target[6:])
-    if pinned > now:
-        pinned -= 24 * 60 * 60
-    global CLOCK_STAMP
-    CLOCK_STAMP = time.strftime(
-        "%m%d%H%M.%S", time.localtime(pinned - CLOCK_REPAINT_WAIT + 2)
-    )
-    subprocess.run(["sudo", "systemsetup", "-setusingnetworktime", "off"], check=False)
-    hold_clock()
-
-    reading = subprocess.run(
-        ["date", "+%H:%M"],
-        capture_output=True,
-        text=True,
-        encoding="UTF-8",
-        check=False,
-    ).stdout.strip()
-    pinned_reading = f"{hour:02d}:{minute:02d}"
-    if reading != pinned_reading:
-        msg = f"the clock reads {reading!r}, not the pinned {pinned_reading}"
-        raise RuntimeError(msg)
-    print(f"  the clock reads {reading}")
-    return True
-
-
-def unpin_clock() -> None:
-    """Hand the clock back to the network, and the menu bar its date.
-
-    The clock settings are deleted rather than put back as they were: a machine
-    that had its own reads the defaults again afterwards, which is what
-    `bar-plugin/docs/bar_screenshots_update.py` leaves behind too.
-    """
-    subprocess.run(["sudo", "systemsetup", "-setusingnetworktime", "on"], check=False)
-    for key, _kind, _value in CLOCK_KEYS:
-        subprocess.run(
-            ["defaults", "delete", "com.apple.menuextra.clock", key], check=False
-        )
-    subprocess.run(["killall", "ControlCenter"], check=False, stderr=subprocess.DEVNULL)
-
-
-def capture_region(rect: str) -> bytes:
-    """Photograph a rectangle of the screen into a bitmap.
-
-    `screencapture` writes an indexed PNG, which nothing here can read back, so
-    the rectangle is asked for in the uncompressed form and converted below.
-
+    :param path: Where to write the picture.
     :param rect: The rectangle to photograph, as `x,y,width,height` in points.
-    :return: The bytes of a bottom-up bitmap.
     :raises RuntimeError: When the screen cannot be photographed.
     """
-    raw = ASSETS / f".{PICTURE_STEM}.bmp"
     try:
         subprocess.run(
-            ["screencapture", "-x", "-o", "-t", "bmp", "-R", rect, str(raw)],
-            check=True,
+            ["screencapture", "-x", "-o", "-R", rect, str(path)], check=True
         )
-        return raw.read_bytes()
     except subprocess.CalledProcessError as exc:
         msg = (
             f"screencapture refused {rect}: the process needs the Screen Recording "
             "grant, which a runner holds and a terminal does not"
         )
         raise RuntimeError(msg) from exc
-    finally:
-        raw.unlink(missing_ok=True)
 
 
-def bitmap_rows(bitmap: bytes) -> tuple[int, int, int, int, bytes]:
-    """Split a bitmap into the parts its rows are read with.
+def png_rows(path: Path, rows: int) -> list[bytes]:
+    """Decode the top rows of a PNG into RGB samples.
 
-    :param bitmap: The bytes of a bitmap.
-    :return: The first byte of the pixels, the width, the height, the depth in
-        bytes, and the padding of a row.
-    :raises RuntimeError: When the bytes are not a bitmap.
+    `screencapture` writes an 8-bit PNG, indexed or not, without interlacing,
+    which is the whole of what this reader takes.
+
+    :param path: The picture to read.
+    :param rows: How many rows to decode from the top.
+    :return: One `bytes` of RGB samples per decoded row.
+    :raises RuntimeError: When the picture is in a form this reader lacks.
     """
-    if bitmap[:2] != b"BM":
-        msg = "the capture is not a bitmap"
+    data = path.read_bytes()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        msg = f"{path.name} is not a PNG"
         raise RuntimeError(msg)
-    start = struct.unpack("<I", bitmap[10:14])[0]
-    width, height = struct.unpack("<ii", bitmap[18:26])
-    depth = struct.unpack("<H", bitmap[28:30])[0] // 8
-    stride = (abs(width) * depth + 3) // 4 * 4
-    return start, width, height, depth, stride
+    header = None
+    palette = b""
+    payload = bytearray()
+    offset = 8
+    while offset < len(data):
+        length, tag = struct.unpack(">I4s", data[offset : offset + 8])
+        chunk = data[offset + 8 : offset + 8 + length]
+        offset += 12 + length
+        if tag == b"IHDR":
+            header = struct.unpack(">IIBBBBB", chunk)
+        elif tag == b"PLTE":
+            palette = chunk
+        elif tag == b"IDAT":
+            payload.extend(chunk)
+        elif tag == b"IEND":
+            break
+    if header is None:
+        msg = f"{path.name} carries no header"
+        raise RuntimeError(msg)
+    width, height, depth, colour, _, _, interlace = header
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(colour)
+    if depth != 8 or channels is None or interlace != 0:
+        msg = f"{path.name} reads depth {depth}, colour {colour}, interlace {interlace}"
+        raise RuntimeError(msg)
+
+    raw = zlib.decompress(bytes(payload))
+    stride = width * channels
+    previous = bytearray(stride)
+    decoded = []
+    for row in range(min(rows, height)):
+        start = row * (stride + 1)
+        kind = raw[start]
+        line = bytearray(raw[start + 1 : start + 1 + stride])
+        if kind == 1:
+            for index in range(channels, stride):
+                line[index] = (line[index] + line[index - channels]) & 0xFF
+        elif kind == 2:
+            for index in range(stride):
+                line[index] = (line[index] + previous[index]) & 0xFF
+        elif kind == 3:
+            for index in range(stride):
+                left = line[index - channels] if index >= channels else 0
+                line[index] = (line[index] + ((left + previous[index]) >> 1)) & 0xFF
+        elif kind == 4:
+            for index in range(stride):
+                left = line[index - channels] if index >= channels else 0
+                up = previous[index]
+                corner = previous[index - channels] if index >= channels else 0
+                estimate = left + up - corner
+                to_left = abs(estimate - left)
+                to_up = abs(estimate - up)
+                to_corner = abs(estimate - corner)
+                if to_left <= to_up and to_left <= to_corner:
+                    nearest = left
+                elif to_up <= to_corner:
+                    nearest = up
+                else:
+                    nearest = corner
+                line[index] = (line[index] + nearest) & 0xFF
+        elif kind != 0:
+            msg = f"{path.name} uses filter {kind}"
+            raise RuntimeError(msg)
+        if colour == 3:
+            expanded = bytearray()
+            for index in line:
+                expanded.extend(palette[index * 3 : index * 3 + 3])
+            line = expanded
+        decoded.append(bytes(line))
+        previous = line
+    return decoded
 
 
-def bar_brightness(bitmap: bytes, scale: float) -> float:
-    """Measure how bright the menu bar of a capture is.
+def bar_brightness(path: Path, scale: float) -> float:
+    """Measure how bright the menu bar of a picture is.
 
-    :param bitmap: The bytes of the capture.
-    :param scale: Pixels of the capture per point of the screen.
+    :param path: The picture to measure.
+    :param scale: Pixels of the picture per point of the screen.
     :return: Mean brightness of the bar's pixels, from 0 to 255.
     """
-    start, _width, height, depth, stride = bitmap_rows(bitmap)
     rows = max(1, int(BAR_HEIGHT * scale))
-    # A bitmap stores its rows bottom-up, so the menu bar closes the file.
-    first = start + (abs(height) - rows) * stride
     total = 0
     count = 0
-    for offset in range(first, first + rows * stride, depth):
-        blue, green, red = bitmap[offset : offset + 3]
-        total += (red + green + blue) // 3
-        count += 1
+    for line in png_rows(path, rows):
+        for index in range(0, len(line), 3):
+            red, green, blue = line[index : index + 3]
+            total += (red + green + blue) // 3
+            count += 1
     return total / count
-
-
-def write_png(bitmap: bytes, path: Path) -> None:
-    """Write a bitmap as the PNG the documentation publishes.
-
-    :param bitmap: The bytes of the capture.
-    :param path: Where to write the picture.
-    """
-    start, width, height, depth, stride = bitmap_rows(bitmap)
-    body = bytearray()
-    # Bitmap rows run bottom-up; a PNG starts at the top, and each of its rows
-    # carries a filter byte, which zero leaves the samples as they are.
-    for row in range(abs(height) - 1, -1, -1):
-        body.append(0)
-        line = start + row * stride
-        for column in range(abs(width)):
-            blue, green, red = bitmap[line + column * depth : line + column * depth + 3]
-            body.extend((red, green, blue))
-
-    def chunk(tag: bytes, payload: bytes) -> bytes:
-        return (
-            struct.pack(">I", len(payload))
-            + tag
-            + payload
-            + struct.pack(">I", zlib.crc32(tag + payload) & 0xFFFFFFFF)
-        )
-
-    path.write_bytes(
-        b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, abs(height), 8, 2, 0, 0, 0))
-        + chunk(b"IDAT", zlib.compress(bytes(body), 9))
-        + chunk(b"IEND", b"")
-    )
 
 
 def main() -> int:
@@ -375,28 +260,22 @@ def main() -> int:
         return 1
 
     width, _height = display_size()
-    scale = 1.0
     ASSETS.mkdir(parents=True, exist_ok=True)
     rect = f"{width - CAPTURE[0]},0,{CAPTURE[0]},{CAPTURE[1]}"
     pictures = {}
     brightness = {}
-    pinned = pin_clock()
-    try:
-        for dark, appearance in ((False, "light"), (True, "dark")):
-            set_appearance(dark)
-            hold_clock()
-            bitmap = capture_region(rect)
-            scale = struct.unpack("<ii", bitmap[18:26])[1] / CAPTURE[1]
-            brightness[appearance] = bar_brightness(bitmap, scale)
-            pictures[appearance] = ASSETS / f"{PICTURE_STEM}-{appearance}.png"
-            write_png(bitmap, pictures[appearance])
-            name = pictures[appearance].relative_to(ROOT)
-            print(f"{name}: bar at {brightness[appearance]:.0f}")
-        # Leave the runner as it was found, so a later capture starts light.
-        set_appearance(dark=False)
-    finally:
-        if pinned:
-            unpin_clock()
+    scale = 1.0
+    for dark, appearance in ((False, "light"), (True, "dark")):
+        set_appearance(dark)
+        pictures[appearance] = ASSETS / f"{PICTURE_STEM}-{appearance}.png"
+        photograph(pictures[appearance], rect)
+        header = struct.unpack(">II", pictures[appearance].read_bytes()[16:24])
+        scale = header[1] / CAPTURE[1]
+        brightness[appearance] = bar_brightness(pictures[appearance], scale)
+        name = pictures[appearance].relative_to(ROOT)
+        print(f"{name}: {header[0]}x{header[1]}, bar at {brightness[appearance]:.0f}")
+    # Leave the runner as it was found, so a later capture starts light.
+    set_appearance(dark=False)
 
     # The switch is the part that fails silently: a bar that never repainted
     # gives two bright frames, and nothing in the pictures says so.
@@ -407,8 +286,7 @@ def main() -> int:
             f"{brightness['dark']:.0f} in the dark one"
         )
         return 1
-    # A frame is published at twice the points of the card, like every other
-    # capture of the landing page.
+    # Every other capture of the page is at 2x, so a 1x frame has no place there.
     if scale < 2:
         print(f"the capture came back at {scale:g}x, not 2x: raise a 2x display first")
         return 1
