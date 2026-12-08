@@ -41,7 +41,9 @@ def main() -> int:
     cask, urls = URL_LINE.subn(rf'\g<1>"{IMAGE_URL}"', cask)
     cask, checksums = CHECKSUM_LINE.subn(rf'\g<1>"{digest}"', cask)
     if (versions, urls, checksums) != (1, 1, 1):
-        print(f"{cask_path} has no single version, url and sha256 line.", file=sys.stderr)
+        print(
+            f"{cask_path} has no single version, url and sha256 line.", file=sys.stderr
+        )
         return 1
 
     cask_path.write_text(cask, encoding="UTF-8")
