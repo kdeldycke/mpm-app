@@ -5,7 +5,7 @@
 name = "mpm-app"
 # The version of mpm.app. bump-my-version also writes it into
 # Sources/mpm-app/AppVersion.swift, through the last entry of [tool.bumpversion].
-version = "0.1.1.dev0"
+version = "0.1.1"
 description = """\
   A native macOS menubar app for Meta Package Manager: outdated packages from every package manager on your system, \
   one click away.\
@@ -64,7 +64,7 @@ exclude-newer-package = { soupsieve = "2026-12-03T00:00:00Z", ty = "2026-12-03T0
 package = false
 
 [tool.bumpversion]
-current_version = "0.1.1.dev0"
+current_version = "0.1.1"
 # Parse versions with an optional .devN suffix (PEP 440).
 parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)(\\.dev(?P<dev>\\d+))?"
 serialize = [
