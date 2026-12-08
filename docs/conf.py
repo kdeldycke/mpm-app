@@ -35,6 +35,7 @@ github_user = "kdeldycke"
 # Addons.
 extensions = [
     "sphinx.ext.autosectionlabel",
+    "sphinx.ext.todo",
     # Adds a copy button to code blocks.
     "sphinx_copybutton",
     # Renders the `{octicon}` roles of the page titles.
@@ -94,6 +95,9 @@ linkcheck_anchors_ignore_for_url = [
 # Some links time out the linkcheck bot intermittently: retry before reporting
 # them as broken.
 linkcheck_retries = 3
+
+# Render each `{todo}` admonition, and collect them all on the todo-list page.
+todo_include_todos = True
 
 # OpenGraph / social previews.
 # Absolute base URL for OpenGraph, so the `og:url` a crawler gets names the same

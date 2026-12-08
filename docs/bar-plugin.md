@@ -361,6 +361,10 @@ When the plugin changes, a [copy of it is pushed](https://github.com/matryer/xba
 
 ## Release process
 
+```{todo}
+Open a pull request on [matryer/xbar-plugins](https://github.com/matryer/xbar-plugins) that replaces `Dev/meta_package_manager.7h.py` with this plugin, as the steps below say. Do it before Meta Package Manager `8.4.0` ships: the copy there is still at `8.0.2`, and renders its menu through `mpm outdated --plugin-output`, which from that release on only prints a notice that the plugin moved.
+```
+
 1. [Fork](https://help.github.com/articles/fork-a-repo/) the official [Xbar plugin repository](https://github.com/matryer/xbar-plugins).
 
 2. Fetch a local copy of the fork:

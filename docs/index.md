@@ -19,6 +19,7 @@ bar-plugin
 :hidden:
 contributing
 history
+todolist
 GitHub repository <https://github.com/kdeldycke/mpm-app>
 Funding <https://github.com/sponsors/kdeldycke>
 ```
