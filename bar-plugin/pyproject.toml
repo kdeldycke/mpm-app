@@ -5,7 +5,15 @@
 name = "mpm-bar-plugin"
 version = "0.0.0"
 requires-python = ">=3.11"
-dependencies = [  ]
+classifiers = [
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+]
+dependencies = []
 
 [dependency-groups]
 test = [
@@ -18,15 +26,15 @@ test = [
 ]
 
 [tool.uv]
-package = false
 default-groups = [ "test" ]
 # The cooldown of the repository root, set in `../pyproject.toml`.
 exclude-newer = "1 week"
+package = false
 
 [tool.pytest]
-pythonpath = [ "." ]
-testpaths = [ "tests" ]
 markers = [
   "integration: runs the plugin against the mpm and the package managers of the host.",
   "xdist_group: keeps the marked tests on one pytest-xdist worker.",
 ]
+pythonpath = [ "." ]
+testpaths = [ "tests" ]
