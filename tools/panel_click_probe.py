@@ -27,6 +27,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import time
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -79,56 +80,64 @@ end tell
     return x + width / 2, y + height / 2
 
 
-def windows_of_app() -> list[str]:
+def windows_of_app() -> list[str] | None:
     """List the windows of the app, with their on-screen bounds.
 
-    :return: The names and bounds of every window of `mpm-app`.
+    :return: The names and bounds of every window of `mpm-app`, or `None` when
+        System Events refuses to enumerate them.
     """
     script = """
 tell application "System Events"
   tell process "mpm-app"
     set theList to {}
     repeat with theWindow in windows
-      set end of theList to (name of theWindow as string) & " @ " & ¬
-        (item 1 of position of theWindow as string) & "," & ¬
-        (item 2 of position of theWindow as string) & " " & ¬
-        (item 1 of size of theWindow as string) & "x" & ¬
+      set end of theList to (name of theWindow as string) & " @ " & \
+        (item 1 of position of theWindow as string) & "," & \
+        (item 2 of position of theWindow as string) & " " & \
+        (item 1 of size of theWindow as string) & "x" & \
         (item 2 of size of theWindow as string)
     end repeat
     return theList
   end tell
 end tell
 """
-    out = subprocess.run(
-        ["osascript", "-e", script], capture_output=True, text=True, check=True
-    ).stdout.strip()
-    return [item for item in out.split(", ") if item]
+    done = subprocess.run(
+        ["osascript", "-e", script], capture_output=True, text=True, check=False
+    )
+    if done.returncode != 0:
+        print(f"  enumeration refused: {done.stderr.strip()}")
+        return None
+    return [item for item in done.stdout.strip().split(", ") if item]
 
 
 def cg_click(x: float, y: float) -> None:
     """Post a mouse click at a position, the event a remote tool posts.
 
+    `swift` compiles and runs the snippet, which is the bridge-free way to call
+    `CGEventPost`: the AppleScript bridge answers `-[BAImmediateData post:]:
+    unrecognized selector` on the same call.
+
     :param x: The x coordinate of the click, in points.
     :param y: The y coordinate of the click, in points.
     """
-    subprocess.run(
-        [
-            "osascript",
-            "-e",
-            f"""
-use framework "CoreGraphics"
-set theEvent to current application's CGEventCreateMouseEvent(missing value, \
-  current application's kCGEventLeftMouseDown, {{{x}, {y}}}, 0)
-theEvent's post: 0
-delay 0.1
-set theRelease to current application's CGEventCreateMouseEvent(missing value, \
-  current application's kCGEventLeftMouseUp, {{{x}, {y}}}, 0)
-theRelease's post: 0
-""",
-        ],
-        check=True,
-        capture_output=True,
-    )
+    source = f"""
+import CoreGraphics
+import Foundation
+let point = CGPoint(x: {x}, y: {y})
+for type in [CGEventType.leftMouseDown, .leftMouseUp] {{
+    guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
+                             mouseCursorPosition: point, mouseButton: .left)
+    else {{ exit(3) }}
+    event.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.1)
+}}
+"""
+    with TemporaryDirectory(prefix="mpm-probe-") as name:
+        script = Path(name) / "click.swift"
+        script.write_text(source, encoding="UTF-8")
+        subprocess.run(
+            ["swift", str(script)], check=True, capture_output=True
+        )
 
 
 def apple_script_click(x: float, y: float) -> None:
@@ -185,11 +194,12 @@ def capture(label: str) -> None:
     print(f"  frame: {frame.relative_to(ROOT)}")
 
 
-def attempt(name: str, press) -> None:
+def attempt(name: str, press) -> bool:
     """Run one press and report whether a window appeared.
 
     :param name: Label of the press, for the log.
     :param press: Zero-argument callable that performs the press.
+    :return: Whether System Events saw a window of the app afterwards.
     """
     print(f"press: {name}")
     try:
@@ -198,11 +208,16 @@ def attempt(name: str, press) -> None:
         raw = exc.stderr
         reason = raw if isinstance(raw, str) else raw.decode(errors="replace")
         print(f"  refused: {reason.strip()}")
-        return
+        capture(name)
+        return False
     time.sleep(SETTLE)
     windows = windows_of_app()
+    if windows is None:
+        capture(name)
+        return False
     print(f"  windows: {windows if windows else 'none'}")
     capture(name)
+    return bool(windows)
 
 
 def main() -> int:
@@ -212,12 +227,15 @@ def main() -> int:
     """
     x, y = item_position()
     print(f"item at {x:.0f},{y:.0f}")
+    opened = False
     for name, press in (
         ("cg-event", lambda: cg_click(x, y)),
         ("system-events-click", lambda: apple_script_click(x, y)),
         ("ax-press", ax_press),
     ):
-        attempt(name, press)
+        opened = attempt(name, press) or opened
+    print("conclusion: a click can open the panel" if opened
+          else "conclusion: no click opens the panel")
     return 0
 
 
