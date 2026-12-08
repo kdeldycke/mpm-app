@@ -279,7 +279,9 @@ def main() -> int:
 
     # The switch is the part that fails silently: a bar that never repainted
     # gives two bright frames, and nothing in the pictures says so.
-    if not brightness["light"] > brightness["dark"]:
+    # A repaint takes the bar from about 220 to about 40, so a pair that differs by
+    # a rounding error is a bar that never switched.
+    if brightness["light"] - brightness["dark"] < 30:
         print(
             "the menu bar did not repaint: it reads "
             f"{brightness['light']:.0f} in the light appearance and "
