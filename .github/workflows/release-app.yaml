@@ -24,7 +24,7 @@ concurrency:
 # pull request of changelog.yaml freezes the changelog and the versions in a `[changelog] Release vX.Y.Z` commit. Once
 # that commit lands on `main`, this workflow builds the app of that commit, tags it, publishes the GitHub release with
 # `mpm-<version>.dmg`, the packed GNOME Shell extension and the notes of its changelog section, then opens the pull
-# request that points the cask at the release.
+# request that points the cask and the update feed at the release.
 # repomatic's own release.yaml builds a wheel and publishes to PyPI instead, which an app has no use for.
 
 # Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
@@ -259,7 +259,7 @@ jobs:
           --repo "${GITHUB_REPOSITORY}" --ref "v${VERSION}"
 
   bump-cask:
-    name: 🍺 Point the cask at v${{ matrix.current_version }}
+    name: 🍺 Point the cask and the update feed at v${{ matrix.current_version }}
     needs: [metadata, create-release]
     strategy:
       matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
@@ -286,6 +286,21 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.13.9"
+      - name: Write the release notes of the feed item
+        env:
+          VERSION: ${{ matrix.current_version }}
+        run: python3 tools/release_notes.py "${VERSION}" > "${RUNNER_TEMP}/notes.md"
+      # The private EdDSA key of Sparkle signs the image, and no other job reads it: a copy of the app installs only an
+      # update that this key signed.
+      - name: Add the release to the update feed
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          VERSION: ${{ matrix.current_version }}
+          # The `CFBundleVersion` that package.yaml wrote from the run number of this same run, which Sparkle compares.
+          BUILD: ${{ github.run_number }}
+        run: >
+          uv --no-progress run --frozen --group release --
+          python tools/appcast.py add "${VERSION}" "${BUILD}" "dist/mpm-${VERSION}.dmg" "${RUNNER_TEMP}/notes.md"
       - name: Sync pull request
         env:
           GH_TOKEN: ${{ secrets.REPOMATIC_PAT || github.token }}
@@ -295,11 +310,14 @@ jobs:
           pr-sync --template-file .github/pr-templates/bump-cask.md
           --template-arg version="${VERSION}"
           --add-path Casks/mpm.rb
+          --add-path docs/appcast.xml
 
   # The artifact the package job verified never leaves the runner: a corrupted or
   # replaced upload would pass every check made before the release and only show
   # up in a user's `brew install`. This job reads the bytes back from the release
-  # and checks them against the digest the cask pull request carries.
+  # and checks them against the digest the cask pull request carries, and against
+  # the item that pull request adds to the update feed, the way each copy of the
+  # app checks that item before it installs the update.
   verify-release:
     name: 🔎 Verify v${{ matrix.current_version }}
     needs: [bump-cask, create-release, metadata]
@@ -346,11 +364,31 @@ jobs:
           test -L "${volume}/Applications"
           codesign --verify --strict --verbose=2 "${volume}/mpm.app"
           grep --quiet "^app version: ${VERSION}$" <("${volume}/mpm.app/Contents/MacOS/mpm-app" --status)
+          # The public key, versions and minimum macOS that the next step checks the feed item against.
+          cp "${volume}/mpm.app/Contents/Info.plist" "${RUNNER_TEMP}/Info.plist"
+      - name: Fetch the update feed of the cask pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api "repos/${GITHUB_REPOSITORY}/contents/docs/appcast.xml?ref=bump-cask"
+          -H "Accept: application/vnd.github.raw" > "${RUNNER_TEMP}/appcast.xml"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.9"
+      - name: Check the release against its feed item
+        env:
+          VERSION: ${{ matrix.current_version }}
+        run: >
+          uv --no-progress run --frozen --group release --
+          python tools/appcast.py verify "${VERSION}" "dist/mpm-${VERSION}.dmg"
+          "${RUNNER_TEMP}/Info.plist" "${RUNNER_TEMP}/appcast.xml"
 
-  # The cask pull request holds the version, the URL and the digest that
-  # `verify-release` just proved out of the release itself, so a hand merge adds
-  # nothing. This repository protects no branch: the merge lands at once, and
-  # lint runs on the commit afterwards, on `main`.
+  # The cask pull request holds the version, the URL and the digest of the cask,
+  # and the item of the update feed, all of which `verify-release` just proved out
+  # of the release itself, so a hand merge adds nothing. The merge also publishes
+  # the feed: its push to `docs/` starts the docs workflow, which deploys it to
+  # mpm.run. This repository protects no branch: the merge lands at once, and lint
+  # runs on the commit afterwards, on `main`.
   land-cask:
     name: 🍺 Land the cask pull request
     needs: [metadata, verify-release]

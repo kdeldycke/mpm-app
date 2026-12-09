@@ -68,10 +68,12 @@ A release follows the changelog, the way repomatic releases a Python package:
 2. Once that section holds a bullet, the *Changelog & versions* workflow opens a draft pull request, `Release vX.Y.Z`. Its first commit freezes the section, and writes the version into `pyproject.toml`, `uv.lock` and `Sources/mpm-app/AppVersion.swift`, the version that the app shows in its settings. Its second commit opens the section of the next version, and writes its `.dev0` version into the same files.
 3. Mark the pull request ready for review, then merge it with *Rebase and merge*. A squash merge loses the release commit, and the *Build & release* workflow then opens an issue instead of releasing.
 4. *Build & release* builds the app of the release commit, tags it, and publishes the GitHub release, with `mpm-<version>.dmg` and the notes of the changelog section.
-5. It then reads the image back out of the release, checks its digest against the one the cask carries, mounts it and runs the app it holds. It publishes the `Bump the mpm cask` pull request and merges it, which points `Casks/mpm.rb` at the release and its checksum: from then on, Homebrew installs that version.
+5. It signs the image with the private key of Sparkle and adds it to the update feed, `docs/appcast.xml`. It reads the image back out of the release, mounts it and runs the app it holds. It checks the image against the digest of the cask, and against the signature and versions of the feed item, with the public key of that app. It then publishes the `Bump the mpm cask and update feed` pull request and merges it. From then on, Homebrew installs that version, and once the docs workflow deploys the feed, installed copies update to it.
 6. The *Changelog & versions* run that follows lands the availability note it writes, so the release needs no hand merge after the pull request of step 3.
 
 `.github/workflows/release-app.yaml` runs steps 4 and 5, and the job appended to `.github/workflows/changelog.yaml` runs step 6. It replaces the release workflow of repomatic, which builds a Python wheel and publishes it to PyPI.
+
+The private key of Sparkle is the `SPARKLE_ED_PRIVATE_KEY` secret of the repository, which only the `bump-cask` job reads. Its public half is `SPARKLE_PUBLIC_ED_KEY` in `tools/package.sh`, which every bundle carries. A copy of the app installs only an update that this key signed, so keep a backup of it: without the key, no update reaches a copy already installed.
 
 ```{todo}
 After a couple of `0.x.0` releases, contribute this release flow to repomatic, so that an app gets it from `repomatic init`. These gaps keep this repository on a release workflow of its own:

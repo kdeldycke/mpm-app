@@ -46,6 +46,10 @@ docs = [
   # `og:description`; 0.13.0 is the first release built against Sphinx 8.
   "sphinxext-opengraph>=0.13",
 ]
+release = [
+  # tools/appcast.py signs the disk image of each release with Ed25519.
+  "cryptography",
+]
 typing = [
   # ty checks every Python file of the repository from this environment, the
   # tests of `bar-plugin/` and `gnome-shell/` included, and they import pytest.
