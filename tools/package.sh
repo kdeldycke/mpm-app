@@ -24,6 +24,10 @@ APP_DIR="${ROOT}/dist/mpm.app"
 
 # Where Sparkle reads the update feed, and the public half of the EdDSA key pair
 # that signs each update. Every shipped copy keeps both, so neither may change.
+# An ad-hoc build gets a new code signature each time, so Sparkle accepts an
+# update on this key alone. Sparkle `2.10.1` logs that the code signatures of
+# the two builds differ, then installs the update once its EdDSA signature
+# checks.
 # Sparkle's `generate_keys --account mpm-app -p` prints the key from the
 # keychain that holds its private half.
 SPARKLE_FEED_URL="https://mpm.run/app/appcast.xml"
