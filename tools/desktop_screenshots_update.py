@@ -46,8 +46,9 @@ PICTURE_STEM = "desktop"
 """Name of the pictures: the landing page names them the same."""
 
 CAPTURE = (480, 420)
-"""Width and height of a frame, in points: the card draws its desktop 30rem wide,
-and the panel hanging under the bar takes 420 points of height."""
+"""Width of a frame, in points: the card draws its desktop 30rem wide. The
+height is the minimum: the frame grows to hold the panel whole, whose footer a
+fixed height cut mid-row."""
 
 BAR_HEIGHT = 24
 """Height of the menu bar, in points, which the two frames are measured on."""
@@ -530,7 +531,8 @@ def frame_metrics(
     """
     channels = png_channels(path)
     bar_rows = max(1, int(BAR_HEIGHT * scale))
-    strip = png_rows(path, int(CAPTURE[1] * scale))
+    frame_height = struct.unpack(">I", path.read_bytes()[20:24])[0]
+    strip = png_rows(path, frame_height)
     total = 0
     count = 0
     for line in strip[:bar_rows]:
@@ -570,8 +572,7 @@ def frame_metrics(
         )
     else:
         below = int((bounds["y"] + bounds["height"] + 20) * scale)
-        top_limit = int(CAPTURE[1] * scale)
-        if below + 40 < top_limit:
+        if below + 40 < frame_height:
             wallpaper = block_mean(
                 path,
                 strip,
@@ -623,7 +624,9 @@ def main() -> int:
                 left = max(0.0, min(bounds["x"] - 20, width - CAPTURE[0]))
             top = 0.0
             right = min(width, left + CAPTURE[0])
-            bottom = min(height, top + CAPTURE[1])
+            # Tall enough to hold the panel whole, with wallpaper below it.
+            wanted = bounds["y"] + bounds["height"] + 10 if bounds else CAPTURE[1]
+            bottom = min(height, max(CAPTURE[1], wanted))
             rect = f"{left:.0f},{top:.0f},{right - left:.0f},{bottom - top:.0f}"
             photograph(DIAGNOSTICS / f"{appearance}.png", full)
             photograph(pictures[appearance], rect)
