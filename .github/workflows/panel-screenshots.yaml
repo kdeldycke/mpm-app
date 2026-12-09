@@ -72,6 +72,16 @@ jobs:
         timeout-minutes: 10
         run: python3 tools/desktop_screenshots_update.py
 
+      # The full-screen frames the capture saves beside its gates: a closed or
+      # misplaced panel has to be seen to be diagnosed.
+      - name: Keep the capture evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-capture-evidence
+          path: dist/desktop-diagnostics
+          if-no-files-found: ignore
+
       - name: Quit the app
         run: pkill -f 'mpm.app/Contents/MacOS/mpm-app' || true
 

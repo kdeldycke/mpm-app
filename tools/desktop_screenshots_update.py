@@ -59,6 +59,10 @@ WALLPAPER = ROOT / "assets" / "wallpaper.png"
 capture: a runner has no wallpaper of its own, and a black desktop behind the
 panel says nothing about the app."""
 
+DIAGNOSTICS = ROOT / "dist" / "desktop-diagnostics"
+"""Folder of the full-screen evidence frames, uploaded by the workflow whether
+the gates pass or not, since a closed panel has to be seen to be diagnosed."""
+
 BAR_PLUGIN_DOCS = ROOT / "bar-plugin" / "docs"
 """Folder of the capture tool of the bar plugin, which holds the display helper."""
 
@@ -190,8 +194,8 @@ def display_helper():
     return bar_screenshots_update
 
 
-def open_panel() -> None:
-    """Open the panel with `AXPress`, the accessibility action.
+def open_panel() -> dict[str, float] | None:
+    """Open the panel with `AXPress`, and report where it landed.
 
     The probe of run 48116738217 measured which presses reach a SwiftUI
     `MenuBarExtra(.window)` on a runner: `AXPress` opens the panel, while a
@@ -199,9 +203,15 @@ def open_panel() -> None:
     System Events enumerates the item by its role, since a `MenuBarExtra` reports
     one on a runner where no other item does.
 
-    :raises RuntimeError: When the item is absent or the press is refused.
+    The app's own menu bar is enumerated rather than the system's, so only the
+    mpm item is pressed, and the panel's bounds are read back afterwards: on a
+    runner with few status items the panel may hang at the left of the bar, far
+    from the corner a hand-written rect would guess.
+
+    :return: The panel's bounds, or `None` when no window of the app appeared.
+    :raises RuntimeError: When the press itself is refused.
     """
-    script = """
+    press = """
 tell application "System Events"
   tell process "mpm-app"
     repeat with theBar in menu bars
@@ -215,11 +225,37 @@ tell application "System Events"
 end tell
 """
     pressed = subprocess.run(
-        ["osascript", "-e", script], check=False, capture_output=True
+        ["osascript", "-e", press], check=False, capture_output=True
     )
     if pressed.returncode != 0:
         msg = f"AXPress was refused: {pressed.stderr.decode().strip()}"
         raise RuntimeError(msg)
+    time.sleep(1.0)
+    bounds = """
+tell application "System Events"
+  tell process "mpm-app"
+    set theCount to count of windows
+    if theCount is 0 then return "none"
+    set p to position of window 1
+    set s to size of window 1
+    return (item 1 of p as string) & "," & (item 2 of p as string) & "," & \
+      (item 1 of s as string) & "," & (item 2 of s as string)
+  end tell
+end tell
+"""
+    read = subprocess.run(
+        ["osascript", "-e", bounds], check=False, capture_output=True, text=True
+    )
+    if read.returncode != 0 or read.stdout.strip() == "none":
+        if read.returncode != 0:
+            print(f"  bounds refused: {read.stderr.strip()}")
+        return None
+    try:
+        x, y, width, height = (float(part) for part in read.stdout.split(","))
+    except ValueError:
+        print(f"  bounds unreadable: {read.stdout.strip()!r}")
+        return None
+    return {"x": x, "y": y, "width": width, "height": height}
 
 
 def photograph(path: Path, rect: str) -> None:
@@ -409,10 +445,27 @@ def main() -> int:
         # after the display, so it hangs from the item that display drew.
         with helper.virtual_display():
             set_wallpaper()
-            width, _height = display_size()
-            rect = f"{width - CAPTURE[0]},0,{CAPTURE[0]},{CAPTURE[1]}"
-            open_panel()
-            time.sleep(1.0)
+            width, height = display_size()
+            # Evidence for the gates: the whole screen, saved whatever happens.
+            DIAGNOSTICS.mkdir(parents=True, exist_ok=True)
+            full = f"0,0,{width},{height}"
+            bounds = open_panel()
+            if bounds is None:
+                print(f"{appearance}: no window of the app appeared")
+                left = width - CAPTURE[0]
+            else:
+                print(
+                    f"{appearance}: panel at {bounds['x']:.0f},{bounds['y']:.0f} "
+                    f"{bounds['width']:.0f}x{bounds['height']:.0f}"
+                )
+                # Anchor the capture on the panel: its left edge in frame, with
+                # the bar above and the wallpaper around it.
+                left = max(0.0, min(bounds["x"] - 20, width - CAPTURE[0]))
+            top = 0.0
+            right = min(width, left + CAPTURE[0])
+            bottom = min(height, top + CAPTURE[1])
+            rect = f"{left:.0f},{top:.0f},{right - left:.0f},{bottom - top:.0f}"
+            photograph(DIAGNOSTICS / f"{appearance}.png", full)
             photograph(pictures[appearance], rect)
         header = struct.unpack(">II", pictures[appearance].read_bytes()[16:24])
         scale = header[1] / CAPTURE[1]
@@ -440,8 +493,8 @@ def main() -> int:
     if scale < 2:
         print(f"the capture came back at {scale:g}x, not 2x: raise a 2x display first")
         return 1
-    # The panel has to be in the frame: a press that opened nothing leaves the
-    # wallpaper from the bar down.
+    # A frame is only published when the panel is in it: a press that opened
+    # nothing leaves the wallpaper from the bar down.
     for appearance, (brightness, share) in metrics.items():
         if share < 0.2:
             print(
