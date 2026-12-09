@@ -52,9 +52,9 @@ As repository secrets: `DEVELOPER_ID_P12` (base64 of the `.p12`), `DEVELOPER_ID_
 In `tools/package.sh`, when `DEVELOPER_ID_P12` exists: import the certificate into a temporary keychain, then sign the nested binary and the bundle with the Developer ID identity, `--timestamp --options runtime`.
 The hardened runtime is what the notary requires.
 Keep the ad-hoc path for builds without the secrets, so pull requests still build.
-The release build then submits the zip with `xcrun notarytool submit --wait`, staples the app with `xcrun stapler staple`, and zips it again.
+The release build then submits a zip of the app with `xcrun notarytool submit --wait`, staples the app with `xcrun stapler staple`, and packs the stapled app into the disk image.
 Add `spctl --assess --type execute` to the *Check the bundle* step of `.github/workflows/package.yaml`.
-Attest the stapled disk image, like `.github/workflows/release-app.yaml` attests the GNOME Shell extension.
+Attest the disk image, like `.github/workflows/release-app.yaml` attests the GNOME Shell extension.
 The bundled mpm is a Nuitka onefile binary, which unpacks a payload when it starts.
 Check that the notarized app still runs it from a quarantined download, on a Mac that never ran it.
 If it does not, build a Nuitka `--standalone` folder from the pinned mpm tag in CI, and sign each Mach-O file in it.
