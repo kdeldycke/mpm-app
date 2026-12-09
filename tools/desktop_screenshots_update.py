@@ -176,9 +176,10 @@ def set_wallpaper() -> None:
     done = subprocess.run(["osascript", "-e", script], check=False, capture_output=True)
     if done.returncode != 0:
         print(f"System Events refused the wallpaper: {done.stderr.decode().strip()}")
-    # The picture lands on the desktop a moment after the setting does: the first
-    # display raised photographs black if the capture does not wait.
-    time.sleep(2.0)
+    # The picture paints the desktop far slower than it is set: a fresh display
+    # stays black for several seconds, and the first frame photographed it that
+    # way twice. The next display inherits the picture once painted.
+    time.sleep(8.0)
 
 
 def display_helper():
@@ -234,11 +235,18 @@ end tell
         msg = f"AXPress was refused: {pressed.stderr.decode().strip()}"
         raise RuntimeError(msg)
     time.sleep(1.0)
-    bounds = """
+    return panel_bounds()
+
+
+def panel_bounds() -> dict[str, float] | None:
+    """Read where the panel sits.
+
+    :return: The panel's bounds, or `None` when no window of the app is up.
+    """
+    script = """
 tell application "System Events"
   tell process "mpm-app"
-    set theCount to count of windows
-    if theCount is 0 then return "none"
+    if (count of windows) is 0 then return "none"
     set p to position of window 1
     set s to size of window 1
     return (item 1 of p as string) & "," & (item 2 of p as string) & "," & \
@@ -247,35 +255,42 @@ tell application "System Events"
 end tell
 """
     read = subprocess.run(
-        ["osascript", "-e", bounds], check=False, capture_output=True, text=True
+        ["osascript", "-e", script], check=False, capture_output=True, text=True
     )
     if read.returncode != 0 or read.stdout.strip() == "none":
-        if read.returncode != 0:
-            print(f"  bounds refused: {read.stderr.strip()}")
         return None
     try:
         x, y, width, height = (float(part) for part in read.stdout.split(","))
     except ValueError:
-        print(f"  bounds unreadable: {read.stdout.strip()!r}")
         return None
     return {"x": x, "y": y, "width": width, "height": height}
 
 
 def close_panel() -> None:
-    """Dismiss the panel, so the next `AXPress` opens it rather than closing it.
+    """Close the panel, so the next `AXPress` opens it rather than closing it.
 
-    `key code 53` is Escape, which a `MenuBarExtra` window answers wherever the
-    pointer sits. A refusal is printed and left alone: the next frame's bounds
-    read reports a missing panel, which is the failure it causes.
+    `AXPress` toggles, so the same press that opens the panel closes it. Escape
+    was tried first and reached the frontmost process instead, leaving the panel
+    open for the second frame's press to toggle closed. The bounds are read back:
+    a panel still up is reported, which is the failure it causes.
     """
-    dismissed = subprocess.run(
-        ["osascript", "-e", 'tell application "System Events" to key code 53'],
-        check=False,
-        capture_output=True,
-    )
-    if dismissed.returncode != 0:
-        print(f"  escape refused: {dismissed.stderr.decode().strip()}")
+    press = """
+tell application "System Events"
+  tell process "mpm-app"
+    repeat with theBar in menu bars
+      repeat with theItem in UI elements of theBar
+        try
+          perform action "AXPress" of theItem
+        end try
+      end repeat
+    end repeat
+  end tell
+end tell
+"""
+    subprocess.run(["osascript", "-e", press], check=False, capture_output=True)
     time.sleep(0.5)
+    if panel_bounds() is not None:
+        print("the panel did not close after the second press")
 
 
 def photograph(path: Path, rect: str) -> None:
@@ -480,7 +495,8 @@ def frame_metrics(
             int(py + ph * 0.75),
         ),
     )
-    # The wallpaper beside the panel: a strip left of it, below the bar.
+    # The wallpaper around the panel: a strip left of it when the capture holds
+    # one, and rows below it otherwise.
     wx = int((bounds["x"] - 40 - rect_left) * scale)
     wallpaper = -1.0
     if wx > 0:
@@ -490,6 +506,16 @@ def frame_metrics(
             channels,
             (wx, int(py + ph * 0.25), wx + 10, int(py + ph * 0.75)),
         )
+    else:
+        below = int((bounds["y"] + bounds["height"] + 20) * scale)
+        top_limit = int(CAPTURE[1] * scale)
+        if below + 40 < top_limit:
+            wallpaper = block_mean(
+                path,
+                strip,
+                channels,
+                (int(px), below, int(px + pw), below + 40),
+            )
     return brightness, panel, wallpaper
 
 
