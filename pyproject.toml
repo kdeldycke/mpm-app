@@ -197,6 +197,17 @@ filename = "./Sources/mpm-app/AppVersion.swift"
 search = 'static let current = "{current_version}"'
 replace = 'static let current = "{new_version}"'
 
+[tool.gitleaks]
+# This table replaces the rules of gitleaks unless it extends them.
+extend.useDefault = true
+
+# `generic-api-key` reads `SPARKLE_PUBLIC_ED_KEY` of `tools/package.sh` as a
+# secret. It is the public half of the EdDSA key pair of Sparkle, and every copy
+# of the app carries it in its `Info.plist`.
+[[tool.gitleaks.allowlists]]
+description = "Public EdDSA key of Sparkle"
+regexes = [ "^H1JMhSAHVeZMHjnsyPqaihaKQDgZeAItCheZaxldWsE=$" ]
+
 [tool.repomatic]
 # A Swift package: its tests depend on the SwiftPM manifest, the sources and the
 # tests, none of which the Python defaults of the `paths:` filter name.
