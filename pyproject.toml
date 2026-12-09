@@ -107,6 +107,11 @@ files.extend-exclude = [ ".git", ".gitignore", ".mailmap" ]
 # file type, so no glob is needed here. Filenames stay checked.
 type.svg.check-file = false
 
+[tool.ty]
+# `tools/desktop_screenshots_update.py` imports `bar_screenshots_update` from
+# `bar-plugin/docs/` at runtime: this search path lets `ty` resolve it.
+environment.extra-paths = [ "bar-plugin/docs" ]
+
 [tool.bumpversion]
 current_version = "0.2.0.dev0"
 # Parse versions with an optional .devN suffix (PEP 440).
