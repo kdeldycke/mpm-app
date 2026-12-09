@@ -27,6 +27,8 @@ Usage: ``tools/desktop_screenshots_update.py``
 
 from __future__ import annotations
 
+import json
+import os
 import struct
 import subprocess
 import sys
@@ -115,6 +117,66 @@ def app_running() -> bool:
         ).returncode
         == 0
     )
+
+
+APP = ROOT / "dist" / "mpm.app" / "Contents" / "MacOS" / "mpm-app"
+"""The executable the capture launches, as `tools/package.sh` built it."""
+
+STAND_IN_DIR = ROOT / "dist" / "stand-in"
+"""Folder the stand-in `mpm` lives in, which outlives the launched app."""
+
+
+def launch_app() -> None:
+    """Launch the app against the sample packages, as the panel renders do.
+
+    A runner has no package manager, so the real `mpm` reports hundreds of errors
+    and the panel shows an error state that no other picture of the app carries.
+    The panel renders solve this with a stand-in `mpm` that serves the recorded
+    packages of `bar-plugin/docs/outdated-sample.json`; the same stand-in and the
+    same layout preferences are given to the launched app, so every picture of
+    the app shows one machine. `MPM_APP_BINARY` is how the app finds its `mpm`,
+    which a plain `open` cannot hand it.
+
+    :raises RuntimeError: When the app is neither running nor launchable.
+    """
+    if app_running():
+        print("mpm.app is already running")
+        return
+    if not APP.is_file():
+        msg = f"{APP} is missing: build it with tools/package.sh first"
+        raise RuntimeError(msg)
+    sys.path.insert(0, str(ROOT / "tools"))
+    try:
+        import panel_screenshots_update  # noqa: PLC0415
+    finally:
+        sys.path.remove(str(ROOT / "tools"))
+    version = json.loads((ROOT / "vendor" / "mpm.json").read_text(encoding="UTF-8"))
+    STAND_IN_DIR.mkdir(parents=True, exist_ok=True)
+    stand_in = STAND_IN_DIR / "mpm"
+    stand_in.write_text(
+        panel_screenshots_update.STAND_IN_MPM.replace("@VERSION@", version["version"]),
+        encoding="UTF-8",
+    )
+    stand_in.chmod(0o755)
+    environment = {
+        **os.environ,
+        "MPM_APP_BINARY": str(stand_in),
+        "FAKE_MPM_OUTDATED": str(panel_screenshots_update.FIXTURE),
+    }
+    subprocess.Popen(
+        [str(APP), *panel_screenshots_update.PREFERENCES],
+        env=environment,
+        start_new_session=True,
+    )
+    # The item draws a box in a circle while the first check runs, and the box
+    # alone once it settles: the frame wants the settled one.
+    deadline = time.monotonic() + 25
+    while not app_running():
+        if time.monotonic() > deadline:
+            msg = "the app did not come up"
+            raise RuntimeError(msg)
+        time.sleep(0.5)
+    time.sleep(10.0)
 
 
 def set_appearance(dark: bool) -> None:
@@ -524,8 +586,10 @@ def main() -> int:
 
     :return: Process exit code.
     """
-    if not app_running():
-        print("mpm.app is not running: build it with tools/package.sh and open it")
+    try:
+        launch_app()
+    except RuntimeError as exc:
+        print(exc)
         return 1
 
     helper = display_helper()

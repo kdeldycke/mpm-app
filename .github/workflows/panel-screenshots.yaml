@@ -55,20 +55,14 @@ jobs:
         timeout-minutes: 15
         run: python3 tools/panel_screenshots_update.py
 
-      # The menu bar only holds the status item while the app runs, so this step
-      # builds the bundle, opens it, and photographs the bar before quitting it.
-      # See tools/desktop_screenshots_update.py for the rationale.
-      - name: Build and open the app
+      # The capture launches the app itself, against the stand-in `mpm` that
+      # serves the recorded packages: a runner has no package manager, and the
+      # panel would show an error state no other picture of the app carries.
+      - name: Build the app
         timeout-minutes: 30
-        run: |
-          set -euo pipefail
-          tools/package.sh
-          open dist/mpm.app
-          # The item draws a box in a circle while the first check runs, and the
-          # box alone once it settles: the frame wants the settled one.
-          sleep 25
+        run: tools/package.sh
 
-      - name: Photograph the menu bar
+      - name: Photograph the panel open on the desktop
         timeout-minutes: 10
         run: python3 tools/desktop_screenshots_update.py
 
