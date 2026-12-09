@@ -142,6 +142,8 @@ jobs:
       # button brings the alert. The probe then answers the alert and the Ready to Install window like a user.
       - name: Install the update through the windows of Sparkle
         timeout-minutes: 15
+        env:
+          PYTHONUNBUFFERED: "1"
         shell: python3 {0}
         run: |
           import itertools
@@ -171,7 +173,7 @@ jobs:
               try
                 set windowName to (name of w) as text
               end try
-              repeat with e in (entire contents of w)
+              repeat with e in (get entire contents of w)
                 try
                   if (role of e) is "AXButton" then set out to out & windowName & tab & ((name of e) as text) & linefeed
                 end try
@@ -188,7 +190,7 @@ jobs:
               set procs to every application process whose bundle identifier is "com.deldycke.mpm"
               if (count of procs) is 0 then return "<no process>"
               repeat with w in (windows of (item 1 of procs))
-                repeat with e in (entire contents of w)
+                repeat with e in (get entire contents of w)
                   try
                     if (role of e) is "AXButton" and ((name of e) as text) is wanted then
                       perform action "AXPress" of e
@@ -208,15 +210,14 @@ jobs:
             set procs to every application process whose bundle identifier is "com.deldycke.mpm"
             if (count of procs) is 0 then return "<no process>"
             set pressed to 0
-            repeat with theBar in (menu bars of (item 1 of procs))
-              repeat with theItem in (UI elements of theBar)
-                try
-                  perform action "AXPress" of theItem
-                  set pressed to pressed + 1
-                end try
-              end repeat
+            set theBars to (get menu bars of (item 1 of procs))
+            repeat with theItem in (get UI elements of (item -1 of theBars))
+              try
+                perform action "AXPress" of theItem
+                set pressed to pressed + 1
+              end try
             end repeat
-            return pressed as text
+            return ((count of theBars) as text) & " menu bars, " & (pressed as text) & " status item presses"
           end tell
           """
 
@@ -231,7 +232,7 @@ jobs:
                 set windowName to (name of w) as text
               end try
               set out to out & "window: " & windowName & linefeed
-              repeat with e in (entire contents of w)
+              repeat with e in (get entire contents of w)
                 set itemRole to ""
                 set itemName to ""
                 set itemValue to ""
@@ -325,9 +326,14 @@ jobs:
 
           route = None
           fetched_at = None
+          seen = None
           deadline = time.monotonic() + 120
           while route is None and time.monotonic() < deadline:
-              if has_button("Install Update"):
+              buttons = osascript(BUTTONS)
+              if buttons != seen:
+                  print(f"Buttons: {buttons!r}")
+                  seen = buttons
+              if "\tInstall Update\n" in buttons + "\n":
                   route = "the alert that Sparkle opens at launch"
               elif fetched_at is None:
                   if '"GET /appcast.xml' in requests():
@@ -342,7 +348,7 @@ jobs:
           summary(f"- The update reached the user through {route}.")
 
           if route == "the update row of the panel":
-              print(f"Status item presses: {osascript(STATUS_ITEM)}")
+              print(f"Status item: {osascript(STATUS_ITEM)}")
               time.sleep(2)
               screenshot("panel")
               print(osascript(BUTTONS))
