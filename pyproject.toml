@@ -94,6 +94,12 @@ default.extend-ignore-re = [
   # not exist. Anchored on the whole prefix, which keeps a standalone `gir`
   # checked.
   "\\bgir1\\.2-",
+  # `Contents/MacOS` is the folder of an app bundle that holds its executable.
+  # The `MacOS` correction of `extend-identifiers` rewrites it to `macOS`, a
+  # folder no bundle has, so a case-sensitive volume misses the executable.
+  # Anchored on the `Contents` parent, in a path or a `pathlib` join, which
+  # keeps a standalone `MacOS` checked.
+  "\\bContents\\W{1,5}MacOS\\b",
 ]
 # Check hidden files and directories too, which typos skips by default: the
 # `.github/` workflows and the `.claude/` agents and skills live there.
