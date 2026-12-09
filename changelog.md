@@ -8,6 +8,7 @@
 - Mount each release image as `mpm <version>`, so two mounted releases stay apart in the Finder sidebar.
 - Host the GNOME Shell extension, which moved here from Meta Package Manager and keeps its own version: each release attaches its attested zip.
 - Add an upstream page that records what the bar plugin and the GNOME Shell extension sent to Xbar, SwiftBar and GNOME Shell.
+- Fix the screenshot cards of the bar plugin page, which linked to the site of the mpm CLI instead of the full-size image.
 
 ## [`0.1.1` (2026-12-08)](https://github.com/kdeldycke/mpm-app/compare/v0.1.0...v0.1.1)
 

@@ -1,13 +1,20 @@
 from __future__ import annotations
 
+import re
 import tomllib
 from pathlib import Path
 
 from extra_platforms import is_github_ci
+from sphinx.util import logging
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
     from sphinx.application import Sphinx
+
+ROOT_RELATIVE_URL = re.compile(r'(?:href|src)="(/(?!/)[^"]*)"')
+"""A link or an image of a page body that starts at the root of the host."""
+
+logger = logging.getLogger(__name__)
 
 project_path = Path(__file__).parent.parent.resolve()
 
@@ -143,6 +150,31 @@ copybutton_prompt_is_regexp = True
 copybutton_line_continuation_character = "\\"
 
 
+def reject_root_relative_urls(
+    app: Sphinx,
+    pagename: str,
+    templatename: str,
+    context: dict[str, object],
+    doctree: object,
+) -> None:
+    """Warn on each URL of a page body that starts at the root of the host.
+
+    mpm.run serves this site under `/app/`, so `/_images/…` lands on the site of
+    the mpm CLI instead of on an image of this one. Write such a link relative to
+    the page, like `../_images/…`. The build runs with warnings as errors, so the
+    warning fails it.
+    """
+    body = context.get("body")
+    if not isinstance(body, str):
+        return
+    for url in sorted(set(ROOT_RELATIVE_URL.findall(body))):
+        logger.warning(
+            "%s starts at the root of mpm.run, which serves this site under /app/.",
+            url,
+            location=pagename,
+        )
+
+
 def prune_build_artifacts(app: Sphinx, exception: Exception | None) -> None:
     """Delete what Sphinx leaves in the output tree that is not content.
 
@@ -176,7 +208,9 @@ def prune_build_artifacts(app: Sphinx, exception: Exception | None) -> None:
 def setup(app: Sphinx) -> None:
     """Sphinx extension entry point.
 
-    Removes what the build leaves in the output tree that is not content, with
-    :func:`prune_build_artifacts`.
+    Warns on each URL that starts at the root of the host, with
+    :func:`reject_root_relative_urls`, and removes what the build leaves in the
+    output tree that is not content, with :func:`prune_build_artifacts`.
     """
+    app.connect("html-page-context", reject_root_relative_urls)
     app.connect("build-finished", prune_build_artifacts)
