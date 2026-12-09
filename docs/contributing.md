@@ -11,9 +11,9 @@ $ swift test
 $ swift run mpm-app --status
 ```
 
-`swift run mpm-app` launches the menubar app without a bundle. `tools/package.sh` assembles an ad-hoc-signed `dist/mpm.app`. `open Package.swift` gives the full Xcode IDE experience; no `.xcodeproj` is checked in.
+`swift run mpm-app` launches the menubar app without a bundle. `tools/package.sh` assembles an ad-hoc-signed `dist/mpm.app`. `open Package.swift` gives the full Xcode IDE experience. No `.xcodeproj` is checked in, so the build runs from the command line and a review reads its configuration as plain text. Add a project only when an asset catalog or a Mac App Store build needs one.
 
-The suite uses Swift Testing. The Command Line Tools ship `Testing.framework` outside the folders that SwiftPM searches, so `Package.swift` adds these folders to the build. `swift test` runs the whole suite with the Command Line Tools (checked with Swift `6.4.2`), and CI runs it with the full Xcode toolchain.
+The suite uses Swift Testing. No test runs mpm or a package manager: the tests read the JSON output of mpm from `Tests/MPMKitTests/Fixtures/`. The Command Line Tools ship `Testing.framework` outside the folders that SwiftPM searches, so `Package.swift` adds these folders to the build. `swift test` runs the whole suite with the Command Line Tools (checked with Swift `6.4.2`), and CI runs it with the full Xcode toolchain.
 
 The Command Line Tools lack the `SwiftUIMacros` plugin. Under the macOS 27 SDK, SwiftUI's `@State` needs it, and the build fails with `plugin for module 'SwiftUIMacros' not found`. Build against the macOS 26 SDK that the Command Line Tools also ship, and set the same variable for `swift run`, `swift test` and `tools/package.sh`:
 
@@ -31,6 +31,23 @@ The app icon is the package box of [meta-package-manager](https://github.com/kde
 
 ```shell-session
 $ rsvg-convert --output assets/app-icon-1024.png --width 1024 --height 1024 assets/app-icon.svg
+```
+
+```{todo}
+Check what the console of the panel shows for an upgrade that asks for input, like a password for `sudo`.
+The panel runs mpm with no terminal, and with `/dev/null` as standard input.
+If such an upgrade fails or waits there, make the console offer to run it again in Terminal.
+```
+
+### The bundled mpm
+
+`vendor/mpm.json` pins the version of mpm that the app bundles, and the SHA-256 checksum of its Apple silicon binary. `tools/vendor_mpm.py` downloads that binary from the GitHub release of Meta Package Manager, and checks it against the checksum. The app gets a new version of mpm, and any change in its JSON output, only through a change of this manifest.
+
+```{todo}
+Bump `vendor/mpm.json` from a scheduled workflow: for each new release of Meta Package Manager, open a pull request with its version and checksum.
+In the same pull request, record the JSON fixtures of the tests again from the new binary.
+A change in the output of mpm then fails the tests before it reaches a release.
+In CI, also verify the attestation of the binary with `gh attestation verify --repo kdeldycke/meta-package-manager`.
 ```
 
 ## The bar plugin

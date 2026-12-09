@@ -27,6 +27,7 @@ if FileManager.default.fileExists(atPath: cltFrameworks + "/Testing.framework") 
 let package = Package(
     name: "mpm-app",
     platforms: [
+        // The state of the app uses `@Observable`, new in macOS 14.
         .macOS(.v14),
     ],
     dependencies: [

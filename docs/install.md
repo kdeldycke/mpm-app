@@ -24,6 +24,12 @@ To remove the app. `--zap` also deletes its settings and its cached list of outd
 $ brew uninstall --cask --zap mpm
 ```
 
+```{todo}
+Once the app is notarized, submit `Casks/mpm.rb` to homebrew/cask, so that `brew install --cask mpm` works without the tap.
+Homebrew accepts only apps that pass its Gatekeeper checks ([Acceptable Casks](https://docs.brew.sh/Acceptable-Casks)), and an app that is not notarized fails them.
+The token `mpm` clashes with no formula: the formula of the CLI is `meta-package-manager`.
+```
+
 ## From a release
 
 1. Download `mpm-<version>.dmg` from the [releases](https://github.com/kdeldycke/mpm-app/releases).
@@ -48,9 +54,31 @@ The hardened runtime is what the notary requires.
 Keep the ad-hoc path for builds without the secrets, so pull requests still build.
 The release build then submits the zip with `xcrun notarytool submit --wait`, staples the app with `xcrun stapler staple`, and zips it again.
 Add `spctl --assess --type execute` to the *Check the bundle* step of `.github/workflows/package.yaml`.
+Attest the stapled disk image, like `.github/workflows/release-app.yaml` attests the GNOME Shell extension.
+The bundled mpm is a Nuitka onefile binary, which unpacks a payload when it starts.
+Check that the notarized app still runs it from a quarantined download, on a Mac that never ran it.
+If it does not, build a Nuitka `--standalone` folder from the pinned mpm tag in CI, and sign each Mach-O file in it.
+As a last resort, bundle CPython from python-build-standalone, with the `meta-package-manager` wheel and its dependencies.
 When the first notarized release ships: delete this section, and the sentence about the blocked first launch in the readme.
 ```
 
 ## From source
 
 See the [contributing guide](contributing.md).
+
+## Mac App Store
+
+mpm.app is not on the Mac App Store. An app from the store runs in the App Sandbox, and so does every process it starts. The bundled `mpm` could then upgrade nothing: package managers keep their packages outside the sandbox, like in `/opt/homebrew` or `~/.npm`.
+
+```{todo}
+Evaluate a Mac App Store edition with a test build that runs one of these designs from end to end:
+
+- A monitor-only edition, which lists the outdated packages and leaves each upgrade to Terminal. `mpm outdated` also runs the package managers, so the sandbox can block it too.
+- A sandboxed front end that talks over a local socket to an agent, which the user installs from Homebrew. App Review accepts such front ends case by case.
+
+The review refuses the known ways around the sandbox: temporary-exception entitlements, privileged helpers, and XPC services that run outside it.
+An edition that bundles mpm also conflicts with its license, GPL-2.0-or-later.
+The terms of the store add restrictions that the GPL forbids: VLC left the App Store in 2011 for that reason.
+An exception to the license needs the consent of every contributor of mpm.
+Keep the code that runs mpm in `MPMKit`, apart from the UI, so that nothing rules out such an edition.
+```

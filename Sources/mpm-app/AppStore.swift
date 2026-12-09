@@ -351,7 +351,9 @@ final class AppStore {
 
     private func refreshInterval() -> TimeInterval {
         let hours = defaults.double(forKey: PrefKey.refreshIntervalHours)
-        // The plugin's 7-hour convention as default.
+        // The 7-hour default of the plugin, for the same reasons: a check uses
+        // many resources, and a short cycle can use up the GitHub API quota
+        // that Homebrew needs.
         return (hours > 0 ? hours : 7) * 3600
     }
 

@@ -72,6 +72,9 @@ struct MPMApp: App {
                 hasError: store.lastRefreshError != nil || (store.snapshot?.totalErrors ?? 0) > 0
             )
         }
+        // The `.menu` style takes plain menu items only: it has no room for the
+        // console of an upgrade, the accordions of the manager sections, or the
+        // spinner of a running row.
         .menuBarExtraStyle(.window)
 
         Settings {

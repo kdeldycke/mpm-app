@@ -67,6 +67,12 @@ public enum CooldownPolicy: String, CaseIterable, Sendable {
 
 /// High-level operations over the vendored mpm binary.
 ///
+/// The app holds no logic of its own about package managers: it reads the
+/// JSON reports of mpm and runs its subcommands. A change in how a manager is
+/// listed or upgraded belongs in mpm. Upgrades run through mpm too, never
+/// through the command line of a manager, so the configuration file of mpm
+/// applies to them.
+///
 /// Reads (`version`, `managers`, `outdated`) run directly; mutating commands
 /// (upgrades) are funneled through a strictly serial queue since package
 /// managers are not concurrency-safe.
