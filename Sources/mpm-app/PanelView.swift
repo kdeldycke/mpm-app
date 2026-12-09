@@ -43,6 +43,11 @@ struct PanelView: View {
                 .padding(10)
         }
         .frame(minWidth: Self.minimumWidth)
+        // The `MenuBarExtra` window takes the minimum size of the panel. A frame
+        // with a minimum width reports that minimum even when the package table
+        // is wider, and the window would cut the table on both sides. The ideal
+        // width, fixed here, follows the widest row.
+        .fixedSize(horizontal: true, vertical: false)
         // A panel opens with the keyboard focus on its first control, the
         // refresh button: like a menu, it draws no focus ring.
         .focusEffectDisabled()
