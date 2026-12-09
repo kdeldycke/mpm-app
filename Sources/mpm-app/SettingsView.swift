@@ -29,6 +29,9 @@ enum SettingsWindow {
 
 struct SettingsView: View {
     @Environment(AppStore.self) private var store
+    /// Optional, so that a host without an updater, like a renderer of
+    /// `tools/`, shows the view without its update controls.
+    @Environment(AppUpdater.self) private var updater: AppUpdater?
     @AppStorage(PrefKey.refreshIntervalHours) private var refreshIntervalHours = 7.0
     @AppStorage(PrefKey.groupByManager) private var groupByManager = false
     @AppStorage(PrefKey.tableRendering) private var tableRendering = true
@@ -89,6 +92,9 @@ struct SettingsView: View {
                     .onChange(of: launchAtLogin) {
                         applyLaunchAtLogin()
                     }
+            }
+            if let updater, updater.isAvailable {
+                updatesSection(updater)
             }
             managersSection
             Section("Diagnostics") {
@@ -201,6 +207,28 @@ struct SettingsView: View {
                 }
                 .help("The configuration page of the mpm documentation")
             }
+        }
+    }
+
+    // MARK: Updates of the app.
+
+    private func updatesSection(_ updater: AppUpdater) -> some View {
+        Section("Updates") {
+            Toggle(
+                "Check for updates automatically",
+                isOn: Binding(
+                    get: {
+                        updater.automaticallyChecksForUpdates
+                    },
+                    set: { enabled in
+                        updater.automaticallyChecksForUpdates = enabled
+                    }
+                )
+            )
+            Button("Check for Updates…") {
+                updater.checkForUpdates()
+            }
+            .disabled(!updater.canCheckForUpdates)
         }
     }
 

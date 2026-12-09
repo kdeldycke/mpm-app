@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Assemble dist/mpm.app from the SwiftPM release build and the vendored Apple
-# silicon mpm binary, then pack it as dist/mpm.dmg. Ad-hoc signed for local use
-# only: the bundle has no Developer ID signature and is not notarized.
+# Assemble dist/mpm.app from the SwiftPM release build, its Sparkle framework and
+# the vendored Apple silicon mpm binary, then pack it as dist/mpm.dmg. Ad-hoc
+# signed: the bundle has no Developer ID signature and is not notarized.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,6 +22,17 @@ BUILD_NUMBER="${BUILD_NUMBER:-1}"
 BUNDLE_ID="${BUNDLE_ID:-com.deldycke.mpm}"
 APP_DIR="${ROOT}/dist/mpm.app"
 
+# Where Sparkle reads the update feed, and the public half of the EdDSA key pair
+# that signs each update. Every shipped copy keeps both, so neither may change.
+# With no key, the bundle gets no updater, and a release build stops here: the
+# copies of that release could never update.
+SPARKLE_FEED_URL="https://mpm.run/app/appcast.xml"
+SPARKLE_PUBLIC_ED_KEY=""
+if [[ -z "${SPARKLE_PUBLIC_ED_KEY}" && "${VERSION}" != *.dev* ]]; then
+	echo "Release ${VERSION} needs SPARKLE_PUBLIC_ED_KEY in tools/package.sh." >&2
+	exit 1
+fi
+
 python3 "${ROOT}/tools/vendor_mpm.py"
 swift build --configuration release --package-path "${ROOT}"
 
@@ -29,6 +40,22 @@ rm -rf "${APP_DIR}"
 mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
 cp "${ROOT}/.build/release/mpm-app" "${APP_DIR}/Contents/MacOS/mpm-app"
 cp "${ROOT}/vendor/bin/mpm-arm64.bin" "${APP_DIR}/Contents/Resources/mpm-arm64.bin"
+
+# Sparkle without its XPC services, which only a sandboxed app uses.
+SPARKLE_DIR="${APP_DIR}/Contents/Frameworks/Sparkle.framework"
+mkdir -p "${APP_DIR}/Contents/Frameworks"
+ditto "${ROOT}/.build/release/Sparkle.framework" "${SPARKLE_DIR}"
+rm -rf "${SPARKLE_DIR}/XPCServices" "${SPARKLE_DIR}/Versions/B/XPCServices"
+
+# SwiftPM points rpaths of the executable at its build tree, where it put the
+# framework. Replace them with the folder of the bundle that holds it.
+EXECUTABLE="${APP_DIR}/Contents/MacOS/mpm-app"
+while IFS= read -r rpath; do
+	if [[ "${rpath}" == "${ROOT}/.build/"* ]]; then
+		install_name_tool -delete_rpath "${rpath}" "${EXECUTABLE}"
+	fi
+done < <(otool -l "${EXECUTABLE}" | sed -n 's/^ *path \(.*\) (offset [0-9]*)$/\1/p')
+install_name_tool -add_rpath "@executable_path/../Frameworks" "${EXECUTABLE}"
 
 # Pack assets/app-icon-1024.png into the .icns that CFBundleIconFile names.
 # sips and iconutil ship with macOS, and iconutil reads a folder only when its
@@ -47,6 +74,18 @@ for spec in \
 		--out "${ICONSET_DIR}/${spec#*:}.png" >/dev/null
 done
 iconutil --convert icns "${ICONSET_DIR}" --output "${APP_DIR}/Contents/Resources/mpm.icns"
+
+# `SUEnableAutomaticChecks` skips the question that Sparkle asks on the second
+# launch: the app checks for updates until its settings turn that off.
+SPARKLE_KEYS=""
+if [[ -n "${SPARKLE_PUBLIC_ED_KEY}" ]]; then
+	SPARKLE_KEYS="	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>${SPARKLE_FEED_URL}</string>
+	<key>SUPublicEDKey</key>
+	<string>${SPARKLE_PUBLIC_ED_KEY}</string>"
+fi
 
 cat >"${APP_DIR}/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -77,12 +116,17 @@ cat >"${APP_DIR}/Contents/Info.plist" <<PLIST
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© Kevin Deldycke</string>
+${SPARKLE_KEYS}
 </dict>
 </plist>
 PLIST
 
-# Sign nested executables first, then the bundle (no deprecated --deep).
+# Sign nested code first, then the bundle (no deprecated --deep). The helpers of
+# Sparkle go before its framework, in the order that Sparkle documents.
 codesign --force --sign - "${APP_DIR}/Contents/Resources/mpm-arm64.bin"
+codesign --force --sign - "${SPARKLE_DIR}/Versions/B/Autoupdate"
+codesign --force --sign - "${SPARKLE_DIR}/Versions/B/Updater.app"
+codesign --force --sign - "${SPARKLE_DIR}"
 codesign --force --sign - "${APP_DIR}"
 
 # The image holds the app beside an Applications shortcut, the target a user

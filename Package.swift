@@ -29,10 +29,20 @@ let package = Package(
     platforms: [
         .macOS(.v14),
     ],
+    dependencies: [
+        // Sparkle updates the app in place. SwiftPM has no release-age cooldown,
+        // and neither repomatic nor a bot of this repository bumps this file: the
+        // maintainer moves the exact pin by hand, to a release older than the
+        // `exclude-newer` cooldown of `pyproject.toml`.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
+    ],
     targets: [
         .executableTarget(
             name: "mpm-app",
-            dependencies: ["MPMKit"],
+            dependencies: [
+                "MPMKit",
+                .product(name: "Sparkle", package: "Sparkle"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v5),
             ]

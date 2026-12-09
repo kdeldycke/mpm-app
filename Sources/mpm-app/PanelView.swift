@@ -6,6 +6,9 @@ import SwiftUI
 /// inline console, and footer status.
 struct PanelView: View {
     @Environment(AppStore.self) private var store
+    /// Optional, so that a host without an updater, like the renderer of
+    /// `tools/`, shows the panel without its update reminder.
+    @Environment(AppUpdater.self) private var updater: AppUpdater?
     @Environment(\.openSettings) private var openSettings
     @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
 
@@ -22,6 +25,11 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
                 .padding(10)
+            if let version = updater?.pendingVersion {
+                Divider()
+                updateReminder(version)
+                    .padding(10)
+            }
             Divider()
             content
             if let job = store.activeJob {
@@ -67,6 +75,24 @@ struct PanelView: View {
             }
             .buttonStyle(.borderless)
             .help("Settings")
+        }
+    }
+
+    /// The update of mpm.app that a scheduled check found. The button brings
+    /// the alert of Sparkle to the front.
+    private func updateReminder(_ version: String) -> some View {
+        HStack(spacing: 8) {
+            Label {
+                Text(verbatim: "mpm.app \(version) is available")
+            } icon: {
+                Image(systemName: "arrow.down.circle.fill")
+                    .foregroundStyle(.tint)
+            }
+            .font(.callout)
+            Spacer()
+            Button("Update…") {
+                updater?.checkForUpdates()
+            }
         }
     }
 

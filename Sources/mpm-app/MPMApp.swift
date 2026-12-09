@@ -49,12 +49,21 @@ enum Main {
 
 struct MPMApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var store = AppStore()
+    @State private var store: AppStore
+    @State private var updater: AppUpdater
+
+    init() {
+        // The updater waits for the upgrades of the store before a relaunch.
+        let store = AppStore()
+        self.store = store
+        updater = AppUpdater(store: store)
+    }
 
     var body: some Scene {
         MenuBarExtra {
             PanelView()
                 .environment(store)
+                .environment(updater)
         } label: {
             MenuBarLabel(
                 snapshot: store.snapshot,
@@ -68,6 +77,7 @@ struct MPMApp: App {
         Settings {
             SettingsView()
                 .environment(store)
+                .environment(updater)
         }
         // The window starts at the ideal size of the view and resizes down to
         // its minimum size.
