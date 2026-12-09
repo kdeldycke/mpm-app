@@ -12,13 +12,13 @@ $ brew trust --cask kdeldycke/mpm-app/mpm
 $ brew install --cask mpm
 ```
 
-`brew upgrade` also upgrades the app. To upgrade it alone:
+The app updates itself, so `brew upgrade` leaves it out. To upgrade it with Homebrew:
 
 ```shell-session
 $ brew upgrade --cask mpm
 ```
 
-To remove the app. `--zap` also deletes its settings and its cached list of outdated packages:
+To remove the app. `--zap` also deletes its settings, its cached list of outdated packages and the updates it downloaded:
 
 ```shell-session
 $ brew uninstall --cask --zap mpm

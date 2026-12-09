@@ -20,6 +20,7 @@ cask "mpm" do
     strategy :github_latest
   end
 
+  auto_updates true
   depends_on arch: :arm64
   depends_on macos: :sonoma
 
@@ -29,6 +30,7 @@ cask "mpm" do
 
   zap trash: [
     "~/Library/Application Support/mpm-app",
+    "~/Library/Caches/com.deldycke.mpm",
     "~/Library/Preferences/com.deldycke.mpm.plist",
   ]
 end

@@ -6,6 +6,7 @@
 > This version is **not released yet** and is under active development.
 
 - Update the app in place with Sparkle, which checks for new versions on its own or from the settings. Upgrade once by hand from earlier versions.
+- Mark the Homebrew cask as self-updating, so `brew upgrade` skips the app. `brew upgrade --cask mpm` still upgrades it.
 - Mount each release image as `mpm <version>`, so two mounted releases stay apart in the Finder sidebar.
 - Host the GNOME Shell extension, which moved here from Meta Package Manager and keeps its own version: each release attaches its attested zip.
 - Add an upstream page that records what the bar plugin and the GNOME Shell extension sent to Xbar, SwiftBar and GNOME Shell.
