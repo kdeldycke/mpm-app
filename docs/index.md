@@ -19,6 +19,7 @@ gnome-shell
 :maxdepth: 2
 :hidden:
 contributing
+upstream
 history
 todolist
 GitHub repository <https://github.com/kdeldycke/mpm-app>
