@@ -11,7 +11,6 @@ name: 📸 Panel screenshots
       - bar-plugin/docs/outdated-sample.json
       - tools/panel_screenshots_update.py
       - tools/desktop_screenshots_update.py
-      - tools/panel_click_probe.py
       - tools/panel_snapshot.swift
       - vendor/mpm.json
 
@@ -72,21 +71,6 @@ jobs:
       - name: Photograph the menu bar
         timeout-minutes: 10
         run: python3 tools/desktop_screenshots_update.py
-
-      # Answers whether a click can open the panel on a runner: if it can, the
-      # next capture is one desktop shot with the panel open, and the render of
-      # tools/panel_screenshots_update.py retires. See tools/panel_click_probe.py.
-      - name: Probe a click on the status item
-        timeout-minutes: 5
-        run: python3 tools/panel_click_probe.py
-
-      - name: Keep the probe evidence
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: panel-click-probe
-          path: dist/probe
-          if-no-files-found: ignore
 
       - name: Quit the app
         run: pkill -f 'mpm.app/Contents/MacOS/mpm-app' || true

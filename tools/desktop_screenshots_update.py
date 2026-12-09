@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
-"""Photograph the menu bar of mpm.app, status item and all, for the documentation.
+"""Photograph the panel of mpm.app open on the desktop, for the documentation.
 
 Writes `docs/assets/desktop-{light,dark}.png`: the top-right corner of the main
-display, menu bar and wallpaper included, at the size the landing page of
-https://mpm.run/ draws it. The page hangs the panel of
-`tools/panel_screenshots_update.py` under the status item, so the two pictures
-show one desktop, and every pixel of both comes from the app or from the system.
+display, menu bar, status item, panel and wallpaper together, at the size the
+landing page of https://mpm.run/ draws it. Every pixel comes from the app or
+from the system: the panel is opened with `AXPress`, the accessibility action
+the probe of run 48116738217 proved reaches a SwiftUI `MenuBarExtra(.window)`
+where a mouse event and System Events' `click` do not.
 
 The app has to run: its status item only exists while the process does. Build
 the bundle with `tools/package.sh`, `open` it, and let it settle before running
-this script, which exits with `mpm.app is not running` otherwise. The panel
-cannot be opened for the photograph, since SwiftUI ignores a synthetic click on
-the status item, which is why the page composes the two pictures.
+this script, which exits with `mpm.app is not running` otherwise.
 
-The menu bar follows the system appearance, so the script switches
-`AppleInterfaceStyle`, restarts the processes that draw the bar, and measures the
-two frames it got: a bar that never repainted reads as bright in both, and that
-is an error rather than a pair of pictures. A frame that came back at one pixel
-per point is refused too, since every other capture of the page is at 2x.
+The menu bar follows the system appearance, so the script switches it through
+System Events, raises a fresh display per frame (a bar already up keeps the
+appearance it started with), and measures the two frames: a bar that never
+repainted reads as bright in both, and that is an error rather than a pair of
+pictures. A frame that came back at one pixel per point is refused too, since
+every other capture of the page is at 2x.
+
+A wallpaper is set first, since a runner has none: a black desktop behind the
+panel says nothing about the app.
 
 Usage: ``tools/desktop_screenshots_update.py``
 """
@@ -54,7 +57,7 @@ is raised, which then draws its bar in the new appearance."""
 WALLPAPER = ROOT / "assets" / "wallpaper.png"
 """Ground of the frames, the same gradient the landing page draws around the
 capture: a runner has no wallpaper of its own, and a black desktop behind the
-bar says nothing about the app."""
+panel says nothing about the app."""
 
 BAR_PLUGIN_DOCS = ROOT / "bar-plugin" / "docs"
 """Folder of the capture tool of the bar plugin, which holds the display helper."""
@@ -187,6 +190,38 @@ def display_helper():
     return bar_screenshots_update
 
 
+def open_panel() -> None:
+    """Open the panel with `AXPress`, the accessibility action.
+
+    The probe of run 48116738217 measured which presses reach a SwiftUI
+    `MenuBarExtra(.window)` on a runner: `AXPress` opens the panel, while a
+    `CGEvent` mouse click and System Events' `click` leave the desktop bare.
+    System Events enumerates the item by its role, since a `MenuBarExtra` reports
+    one on a runner where no other item does.
+
+    :raises RuntimeError: When the item is absent or the press is refused.
+    """
+    script = """
+tell application "System Events"
+  tell process "mpm-app"
+    repeat with theBar in menu bars
+      repeat with theItem in UI elements of theBar
+        try
+          perform action "AXPress" of theItem
+        end try
+      end repeat
+    end repeat
+  end tell
+end tell
+"""
+    pressed = subprocess.run(
+        ["osascript", "-e", script], check=False, capture_output=True
+    )
+    if pressed.returncode != 0:
+        msg = f"AXPress was refused: {pressed.stderr.decode().strip()}"
+        raise RuntimeError(msg)
+
+
 def photograph(path: Path, rect: str) -> None:
     """Photograph a rectangle of the screen into a picture.
 
@@ -293,26 +328,67 @@ def png_rows(path: Path, rows: int) -> list[bytes]:
     return decoded
 
 
-def bar_brightness(path: Path, scale: float) -> float:
-    """Measure how bright the menu bar of a picture is.
+def png_channels(path: Path) -> int:
+    """Read how many samples a decoded row of a picture holds per pixel.
+
+    :param path: The picture to read.
+    :return: The channel count of its pixels, 3 for an indexed picture.
+    :raises RuntimeError: When the picture is in a form this reader lacks.
+    """
+    data = path.read_bytes()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        msg = f"{path.name} is not a PNG"
+        raise RuntimeError(msg)
+    _, _, _, colour = struct.unpack(">IIBB", data[16:26])
+    if colour == 3:
+        return 3
+    channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(colour)
+    if channels is None:
+        msg = f"{path.name} reads colour type {colour}"
+        raise RuntimeError(msg)
+    return channels
+
+
+def frame_metrics(path: Path, scale: float) -> tuple[float, float]:
+    """Measure the two regions the gates read: the bar and the panel.
+
+    The bar must sit at the top, and the panel is the wide light block that opens
+    below it: its share is the count of its pixels over the strip under the bar.
 
     :param path: The picture to measure.
     :param scale: Pixels of the picture per point of the screen.
-    :return: Mean brightness of the bar's pixels, from 0 to 255.
+    :return: The mean brightness of the bar, and the panel's share of the strip.
     """
-    rows = max(1, int(BAR_HEIGHT * scale))
+    bar_rows = max(1, int(BAR_HEIGHT * scale))
+    channels = png_channels(path)
     total = 0
     count = 0
-    for line in png_rows(path, rows):
-        for index in range(0, len(line), 3):
-            red, green, blue = line[index : index + 3]
-            total += (red + green + blue) // 3
+    strip = png_rows(path, CAPTURE[1])
+    for line in strip[:bar_rows]:
+        for index in range(0, len(line), channels):
+            total += sum(line[index : index + channels]) // channels
             count += 1
-    return total / count
+    brightness = total / count
+    # The panel: its rows sit outside the wallpaper's brightness window. The
+    # gradient reads 199 to 221 row-wise, the light panel 240 to 255, the dark
+    # one 23 to 37, and a bare desktop reads 0 to 15. A panel row leaves the
+    # window without falling into the desktop's range.
+    panel_rows = 0
+    for line in strip[bar_rows:]:
+        pixels = len(line) // channels
+        total = sum(
+            sum(line[index * channels : index * channels + channels]) // channels
+            for index in range(pixels)
+        )
+        mean = total / pixels
+        if 16 <= mean < 96 or mean > 235:
+            panel_rows += 1
+    share = panel_rows / max(1, len(strip) - bar_rows)
+    return brightness, share
 
 
 def main() -> int:
-    """Photograph the menu bar in both appearances.
+    """Photograph the panel open on the desktop, in both appearances.
 
     :return: Process exit code.
     """
@@ -321,25 +397,31 @@ def main() -> int:
         return 1
 
     helper = display_helper()
-    set_wallpaper()
     ASSETS.mkdir(parents=True, exist_ok=True)
     pictures = {}
-    brightness = {}
+    metrics = {}
     scale = 1.0
     for dark, appearance in ((False, "light"), (True, "dark")):
         set_appearance(dark)
         pictures[appearance] = ASSETS / f"{PICTURE_STEM}-{appearance}.png"
         # A fresh display per frame: its bar is drawn after the switch, where a
-        # bar already up keeps the appearance it started with.
+        # bar already up keeps the appearance it started with. The panel opens
+        # after the display, so it hangs from the item that display drew.
         with helper.virtual_display():
+            set_wallpaper()
             width, _height = display_size()
             rect = f"{width - CAPTURE[0]},0,{CAPTURE[0]},{CAPTURE[1]}"
+            open_panel()
+            time.sleep(1.0)
             photograph(pictures[appearance], rect)
         header = struct.unpack(">II", pictures[appearance].read_bytes()[16:24])
         scale = header[1] / CAPTURE[1]
-        brightness[appearance] = bar_brightness(pictures[appearance], scale)
+        metrics[appearance] = frame_metrics(pictures[appearance], scale)
         name = pictures[appearance].relative_to(ROOT)
-        print(f"{name}: {header[0]}x{header[1]}, bar at {brightness[appearance]:.0f}")
+        print(
+            f"{name}: {header[0]}x{header[1]}, bar at {metrics[appearance][0]:.0f}, "
+            f"panel {metrics[appearance][1]:.0%}"
+        )
     # Leave the runner as it was found, so a later capture starts light.
     set_appearance(dark=False)
 
@@ -347,17 +429,26 @@ def main() -> int:
     # gives two bright frames, and nothing in the pictures says so.
     # A repaint takes the bar from about 220 to about 40, so a pair that differs by
     # a rounding error is a bar that never switched.
-    if brightness["light"] - brightness["dark"] < 30:
+    if metrics["light"][0] - metrics["dark"][0] < 30:
         print(
             "the menu bar did not repaint: it reads "
-            f"{brightness['light']:.0f} in the light appearance and "
-            f"{brightness['dark']:.0f} in the dark one"
+            f"{metrics['light'][0]:.0f} in the light appearance and "
+            f"{metrics['dark'][0]:.0f} in the dark one"
         )
         return 1
     # Every other capture of the page is at 2x, so a 1x frame has no place there.
     if scale < 2:
         print(f"the capture came back at {scale:g}x, not 2x: raise a 2x display first")
         return 1
+    # The panel has to be in the frame: a press that opened nothing leaves the
+    # wallpaper from the bar down.
+    for appearance, (brightness, share) in metrics.items():
+        if share < 0.2:
+            print(
+                f"the panel did not open in the {appearance} frame: its ground "
+                f"covers {share:.0%} of the strip under the bar"
+            )
+            return 1
     return 0
 
 
