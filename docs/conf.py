@@ -126,7 +126,11 @@ html_show_sourcelink = False
 # Copied verbatim to the root of the build, which is the directory
 # `wrangler pages deploy` uploads: Cloudflare Pages answers an unmatched route
 # with `/404.html`, and falls back to the home page with a `200` without one.
-html_extra_path = ["404.html"]
+# `appcast.xml` is the Sparkle update feed that mpm.app reads from
+# https://mpm.run/app/appcast.xml. Do not move or rename it: every shipped copy
+# of the app keeps that URL. It sits under `docs/` so that a push that changes it
+# matches the `paths:` filter of the docs workflow, which then deploys it.
+html_extra_path = ["404.html", "appcast.xml"]
 
 # Copied to `_static/` under their own names, so each keeps a stable URL. The
 # landing page of https://mpm.run/, built by meta-package-manager, shows them from
