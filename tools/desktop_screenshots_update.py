@@ -120,7 +120,7 @@ def app_running() -> bool:
     )
 
 
-APP = ROOT / "dist" / "mpm.app" / "Contents" / "MacOS" / "mpm-app"
+APP = ROOT / "dist" / "mpm.app" / "Contents" / "macOS" / "mpm-app"
 """The executable the capture launches, as `tools/package.sh` built it."""
 
 STAND_IN_DIR = ROOT / "dist" / "stand-in"
