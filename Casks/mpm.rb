@@ -31,6 +31,7 @@ cask "mpm" do
   zap trash: [
     "~/Library/Application Support/mpm-app",
     "~/Library/Caches/com.deldycke.mpm",
+    "~/Library/HTTPStorages/com.deldycke.mpm",
     "~/Library/Preferences/com.deldycke.mpm.plist",
   ]
 end
