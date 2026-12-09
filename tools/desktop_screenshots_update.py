@@ -176,6 +176,9 @@ def set_wallpaper() -> None:
     done = subprocess.run(["osascript", "-e", script], check=False, capture_output=True)
     if done.returncode != 0:
         print(f"System Events refused the wallpaper: {done.stderr.decode().strip()}")
+    # The picture lands on the desktop a moment after the setting does: the first
+    # display raised photographs black if the capture does not wait.
+    time.sleep(2.0)
 
 
 def display_helper():
@@ -256,6 +259,23 @@ end tell
         print(f"  bounds unreadable: {read.stdout.strip()!r}")
         return None
     return {"x": x, "y": y, "width": width, "height": height}
+
+
+def close_panel() -> None:
+    """Dismiss the panel, so the next `AXPress` opens it rather than closing it.
+
+    `key code 53` is Escape, which a `MenuBarExtra` window answers wherever the
+    pointer sits. A refusal is printed and left alone: the next frame's bounds
+    read reports a missing panel, which is the failure it causes.
+    """
+    dismissed = subprocess.run(
+        ["osascript", "-e", 'tell application "System Events" to key code 53'],
+        check=False,
+        capture_output=True,
+    )
+    if dismissed.returncode != 0:
+        print(f"  escape refused: {dismissed.stderr.decode().strip()}")
+    time.sleep(0.5)
 
 
 def photograph(path: Path, rect: str) -> None:
@@ -385,42 +405,92 @@ def png_channels(path: Path) -> int:
     return channels
 
 
-def frame_metrics(path: Path, scale: float) -> tuple[float, float]:
-    """Measure the two regions the gates read: the bar and the panel.
+def block_mean(
+    path: Path, rows: list[bytes], channels: int, region: tuple[int, int, int, int]
+) -> float:
+    """Average one rectangle of a decoded frame.
 
-    The bar must sit at the top, and the panel is the wide light block that opens
-    below it: its share is the count of its pixels over the strip under the bar.
+    :param path: The picture the rows came from, named in errors.
+    :param rows: The decoded rows of the whole frame.
+    :param channels: Samples per pixel of the rows.
+    :param region: The rectangle, as pixel `x0, y0, x1, y1`.
+    :return: The mean brightness of the rectangle, from 0 to 255.
+    """
+    x0, y0, x1, y1 = region
+    if y1 > len(rows) or x1 * channels > len(rows[0]):
+        msg = f"{path.name} does not cover the panel block {region}"
+        raise RuntimeError(msg)
+    total = 0
+    count = 0
+    for y in range(y0, y1):
+        line = rows[y]
+        for x in range(x0, x1):
+            total += sum(line[x * channels : x * channels + channels]) // channels
+            count += 1
+    return total / count
+
+
+def frame_metrics(
+    path: Path,
+    scale: float,
+    bounds: dict[str, float] | None,
+    rect_left: float,
+) -> tuple[float, float, float]:
+    """Measure the three gates of a frame: the bar, the panel, the wallpaper.
+
+    The panel is measured over its own reported bounds, not row-wise across the
+    frame: a row of the capture mixes the panel with whatever flanks it, and on
+    a bare desktop that mix lands in the wallpaper's brightness window and the
+    gate misses a panel that is plainly there. The wallpaper is measured beside
+    the panel, so a frame whose ground never landed is caught by its own gate.
 
     :param path: The picture to measure.
     :param scale: Pixels of the picture per point of the screen.
-    :return: The mean brightness of the bar, and the panel's share of the strip.
+    :param bounds: The panel's screen bounds, or `None` when none appeared.
+    :param rect_left: The x origin of the captured rectangle, in points.
+    :return: The bar's brightness, the panel block's mean, and the wallpaper
+        block's mean; the latter two are `-1` when their block is absent.
     """
-    bar_rows = max(1, int(BAR_HEIGHT * scale))
     channels = png_channels(path)
+    bar_rows = max(1, int(BAR_HEIGHT * scale))
+    strip = png_rows(path, int(CAPTURE[1] * scale))
     total = 0
     count = 0
-    strip = png_rows(path, CAPTURE[1])
     for line in strip[:bar_rows]:
         for index in range(0, len(line), channels):
             total += sum(line[index : index + channels]) // channels
             count += 1
     brightness = total / count
-    # The panel: its rows sit outside the wallpaper's brightness window. The
-    # gradient reads 199 to 221 row-wise, the light panel 240 to 255, the dark
-    # one 23 to 37, and a bare desktop reads 0 to 15. A panel row leaves the
-    # window without falling into the desktop's range.
-    panel_rows = 0
-    for line in strip[bar_rows:]:
-        pixels = len(line) // channels
-        total = sum(
-            sum(line[index * channels : index * channels + channels]) // channels
-            for index in range(pixels)
+
+    if bounds is None:
+        return brightness, -1.0, -1.0
+    px = (bounds["x"] - rect_left) * scale
+    py = bounds["y"] * scale
+    pw = bounds["width"] * scale
+    ph = bounds["height"] * scale
+    # The middle half of the panel: clear of its header and its foot.
+    panel = block_mean(
+        path,
+        strip,
+        channels,
+        (
+            int(px + pw * 0.25),
+            int(py + ph * 0.25),
+            int(px + pw * 0.75),
+            int(py + ph * 0.75),
+        ),
+    )
+    # The wallpaper beside the panel: a strip left of it, below the bar.
+    wx = int((bounds["x"] - 40 - rect_left) * scale)
+    wallpaper = -1.0
+    if wx > 0:
+        wallpaper = block_mean(
+            path,
+            strip,
+            channels,
+            (wx, int(py + ph * 0.25), wx + 10, int(py + ph * 0.75)),
         )
-        mean = total / pixels
-        if 16 <= mean < 96 or mean > 235:
-            panel_rows += 1
-    share = panel_rows / max(1, len(strip) - bar_rows)
-    return brightness, share
+    return brightness, panel, wallpaper
 
 
 def main() -> int:
@@ -435,7 +505,7 @@ def main() -> int:
     helper = display_helper()
     ASSETS.mkdir(parents=True, exist_ok=True)
     pictures = {}
-    metrics = {}
+    metrics: dict[str, dict[str, float]] = {}
     scale = 1.0
     for dark, appearance in ((False, "light"), (True, "dark")):
         set_appearance(dark)
@@ -467,13 +537,22 @@ def main() -> int:
             rect = f"{left:.0f},{top:.0f},{right - left:.0f},{bottom - top:.0f}"
             photograph(DIAGNOSTICS / f"{appearance}.png", full)
             photograph(pictures[appearance], rect)
+            # `AXPress` toggles: the next frame starts from a closed panel.
+            close_panel()
         header = struct.unpack(">II", pictures[appearance].read_bytes()[16:24])
         scale = header[1] / CAPTURE[1]
-        metrics[appearance] = frame_metrics(pictures[appearance], scale)
+        brightness, panel, wallpaper = frame_metrics(
+            pictures[appearance], scale, bounds, left
+        )
+        metrics[appearance] = {
+            "bar": brightness,
+            "panel": panel,
+            "wallpaper": wallpaper,
+        }
         name = pictures[appearance].relative_to(ROOT)
         print(
-            f"{name}: {header[0]}x{header[1]}, bar at {metrics[appearance][0]:.0f}, "
-            f"panel {metrics[appearance][1]:.0%}"
+            f"{name}: {header[0]}x{header[1]}, bar at {brightness:.0f}, "
+            f"panel {panel:.0f}, wallpaper {wallpaper:.0f}"
         )
     # Leave the runner as it was found, so a later capture starts light.
     set_appearance(dark=False)
@@ -482,24 +561,35 @@ def main() -> int:
     # gives two bright frames, and nothing in the pictures says so.
     # A repaint takes the bar from about 220 to about 40, so a pair that differs by
     # a rounding error is a bar that never switched.
-    if metrics["light"][0] - metrics["dark"][0] < 30:
+    if metrics["light"]["bar"] - metrics["dark"]["bar"] < 30:
         print(
             "the menu bar did not repaint: it reads "
-            f"{metrics['light'][0]:.0f} in the light appearance and "
-            f"{metrics['dark'][0]:.0f} in the dark one"
+            f"{metrics['light']['bar']:.0f} in the light appearance and "
+            f"{metrics['dark']['bar']:.0f} in the dark one"
         )
         return 1
     # Every other capture of the page is at 2x, so a 1x frame has no place there.
     if scale < 2:
         print(f"the capture came back at {scale:g}x, not 2x: raise a 2x display first")
         return 1
-    # A frame is only published when the panel is in it: a press that opened
-    # nothing leaves the wallpaper from the bar down.
-    for appearance, (brightness, share) in metrics.items():
-        if share < 0.2:
+    # The panel itself: the light one reads about 240 over its block, the dark
+    # one about 25, and a frame without it carries the wallpaper there instead.
+    for appearance, (low, high) in (("light", (220, 256)), ("dark", (0, 100))):
+        panel = metrics[appearance]["panel"]
+        if not low <= panel <= high:
             print(
-                f"the panel did not open in the {appearance} frame: its ground "
-                f"covers {share:.0%} of the strip under the bar"
+                f"the panel did not open in the {appearance} frame: its block "
+                f"reads {panel:.0f}, and {low} to {high} is the panel's range"
+            )
+            return 1
+    # The ground: the gradient reads 180 to 230 beside the panel, and a desktop
+    # whose picture never landed reads near 0.
+    for appearance, (low, high) in (("light", (150, 240)), ("dark", (150, 240))):
+        wallpaper = metrics[appearance]["wallpaper"]
+        if wallpaper >= 0 and not low <= wallpaper <= high:
+            print(
+                f"the wallpaper did not land in the {appearance} frame: it "
+                f"reads {wallpaper:.0f} beside the panel"
             )
             return 1
     return 0
