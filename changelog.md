@@ -1,6 +1,6 @@
 # Changelog
 
-## [`0.1.2.dev0` (unreleased)](https://github.com/kdeldycke/mpm-app/compare/v0.1.1...main)
+## [`0.2.0.dev0` (unreleased)](https://github.com/kdeldycke/mpm-app/compare/v0.1.1...main)
 
 > [!WARNING]
 > This version is **not released yet** and is under active development.
