@@ -50,10 +50,12 @@ jobs:
       - name: Merge the pull request when one is open
         env:
           GH_TOKEN: ${{ secrets.REPOMATIC_PAT || github.token }}
+        # The job has no checkout: `--repo` names the repository that `gh` otherwise reads from its git remote.
         run: |
-          number="$(gh pr list --head fix-changelog --state open --json number --jq '.[0].number')"
+          number="$(gh pr list --repo "${GITHUB_REPOSITORY}" --head fix-changelog --state open \
+            --json number --jq '.[0].number')"
           if [ -z "${number}" ]; then
             echo "No open changelog note: nothing to land."
             exit 0
           fi
-          gh pr merge "${number}" --rebase --delete-branch
+          gh pr merge "${number}" --repo "${GITHUB_REPOSITORY}" --rebase --delete-branch
