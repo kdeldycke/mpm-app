@@ -66,7 +66,7 @@ exclude-newer = "1 week"
 # the `lint-types` job cannot install it until it clears the 1-week cooldown on
 # 2026-12-08. Remove the entry after that date, or its fixed cutoff holds `ty`
 # back from every later release.
-exclude-newer-package = { soupsieve = "2026-12-03T00:00:00Z", ty = "2026-12-03T00:00:00Z" }
+exclude-newer-package = { ty = "2026-12-03T00:00:00Z" }
 package = false
 
 [tool.typos]
