@@ -24,14 +24,10 @@ APP_DIR="${ROOT}/dist/mpm.app"
 
 # Where Sparkle reads the update feed, and the public half of the EdDSA key pair
 # that signs each update. Every shipped copy keeps both, so neither may change.
-# With no key, the bundle gets no updater, and a release build stops here: the
-# copies of that release could never update.
+# Sparkle's `generate_keys --account mpm-app -p` prints the key from the
+# keychain that holds its private half.
 SPARKLE_FEED_URL="https://mpm.run/app/appcast.xml"
-SPARKLE_PUBLIC_ED_KEY=""
-if [[ -z "${SPARKLE_PUBLIC_ED_KEY}" && "${VERSION}" != *.dev* ]]; then
-	echo "Release ${VERSION} needs SPARKLE_PUBLIC_ED_KEY in tools/package.sh." >&2
-	exit 1
-fi
+SPARKLE_PUBLIC_ED_KEY="H1JMhSAHVeZMHjnsyPqaihaKQDgZeAItCheZaxldWsE="
 
 python3 "${ROOT}/tools/vendor_mpm.py"
 swift build --configuration release --package-path "${ROOT}"
@@ -77,16 +73,6 @@ iconutil --convert icns "${ICONSET_DIR}" --output "${APP_DIR}/Contents/Resources
 
 # `SUEnableAutomaticChecks` skips the question that Sparkle asks on the second
 # launch: the app checks for updates until its settings turn that off.
-SPARKLE_KEYS=""
-if [[ -n "${SPARKLE_PUBLIC_ED_KEY}" ]]; then
-	SPARKLE_KEYS="	<key>SUEnableAutomaticChecks</key>
-	<true/>
-	<key>SUFeedURL</key>
-	<string>${SPARKLE_FEED_URL}</string>
-	<key>SUPublicEDKey</key>
-	<string>${SPARKLE_PUBLIC_ED_KEY}</string>"
-fi
-
 cat >"${APP_DIR}/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -116,7 +102,12 @@ cat >"${APP_DIR}/Contents/Info.plist" <<PLIST
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© Kevin Deldycke</string>
-${SPARKLE_KEYS}
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>${SPARKLE_FEED_URL}</string>
+	<key>SUPublicEDKey</key>
+	<string>${SPARKLE_PUBLIC_ED_KEY}</string>
 </dict>
 </plist>
 PLIST
