@@ -4,7 +4,7 @@
 	"name": "Meta Package Manager",
 	"settings-schema": "org.gnome.shell.extensions.mpm",
 	"shell-version": ["46", "47", "48", "49", "50"],
-	"url": "https://github.com/kdeldycke/meta-package-manager",
+	"url": "https://github.com/kdeldycke/mpm-app",
 	"uuid": "mpm@kdeldycke.github.io",
-	"version-name": "8.4.0.dev0"
+	"version-name": "8.4.0"
 }

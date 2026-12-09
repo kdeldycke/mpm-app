@@ -23,8 +23,8 @@ concurrency:
 # Releases mpm.app the way repomatic releases a Python package, with the steps that fit an app. The prepare-release
 # pull request of changelog.yaml freezes the changelog and the versions in a `[changelog] Release vX.Y.Z` commit. Once
 # that commit lands on `main`, this workflow builds the app of that commit, tags it, publishes the GitHub release with
-# `mpm-<version>.dmg` and the notes of its changelog section, then opens the pull request that points the cask at the
-# release.
+# `mpm-<version>.dmg`, the packed GNOME Shell extension and the notes of its changelog section, then opens the pull
+# request that points the cask at the release.
 # repomatic's own release.yaml builds a wheel and publishes to PyPI instead, which an app has no use for.
 
 # Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
@@ -103,6 +103,71 @@ jobs:
       ref: ${{ matrix.commit }}
       version: ${{ matrix.current_version }}
 
+  # The pack invocation is duplicated from the `pack` job of tests-gnome-extension.yaml, which round-trips the same zip
+  # through `gnome-extensions install`. Keep the `--extra-source` whitelist identical in both, or the released artifact
+  # stops being the one that was tested.
+  pack-gnome-extension:
+    name: 🐚 Pack GNOME Shell extension v${{ matrix.current_version }}
+    needs: metadata
+    if: needs.metadata.outputs.release_commits_matrix
+    strategy:
+      matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      # `id-token` signs the attestation of the zip with the identity of this workflow, and `attestations` stores it.
+      attestations: write
+      contents: read
+      id-token: write
+    steps:
+      # The release commit, which holds the extension as this release ships it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      # The gnome-extensions CLI ships in the gnome-shell package, whose hard dependencies pull in the whole desktop. So
+      # install only the libraries the CLI links against, and extract the CLI from the package without installing it.
+      - name: Install gnome-extensions CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libgnome-autoar-0-0 libjson-glib-1.0-0 libsoup-3.0-0
+          apt-get download gnome-shell
+          dpkg-deb --extract gnome-shell_*.deb gnome-shell
+          echo "${RUNNER_TEMP}/gnome-shell/usr/bin" >> "${GITHUB_PATH}"
+      # The canonical packer: validates metadata.json, copies the schemas, and packs from an explicit file whitelist so
+      # stray files never leak into the zip. Non-standard files must be declared via --extra-source.
+      - name: Pack the extension
+        run: >
+          gnome-extensions pack --force
+          --extra-source=mpm.js
+          --extra-source=icons
+          --extra-source=license
+          --out-dir "$RUNNER_TEMP"
+          "gnome-shell/mpm@kdeldycke.github.io"
+      # The asset keeps one name across releases, so `releases/latest/download/` always serves the newest zip.
+      - name: Rename to the release asset name
+        run: >
+          mv "$RUNNER_TEMP/mpm@kdeldycke.github.io.shell-extension.zip"
+          "$RUNNER_TEMP/mpm-gnome-shell-extension.zip"
+      # Stored with the repository, where `gh attestation verify` finds it. GitHub signs it: no Apple account is
+      # involved, and the disk image stays out of it.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/mpm-gnome-shell-extension.zip
+      # The command the extension page gives users, run before the zip leaves the runner.
+      - name: Verify the attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh attestation verify "$RUNNER_TEMP/mpm-gnome-shell-extension.zip"
+          --repo "${GITHUB_REPOSITORY}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mpm-gnome-shell-extension-${{ matrix.current_version }}
+          path: ${{ runner.temp }}/mpm-gnome-shell-extension.zip
+          if-no-files-found: error
+
   create-tag:
     name: 📌 Tag v${{ matrix.current_version }}
     needs: [metadata, build]
@@ -133,7 +198,7 @@ jobs:
 
   create-release:
     name: 🐙 Publish v${{ matrix.current_version }}
-    needs: [metadata, create-tag]
+    needs: [metadata, create-tag, pack-gnome-extension]
     strategy:
       matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
     runs-on: ubuntu-26.04
@@ -151,10 +216,14 @@ jobs:
           path: downloaded
           # The artifact is the disk image itself: without this, the action unpacks it.
           skip-decompress: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mpm-gnome-shell-extension-${{ matrix.current_version }}
+          path: extension
       # The disk image keeps the name of the artifact, which names its version, so a folder of downloads holds one
       # file per release instead of `mpm.dmg`, `mpm (1).dmg`. The cask reads the same name. A release that already
       # exists is left as it is, so a re-run goes on to the cask.
-      - name: Publish the release with its versioned disk image
+      - name: Publish the release with its versioned disk image and the extension
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ matrix.current_version }}
@@ -166,8 +235,28 @@ jobs:
           mkdir dist
           mv downloaded/* "dist/mpm-${VERSION}.dmg"
           python3 tools/release_notes.py "${VERSION}" > notes.md
-          gh release create "v${VERSION}" "dist/mpm-${VERSION}.dmg" --verify-tag --title "v${VERSION}" \
-            --notes-file notes.md
+          gh release create "v${VERSION}" "dist/mpm-${VERSION}.dmg" extension/mpm-gnome-shell-extension.zip \
+            --verify-tag --title "v${VERSION}" --notes-file notes.md
+
+  # A tag pushed with the workflow token starts no workflow, and a dispatch is the one event that token can trigger. The
+  # capture runs on the tag because the preferences frame shows the version, and only a tag carries one users install.
+  dispatch-gnome-shell-screenshots:
+    name: 📸 Capture the GNOME Shell extension of v${{ matrix.current_version }}
+    needs: [metadata, create-tag]
+    strategy:
+      matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch the capture workflow on the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ matrix.current_version }}
+        run: >
+          gh workflow run gnome-shell-screenshots.yaml
+          --repo "${GITHUB_REPOSITORY}" --ref "v${VERSION}"
 
   bump-cask:
     name: 🍺 Point the cask at v${{ matrix.current_version }}

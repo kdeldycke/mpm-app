@@ -3,17 +3,25 @@ name: 🐚 Test GNOME Shell extension
 "on":
   workflow_dispatch:
   push:
+    branches:
+      - main
     paths:
+      - .github/workflows/release-app.yaml
       - .github/workflows/tests-gnome-extension.yaml
+      - Tests/MPMKitTests/Fixtures/version-diff-cases.json
+      - bar-plugin/bar_plugin.py
+      - docs/assets/gnome-shell-*.png
+      - docs/gnome-shell.md
       - gnome-shell/**
-      - tests/gnome/**
-      - tests/test_gnome_extension.py
   pull_request:
     paths:
+      - .github/workflows/release-app.yaml
       - .github/workflows/tests-gnome-extension.yaml
+      - Tests/MPMKitTests/Fixtures/version-diff-cases.json
+      - bar-plugin/bar_plugin.py
+      - docs/assets/gnome-shell-*.png
+      - docs/gnome-shell.md
       - gnome-shell/**
-      - tests/gnome/**
-      - tests/test_gnome_extension.py
 
 permissions: {}
 
@@ -23,24 +31,24 @@ concurrency:
 
 # Exercise the GNOME Shell extension outside a GNOME session: its sources are
 # held to GNOME Shell's own coding style, its shell-free mpm.js module runs
-# under a bare gjs interpreter (see tests/gnome/run-tests.js for the
-# rationale), and the GSettings schema compiles with the same strict checks
-# `gnome-extensions install` applies. The static invariants
-# (tests/test_gnome_extension.py) are `once`-marked and need no job here: the
-# `once-tests` job of tests.yaml is their single executor.
+# under a bare gjs interpreter (see gnome-shell/tests/run-tests.js for the
+# rationale), the static invariants of gnome-shell/tests/test_gnome_extension.py
+# run under pytest, and the GSettings schema compiles with the same strict checks
+# `gnome-extensions install` applies. The `paths:` filters name every file those
+# tests read outside `gnome-shell/`.
 # Visual QA needs a real GNOME session and stays manual: install the zip
 # artifact packed below with `gnome-extensions install --force <zip>`.
 
-# Supply-chain cooldown: no package published within the window can be resolved
-# by any command in this workflow. Set here, not per command, so it also covers
-# the `npx` invocation below and any step added later. Held equal to
-# `[tool.repomatic] minimum-release-age`. See AGENTS.md for the rationale.
+# Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like
+# in tests.yaml. Set here, not per command, so it also covers the `npx`
+# invocation below and any step added later.
 env:
   NPM_CONFIG_MIN_RELEASE_AGE: 7
   UV_EXCLUDE_NEWER: "1 week"
 
 jobs:
 
+  # This workflow is owned by this repository: repomatic does not manage this file name.
   eslint:
     name: Lint JavaScript
     runs-on: ubuntu-26.04
@@ -67,12 +75,10 @@ jobs:
           "eslint@^9"
           "git+https://gitlab.gnome.org/World/javascript/eslint-config-gnome.git#c479d059e8d9ea99c3b53c2ea43abf7fdb05eb51"
       # ESLint runs from the repository root, which is what the config
-      # resolves its file globs against. Naming both directories explicitly
-      # keeps it off the rest of the tree.
+      # resolves its file globs against. Naming the directory explicitly keeps
+      # it off the rest of the tree.
       - name: Run ESLint
-        run: >
-          npx eslint --config gnome-shell/eslint.config.mjs
-          gnome-shell tests/gnome
+        run: npx eslint --config gnome-shell/eslint.config.mjs gnome-shell
 
   gjs-tests:
     name: gjs unit suite
@@ -91,9 +97,28 @@ jobs:
           glib-compile-schemas --strict --dry-run
           "gnome-shell/mpm@kdeldycke.github.io/schemas/"
       - name: Run gjs unit suite
-        run: gjs -m tests/gnome/run-tests.js
+        run: gjs -m gnome-shell/tests/run-tests.js
 
-  # Mirrors the `build-gnome-extension` job of release.yaml, which packs the zip
+  # The module reads the extension sources as text and imports nothing but pytest,
+  # so no project environment backs it. `test_gjs_unit_suite` skips here, the
+  # `gjs-tests` job above being the one that drives that suite.
+  static-invariants:
+    name: Static invariants
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # Pin what CI downloads: unpinned, setup-uv installs the newest uv
+          # satisfying `required-version`.
+          version: "0.13.9"
+      - name: Run the static invariants
+        run: uvx --no-progress 'pytest==9.2.0' gnome-shell/tests
+
+  # Mirrors the `pack-gnome-extension` job of release-app.yaml, which packs the zip
   # attached to every release: the `--extra-source` whitelist must stay identical
   # in both, or this job stops testing the artifact users download.
   pack:
@@ -152,12 +177,12 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           # Pin what CI downloads: unpinned, setup-uv installs the newest uv
           # satisfying `required-version`. `sync-workflow-pins` bumps it once a
           # uv release clears the cooldown window.
-          version: "0.13.6"
+          version: "0.13.9"
       # shexli exits 0 whatever it finds, errors included, so its exit code
       # cannot gate anything: the JSON summary is the only usable signal.
       #

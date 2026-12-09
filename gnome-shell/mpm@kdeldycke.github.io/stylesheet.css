@@ -1,5 +1,6 @@
 /* All classes are namespaced under .mpm- and referenced from extension.js:
-   tests/test_gnome_extension.py enforces the mapping in both directions. */
+   gnome-shell/tests/test_gnome_extension.py enforces the mapping in both
+   directions. */
 
 /* Panel indicator: icon + count label. */
 .mpm-indicator .panel-status-menu-box {

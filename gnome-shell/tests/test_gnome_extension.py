@@ -19,11 +19,11 @@
 The extension is GJS code the Python suite cannot import, so these tests pin the
 contracts that keep its moving parts in sync: the `metadata.json` identity, the
 GSettings schema, the stylesheet classes, the icon set and the argv builders.
-The behavioral coverage lives in `tests/gnome/run-tests.js`, executed under a
-bare `gjs` interpreter by {func}`test_gjs_unit_suite` when one is installed.
-No CI runner running pytest installs `gjs`, so that wrapper is a convenience for
-a developer who has one: in CI the same script is driven directly by the `gjs`
-job of the `tests-gnome-extension.yaml` workflow.
+The behavioral coverage lives in `gnome-shell/tests/run-tests.js`, executed
+under a bare `gjs` interpreter by `test_gjs_unit_suite` when one is installed.
+The CI job running pytest installs no `gjs`, so that wrapper is a convenience
+for a developer who has one: in CI the same script is driven directly by the
+`gjs` job of the `tests-gnome-extension.yaml` workflow.
 """
 
 from __future__ import annotations
@@ -41,13 +41,7 @@ from xml.etree import ElementTree
 
 import pytest
 
-from meta_package_manager import __version__
-
-pytestmark = pytest.mark.once
-"""These assert on checked-in extension sources, not on the host: the
-`once-tests` job runs them on a single runner instead of every matrix cell."""
-
-PROJECT_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parents[2]
 
 EXTENSION_UUID = "mpm@kdeldycke.github.io"
 
@@ -55,7 +49,7 @@ EXTENSION_DIR = PROJECT_ROOT / "gnome-shell" / EXTENSION_UUID
 
 SCHEMA_ID = "org.gnome.shell.extensions.mpm"
 
-GJS_RUNNER = PROJECT_ROOT / "tests" / "gnome" / "run-tests.js"
+GJS_RUNNER = PROJECT_ROOT / "gnome-shell" / "tests" / "run-tests.js"
 
 EXPECTED_ICON_STATES = frozenset({
     "checking",
@@ -83,7 +77,7 @@ Documentation: [`gnome-extensions(1)` man
 page](https://man.archlinux.org/man/extra/gnome-shell/gnome-extensions.1.en).
 """
 
-PACKING_WORKFLOWS = ("release.yaml", "tests-gnome-extension.yaml")
+PACKING_WORKFLOWS = ("release-app.yaml", "tests-gnome-extension.yaml")
 """Both workflows packing the extension: one produces the release asset, the
 other the artifact round-tripped through `gnome-extensions install`."""
 
@@ -119,6 +113,33 @@ def _gschema_keys() -> list[str]:
     return [key.attrib["name"] for key in _gschema().findall("key")]
 
 
+def _install_argv(source: str) -> tuple[str, ...]:
+    """The `INSTALL_ARGV` literal of a source file, JavaScript or Python.
+
+    Both dialects spell it as a bracketed list of quoted strings, so one reader
+    covers the two. Read as text rather than imported, since one of the two
+    files is JavaScript.
+    """
+    literal = re.search(r"INSTALL_ARGV = [\[(](.+?)[\])]", source, re.DOTALL)
+    assert literal
+    return tuple(re.findall(r"['\"]([^'\"]+)['\"]", literal.group(1)))
+
+
+def _shell_env_gate(source: str) -> tuple[int, ...]:
+    """The `SHELL_ENV_MIN_VERSION` literal of a source file, JavaScript or Python.
+
+    Same two dialects as `_install_argv`: a bracketed list of integers.
+    """
+    literal = re.search(r"SHELL_ENV_MIN_VERSION = [\[(](.+?)[\])]", source)
+    assert literal
+    return tuple(int(part) for part in re.findall(r"\d+", literal.group(1)))
+
+
+def _bar_plugin_source() -> str:
+    """The source of the SwiftBar and Xbar plugin, the other frontend."""
+    return (PROJECT_ROOT / "bar-plugin" / "bar_plugin.py").read_text(encoding="UTF-8")
+
+
 def _extra_sources(workflow: str) -> set[str]:
     """Sources whitelisted with `--extra-source` by a workflow's pack step."""
     workflow_file = PROJECT_ROOT / ".github" / "workflows" / workflow
@@ -151,11 +172,17 @@ def test_metadata_well_formed():
     assert metadata["name"] == "Meta Package Manager"
     assert metadata["settings-schema"] == SCHEMA_ID
     assert metadata["gettext-domain"] == "meta-package-manager"
-    assert metadata["url"] == "https://github.com/kdeldycke/meta-package-manager"
+    assert metadata["url"] == "https://github.com/kdeldycke/mpm-app"
     # ESM-era GNOME releases only: 46 is the Ubuntu 24.04 LTS floor.
     assert metadata["shell-version"] == ["46", "47", "48", "49", "50"]
-    # Kept in lockstep with the package by bump-my-version.
-    assert metadata["version-name"] == __version__
+    # The extension keeps a version of its own, apart from the one of mpm.app.
+    # It continues the `8.x` line of its releases in meta-package-manager, which
+    # extensions.gnome.org shows to users: the floor below is the first version
+    # this repository ships, so a reset to the version of the app fails here.
+    # Every release packs the file as it stands, so it carries no `.devN` suffix.
+    version = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", metadata["version-name"])
+    assert version
+    assert tuple(int(part) for part in version.groups()) >= (8, 4, 0)
 
 
 def test_gschema_well_formed():
@@ -223,16 +250,14 @@ def test_no_orphan_icons():
     assert shipped == {"mpm-logo.svg"}
 
 
-def test_logo_matches_the_brand_mark():
-    """The extension ships the brand mark itself, not a fork of it.
+def test_install_bootstrap_matches_the_bar_plugin():
+    """Both frontends offer the same command to install a missing `mpm`.
 
-    `docs/brand_update.py` owns every artwork under `docs/assets/`, but not this
-    copy: the extension bundles its own icons, and the flat redesign had to be
-    carried over by hand. Byte-identity turns the next such drift into a failure.
+    The two menus are written in different languages against different toolkits,
+    so nothing else holds their bootstrap offer together.
     """
-    bundled = (EXTENSION_DIR / "icons" / "mpm-logo.svg").read_text(encoding="UTF-8")
-    brand = (PROJECT_ROOT / "docs" / "assets" / "icon.svg").read_text(encoding="UTF-8")
-    assert bundled == brand
+    extension = _install_argv(_extension_source("mpm.js"))
+    assert extension == _install_argv(_bar_plugin_source())
 
 
 def test_pack_whitelists_are_identical():
@@ -259,7 +284,7 @@ def test_pack_whitelist_covers_every_source():
     assert shipped - PACK_DEFAULTS == _extra_sources(PACKING_WORKFLOWS[0])
 
 
-def test_bundled_license_matches_the_project():
+def test_bundled_license_is_the_gpl():
     """The extension carries its own copy of the license.
 
     The zip is distributed detached from the repository, on GitHub releases and
@@ -267,7 +292,18 @@ def test_bundled_license_matches_the_project():
     a `GPL-2.0-or-later` codebase: the license text has to travel with it.
     """
     bundled = (EXTENSION_DIR / "license").read_text(encoding="UTF-8")
-    assert bundled == (PROJECT_ROOT / "license").read_text(encoding="UTF-8")
+    assert "GNU GENERAL PUBLIC LICENSE" in bundled
+    assert "Version 2, June 1991" in bundled
+
+
+def test_shell_env_gate_matches_the_bar_plugin():
+    """Both frontends pass `--shell-env` from the same `mpm` release on.
+
+    An older `mpm` rejects the option as unknown, so the gate is what keeps a
+    distribution's `mpm` working under a newer frontend.
+    """
+    extension = _shell_env_gate(_extension_source("mpm.js"))
+    assert extension == _shell_env_gate(_bar_plugin_source())
 
 
 def test_runtime_argv_long_form():
@@ -315,13 +351,15 @@ def test_process_import_boundaries():
 
 
 def _capture_driver():
-    """Load `docs/gnome_screenshots_update.py` by path, `docs` being no package."""
+    """Load `gnome_screenshots_update.py` by path, its folder being no package."""
     spec = importlib.util.spec_from_file_location(
         "gnome_screenshots_update",
-        PROJECT_ROOT / "docs" / "gnome_screenshots_update.py",
+        PROJECT_ROOT / "gnome-shell" / "docs" / "gnome_screenshots_update.py",
     )
-    module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
-    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
     return module
 
 
@@ -339,7 +377,8 @@ def test_capture_settings_exist_in_the_schema():
     A renamed key would otherwise surface as a `gsettings set` failure minutes
     into a headless GNOME session, on a runner, instead of here.
     """
-    source = (PROJECT_ROOT / "docs" / "gnome_screenshots_update.py").read_text("UTF-8")
+    driver = PROJECT_ROOT / "gnome-shell" / "docs" / "gnome_screenshots_update.py"
+    source = driver.read_text("UTF-8")
     written = set()
     for node in ast.walk(ast.parse(source)):
         if (

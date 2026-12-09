@@ -1,14 +1,14 @@
 /* Logic of the Meta Package Manager GNOME Shell extension, with no shell code.
  *
  * This module is the GJS counterpart of the SwiftBar/Xbar plugin launcher
- * (bar-plugin/bar_plugin.py of kdeldycke/mpm-app): find a runnable mpm, check its version
+ * (bar-plugin/bar_plugin.py): find a runnable mpm, check its version
  * against a minimum, run `sync` and then `outdated`, and build the commands of
  * the menu actions. extension.js holds the rendering.
  *
  * This file imports gi://Gio and gi://GLib only, and no
  * resource:///org/gnome/shell/* module. The whole file then loads in a bare
  * `gjs -m` interpreter, and the test suite calls every function below outside
- * a GNOME session (see tests/gnome/run-tests.js in the repository).
+ * a GNOME session (see gnome-shell/tests/run-tests.js in the repository).
  */
 
 import Gio from 'gi://Gio';
@@ -26,8 +26,8 @@ export const MPM_MIN_VERSION = [6, 4, 0];
  * so a manager installed under the home directory is invisible to mpm until
  * mpm adopts the login shell's environment itself. An older mpm rejects the
  * option as unknown, which is worse than the narrow PATH. bar_plugin.py
- * carries the same gate, and tests/test_gnome_extension.py holds the two in
- * sync. */
+ * carries the same gate, and gnome-shell/tests/test_gnome_extension.py
+ * holds the two in sync. */
 export const SHELL_ENV_MIN_VERSION = [8, 0, 0];
 
 /* Default `--timeout` in seconds, the same value as in bar_plugin.py. The mpm
@@ -36,8 +36,8 @@ export const SHELL_ENV_MIN_VERSION = [8, 0, 0];
 export const MPM_TIMEOUT = 60;
 
 /* Command offered when no mpm is found. bar_plugin.py offers the same command
- * in its own menu, and tests/test_gnome_extension.py checks that the two are
- * equal. uv may be missing too, and the documentation item next to it covers
+ * in its own menu, and gnome-shell/tests/test_gnome_extension.py checks that
+ * the two are equal. uv may be missing too, and the documentation item next to it covers
  * that case. */
 export const INSTALL_ARGV = [
     'uv', 'tool', 'install', '--upgrade', 'meta-package-manager',
@@ -328,8 +328,9 @@ function purlQuote(text) {
 /**
  * Return the pURL, with no version, that ties a package to its manager.
  * `mpm upgrade` resolves this form with no search in the installed packages.
- * This is `manager_purl()` in meta_package_manager/package.py, and
- * tests/purl-cases.json checks that both produce the same strings.
+ * This is `manager_purl()` in meta_package_manager/package.py of mpm.
+ * gnome-shell/tests/purl-cases.json copies the tests/purl-cases.json corpus
+ * that mpm holds that function to.
  *
  * @param {string} managerId - The manager ID, used as the pURL type.
  * @param {string} packageId - The package ID, as mpm reports it.
@@ -361,8 +362,8 @@ export function upgradeAllArgv(mpm, managerId, options = []) {
 
 /**
  * Parse the JSON payload of `mpm --table-format json outdated` into a plain
- * menu model. tests/test_cli.py::check_packages_payload checks the shape of
- * that payload upstream.
+ * menu model. The tests/test_cli.py::check_packages_payload of mpm checks the
+ * shape of that payload upstream.
  *
  * @param {string} text - The raw stdout of the outdated call.
  * @returns {{managers: Array<{id: string, name: string,
@@ -403,8 +404,9 @@ export function parseOutdated(text) {
  * it. "1.23" against "1.24" gives ".23" and ".24", and not "3" and "4", and
  * not "23" and "24".
  *
- * tests/version-diff-cases.json is the corpus that both test suites check,
- * each against its own implementation.
+ * Tests/MPMKitTests/Fixtures/version-diff-cases.json is the corpus that the
+ * gjs suite, the bar plugin tests and the Swift tests check, each against
+ * its own implementation.
  *
  * @param {string} installed - Installed version string.
  * @param {string} latest - Latest version string.

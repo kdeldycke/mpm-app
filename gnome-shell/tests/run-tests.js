@@ -2,18 +2,18 @@
  *
  * Runs under a bare gjs interpreter, no GNOME session required:
  *
- *     gjs -m tests/gnome/run-tests.js
+ *     gjs -m gnome-shell/tests/run-tests.js
  *
- * Driven by tests/test_gnome_extension.py when gjs is installed, and by the
- * tests-gnome-extension.yaml workflow in CI. Output is TAP-ish: one line per
- * check, non-zero exit on any failure.
+ * Driven by gnome-shell/tests/test_gnome_extension.py when gjs is installed,
+ * and by the tests-gnome-extension.yaml workflow in CI. Output is TAP-ish:
+ * one line per check, non-zero exit on any failure.
  */
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import system from 'system';
 
-import * as Mpm from '../../gnome-shell/mpm@kdeldycke.github.io/mpm.js';
+import * as Mpm from '../mpm@kdeldycke.github.io/mpm.js';
 
 let counter = 0;
 let failures = 0;
@@ -167,25 +167,29 @@ function testParseOutdated() {
         model.managers[1].packages, []);
 }
 
-/* The split contract lives in tests/version-diff-cases.json, read here and by
- * test_version.py::test_diff_versions. One list, two implementations: a case
- * added to the file is asserted against both on the next run, which is what
- * keeps this function and the Python diff_versions() from drifting apart. They
+/* The split contract lives in Tests/MPMKitTests/Fixtures/version-diff-cases.json,
+ * a copy of the corpus of mpm, read here, by the Swift VersionDiffTests and by
+ * the bar plugin tests. One list, three implementations: a case added to the
+ * file is asserted against each on the next run, which is what keeps this
+ * function and the diff_versions() of the bar plugin from drifting apart. They
  * had, on 17 of 21 pairs, this one leaving the separator introducing the
  * diverging token in the dimmed prefix where the bar plugin colored it. */
 const VERSION_DIFF_CASES = JSON.parse(new TextDecoder().decode(
     Gio.File.new_for_uri(import.meta.url)
         .get_parent()
         .get_parent()
+        .get_parent()
+        .get_child('Tests')
+        .get_child('MPMKitTests')
+        .get_child('Fixtures')
         .get_child('version-diff-cases.json')
         .load_contents(null)[1]));
 
-/* The pURL each menu action passes to `mpm upgrade`, read from the same file
- * as test_specifier.py::test_manager_purl_reads_back, which holds the Python
+/* The pURL each menu action passes to `mpm upgrade`, read from a copy of the
+ * tests/purl-cases.json of mpm, whose test_specifier.py holds the Python
  * manager_purl() to these strings and parses each one back. */
 const PURL_CASES = JSON.parse(new TextDecoder().decode(
     Gio.File.new_for_uri(import.meta.url)
-        .get_parent()
         .get_parent()
         .get_child('purl-cases.json')
         .load_contents(null)[1]));

@@ -23,12 +23,13 @@ is a genuine capture of the widget rather than a drawing of one: the shell, the
 theme, the fonts and the extension are all real, and only the package data is
 held still.
 
-Driven by `.github/workflows/docs-screenshots.yaml`, which is where it belongs:
+Driven by `.github/workflows/gnome-shell-screenshots.yaml`, which is where it
+belongs:
 the capture needs a Linux host with GNOME installed, and a session bus of its
 own. A local run is the same command:
 
 ```shell-session
-$ dbus-run-session -- python3 docs/gnome_screenshots_update.py
+$ dbus-run-session -- python3 gnome-shell/docs/gnome_screenshots_update.py
 ```
 
 Every XDG directory is repointed into a scratch tree first, so a local run leaves
@@ -75,7 +76,7 @@ TYPE_CHECKING = False
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Mapping
 
-PROJECT_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parents[2]
 
 EXTENSION_UUID = "mpm@kdeldycke.github.io"
 
@@ -83,7 +84,7 @@ EXTENSION_DIR = PROJECT_ROOT / "gnome-shell" / EXTENSION_UUID
 
 SCHEMA_ID = "org.gnome.shell.extensions.mpm"
 
-FIXTURE = PROJECT_ROOT / "docs" / "outdated-sample.json"
+FIXTURE = PROJECT_ROOT / "gnome-shell" / "docs" / "outdated-sample.json"
 """Recorded `mpm --table-format json outdated` payload every capture renders.
 
 Committed rather than produced live: a capture driven by the runner's own
@@ -112,9 +113,9 @@ middle is photographed: the blank band under the last card says how tall the
 page really is, and {func}`fit_prefs_window` shrinks the window to that before
 the shutter. A fixed height was tuned to the page first, and a row added to
 `prefs.js` later pushed the *About* group's last line under the window's edge
-([#2086](https://github.com/kdeldycke/meta-package-manager/pull/2086)), which
-is the failure a measured height cannot have. This only has to clear the page: a
-page taller than it fails the capture, naming the shortfall.
+([kdeldycke/meta-package-manager#2086](https://github.com/kdeldycke/meta-package-manager/pull/2086)),
+which is the failure a measured height cannot have. This only has to clear the
+page: a page taller than it fails the capture, naming the shortfall.
 """
 
 FRAME_TOLERANCE_LEVELS = 2
@@ -124,8 +125,8 @@ frame and still count as the same picture.
 A live desktop repaints one menu with rounding jitter: two runs of a single
 commit differed by one level on eleven pixels along a menu's rounded corners,
 and a sync comparing bytes rewrote the file for it
-([#2090](https://github.com/kdeldycke/meta-package-manager/pull/2090)). A
-change worth committing moves whole rows, which no cap this low lets through.
+([kdeldycke/meta-package-manager#2090](https://github.com/kdeldycke/meta-package-manager/pull/2090)).
+A change worth committing moves whole rows, which no cap this low lets through.
 """
 
 FRAME_TOLERANCE_SHARE = 0.001
@@ -898,20 +899,15 @@ def isolate_environment(root: Path) -> None:
         os.environ[variable] = str(path)
 
 
-def project_version() -> str:
-    """Read `__version__` off the package without importing it.
+def mpm_version() -> str:
+    """Read the `mpm` release that `vendor/mpm.json` pins for the app.
 
-    The capture runs on a bare interpreter, with no project install to import
-    from, and the version only ever reaches the fake CLI's `--version` line.
+    The capture runs on a bare interpreter, with no `mpm` installed, and the
+    version only ever reaches the fake CLI's `--version` line. The stand-in of
+    the bar plugin captures answers with the same release.
     """
-    source = (PROJECT_ROOT / "meta_package_manager" / "__init__.py").read_text(
-        encoding="UTF-8",
-    )
-    match = re.search(r'^__version__\s*=\s*"([^"]+)"', source, re.MULTILINE)
-    if match is None:
-        msg = "Cannot find __version__ in meta_package_manager/__init__.py."
-        raise RuntimeError(msg)
-    return match[1]
+    pin = PROJECT_ROOT / "vendor" / "mpm.json"
+    return str(json.loads(pin.read_text(encoding="UTF-8"))["version"])
 
 
 def install_extension() -> Path:
@@ -1159,7 +1155,7 @@ def capture_all(workspace: Path | None = None) -> None:
         os.environ |= {
             "MPM_FAKE_FIXTURE": str(FIXTURE),
             "MPM_FAKE_MARKER": str(scratch / "outdated-served"),
-            "MPM_FAKE_VERSION": project_version(),
+            "MPM_FAKE_VERSION": mpm_version(),
             # Nothing on a runner accelerates GL, and mutter is quicker to say so
             # than to discover it.
             "LIBGL_ALWAYS_SOFTWARE": "1",

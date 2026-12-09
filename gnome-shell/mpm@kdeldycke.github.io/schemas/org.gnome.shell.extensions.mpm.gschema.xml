@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Settings mirror the Xbar/SwiftBar plugin variables where an equivalent exists:
-     see https://mpm.run/gnome-shell/ for the
+     see https://mpm.run/app/gnome-shell/ for the
      full parity table. Keys are sorted alphabetically. -->
 <schemalist>
   <schema id="org.gnome.shell.extensions.mpm" path="/org/gnome/shell/extensions/mpm/">

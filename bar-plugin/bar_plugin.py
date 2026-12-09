@@ -82,8 +82,8 @@ MPM_MIN_VERSION = (6, 4, 0)
 """`mpm` `6.4.0` is the first release whose `outdated` takes `--table-format json`.
 
 The plugin draws the menu from that JSON payload. An older `mpm` named the
-option `--output-format`. The GNOME Shell extension of meta-package-manager reads
-the same payload and needs the same release.
+option `--output-format`. The GNOME Shell extension in `gnome-shell/` reads the
+same payload and needs the same release.
 """
 
 SHELL_ENV_MIN_VERSION = (8, 0, 0)
@@ -97,7 +97,8 @@ for managers, so the menu lists what a terminal would. An older `mpm` gets no
 such option: it would reject it as unknown, which is worse than the narrow
 `PATH`.
 
-The GNOME Shell extension of meta-package-manager carries the same gate.
+The GNOME Shell extension carries the same gate in its `mpm.js`, and
+`gnome-shell/tests/test_gnome_extension.py` holds the two equal.
 """
 
 PURL_ACTION_MIN_VERSION = (8, 0, 0)
@@ -125,8 +126,8 @@ the latest release always satisfies {data}`MPM_MIN_VERSION`. Xbar also breaks
 a quoted `>=` specifier
 ([matryer/xbar#831](https://github.com/matryer/xbar/issues/831)).
 
-The GNOME Shell extension of meta-package-manager offers the same command in its
-own menu for a missing `mpm`.
+The GNOME Shell extension offers the same command in its own menu for a missing
+`mpm`, and `gnome-shell/tests/test_gnome_extension.py` holds the two equal.
 """
 
 INSTALL_DOCS_URL = "https://mpm.run/install/"

@@ -13,9 +13,9 @@ import gnome from 'eslint-config-gnome';
 /* `recommended` is an unscoped pair of config objects, so each gets the same
  * scope. Its paths are relative to the repository root, not to this file:
  * ESLint is invoked from there, which is what lets one config cover both the
- * extension and its gjs test runner. Everything else, including the
- * documentation's browser-side assets, is left unmatched and unruled. */
+ * extension and its gjs test runner. Everything else is left unmatched and
+ * unruled. */
 export default gnome.configs.recommended.map(config => ({
     ...config,
-    files: ['gnome-shell/**/*.js', 'tests/gnome/**/*.js'],
+    files: ['gnome-shell/**/*.js'],
 }));
