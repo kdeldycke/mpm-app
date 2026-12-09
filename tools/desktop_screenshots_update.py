@@ -364,9 +364,7 @@ def photograph(path: Path, rect: str) -> None:
     :raises RuntimeError: When the screen cannot be photographed.
     """
     try:
-        subprocess.run(
-            ["screencapture", "-x", "-o", "-R", rect, str(path)], check=True
-        )
+        subprocess.run(["screencapture", "-x", "-o", "-R", rect, str(path)], check=True)
     except subprocess.CalledProcessError as exc:
         msg = (
             f"screencapture refused {rect}: the process needs the Screen Recording "

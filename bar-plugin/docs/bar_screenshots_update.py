@@ -109,6 +109,7 @@ that `PATH` would have its own resolved instead, so {func}`plant_fake_mpm`
 refuses to run there rather than photograph a real installation.
 """
 
+
 def installed_version() -> str:
     """Read the release of `mpm` the test group pins.
 
