@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Render the menu bar panel of mpm.app into the pictures of the documentation.
+"""Render the panel and the Settings of mpm.app into the pictures of the docs.
 
 Writes `docs/assets/panel-grouped-table-rendering-{light,dark}.png`. The landing
 page of https://mpm.run/ shows them from `/app/_static/`, where `docs/conf.py`
-publishes them.
+publishes them. Also writes `docs/assets/settings-{light,dark}.png`, which the
+settings page of the documentation shows.
 
 The panel cannot be photographed on a runner: opening it takes a real click on
 the status item, and SwiftUI ignores a synthetic one. So this script compiles
 `tools/panel_snapshot.swift` with the sources of the app into one module, and
-runs it once per appearance. Each run hosts the real `PanelView` of a real
-`AppStore` in an offscreen window, under a scratch home folder so the cache and
-the preferences of an installed app stay untouched, against a stand-in `mpm`.
-That stand-in serves `bar-plugin/docs/outdated-sample.json`, the packages of the
-SwiftBar captures, so the two pictures of the landing page show one machine.
+runs it once per picture. Each run hosts the real `PanelView` or `SettingsView`
+of a real `AppStore` in an offscreen window, under a scratch home folder so the
+cache and the preferences of an installed app stay untouched, against a
+stand-in `mpm`. That stand-in serves `bar-plugin/docs/outdated-sample.json`, the
+packages of the SwiftBar captures, so the two pictures of the landing page show
+one machine. The Settings list the managers of that machine, from
+`tools/managers-sample.json`.
 
 Locally, run it with the `SDKROOT` that the Swift build of this machine needs.
 
@@ -37,6 +40,9 @@ ASSETS = ROOT / "docs" / "assets"
 FIXTURE = ROOT / "bar-plugin" / "docs" / "outdated-sample.json"
 """Outdated packages the stand-in `mpm` reports, the ones of the SwiftBar captures."""
 
+MANAGERS_FIXTURE = ROOT / "tools" / "managers-sample.json"
+"""Managers the stand-in `mpm` detects: those of the outdated packages."""
+
 PREFERENCES = (
     "-groupByManager",
     "YES",
@@ -45,26 +51,50 @@ PREFERENCES = (
     "-expandedManagers",
     "brew,mas",
 )
-"""Layout of the pictures: a group per manager, in columns, two of them unfolded.
+"""Layout of the panel pictures: a group per manager, in columns, two of them unfolded.
 
 The app reads these as arguments, like any user default.
 """
 
 PICTURE_STEM = "panel-grouped-table-rendering"
-"""Name of the pictures: it spells the layout like the plugin captures do."""
+"""Name of the panel pictures: it spells the layout like the plugin captures do."""
+
+SETTINGS_STEM = "settings"
+"""Name of the pictures of the Settings, which show the default values."""
+
+RENDERS = (
+    ("panel", PICTURE_STEM, PREFERENCES),
+    ("settings", SETTINGS_STEM, ()),
+)
+"""The view each picture draws, its name, and the user defaults it runs with."""
+
+STAND_IN = Path("Applications", "mpm.app", "Contents", "Resources", "mpm-arm64.bin")
+"""Where the stand-in `mpm` sits in each scratch home.
+
+That is where a copy of the app in `~/Applications` keeps its `mpm`. The Settings
+write the path from `~`, so the picture reads the same from run to run.
+"""
 
 STAND_IN_MPM = """#!/bin/sh
-# Stand-in mpm: answers the calls the panel makes, from a captured output.
+# Stand-in mpm: answers the calls the app makes, from captured outputs.
 last=""
 for arg in "$@"; do
   case "$arg" in
     --version) echo "mpm, version @VERSION@"; exit 0 ;;
+    --export-config)
+      # The debug log names the configuration file that mpm loads.
+      folder="${CFFIXED_USER_HOME:-$HOME}/Library/Application Support/mpm"
+      echo "debug: Load configuration matching $folder/{*.toml,*.yaml,*.yml,*.json}" >&2
+      echo "debug: Parsing $folder/config.toml with TOML" >&2
+      echo "{}"
+      exit 0 ;;
   esac
   last="$arg"
 done
 case "$last" in
   sync) exit 0 ;;
   outdated) exec cat "$FAKE_MPM_OUTDATED" ;;
+  managers) exec cat "$FAKE_MPM_MANAGERS" ;;
 esac
 echo "stand-in mpm: unsupported command: $*" >&2
 exit 2
@@ -110,28 +140,31 @@ def build(work: Path) -> Path:
 
 def main() -> int:
     version = json.loads((ROOT / "vendor" / "mpm.json").read_text(encoding="UTF-8"))
+    script = STAND_IN_MPM.replace("@VERSION@", version["version"])
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         binary = build(work)
-        stand_in = work / "mpm"
-        stand_in.write_text(STAND_IN_MPM.replace("@VERSION@", version["version"]))
-        stand_in.chmod(0o755)
-        for appearance in ("light", "dark"):
-            home = work / f"home-{appearance}"
-            home.mkdir()
-            environment = {
-                **os.environ,
-                "CFFIXED_USER_HOME": str(home),
-                "MPM_APP_BINARY": str(stand_in),
-                "FAKE_MPM_OUTDATED": str(FIXTURE),
-            }
-            target = ASSETS / f"{PICTURE_STEM}-{appearance}.png"
-            subprocess.run(
-                (str(binary), str(target), appearance, *PREFERENCES),
-                env=environment,
-                check=True,
-                timeout=180,
-            )
+        for view, stem, preferences in RENDERS:
+            for appearance in ("light", "dark"):
+                home = work / f"home-{view}-{appearance}"
+                stand_in = home / STAND_IN
+                stand_in.parent.mkdir(parents=True)
+                stand_in.write_text(script, encoding="UTF-8")
+                stand_in.chmod(0o755)
+                environment = {
+                    **os.environ,
+                    "CFFIXED_USER_HOME": str(home),
+                    "MPM_APP_BINARY": str(stand_in),
+                    "FAKE_MPM_OUTDATED": str(FIXTURE),
+                    "FAKE_MPM_MANAGERS": str(MANAGERS_FIXTURE),
+                }
+                target = ASSETS / f"{stem}-{appearance}.png"
+                subprocess.run(
+                    (str(binary), str(target), appearance, view, *preferences),
+                    env=environment,
+                    check=True,
+                    timeout=180,
+                )
     return 0
 
 

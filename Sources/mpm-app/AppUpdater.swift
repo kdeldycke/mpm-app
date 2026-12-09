@@ -12,8 +12,9 @@ import Sparkle
 /// alert at launch.
 ///
 /// The renderers of `tools/` compile the sources of the app with plain
-/// `swiftc`, which cannot import Sparkle. In that build the updater is never
-/// available, and the views that read it show no update control.
+/// `swiftc`, which cannot import Sparkle. In that build the updater is not
+/// available, and the views that read it show no update control, unless a
+/// renderer calls `showControlsWithoutSparkle()`.
 @MainActor
 @Observable
 final class AppUpdater {
@@ -38,6 +39,9 @@ final class AppUpdater {
     /// Sparkle holds its delegates weakly.
     @ObservationIgnored private var delegate: SparkleDelegate?
     @ObservationIgnored private var canCheckObservation: NSKeyValueObservation?
+    #else
+    /// What the switch of the automatic checks holds in a build without Sparkle.
+    @ObservationIgnored private var automaticChecksWithoutSparkle = false
     #endif
 
     init(store: AppStore) {
@@ -75,17 +79,33 @@ final class AppUpdater {
             #if canImport(Sparkle)
             return controller?.updater.automaticallyChecksForUpdates ?? false
             #else
-            return false
+            return automaticChecksWithoutSparkle
             #endif
         }
         set {
             withMutation(keyPath: \.automaticallyChecksForUpdates) {
                 #if canImport(Sparkle)
                 controller?.updater.automaticallyChecksForUpdates = newValue
+                #else
+                automaticChecksWithoutSparkle = newValue
                 #endif
             }
         }
     }
+
+    #if !canImport(Sparkle)
+    /// Shows the update controls in a build without Sparkle, as a release
+    /// shows them: automatic checks on, as the `Info.plist` of
+    /// `tools/package.sh` sets them, and the button ready.
+    ///
+    /// The renderers of `tools/` call it to draw the Settings of a release.
+    /// Neither control does anything in such a build.
+    func showControlsWithoutSparkle() {
+        isAvailable = true
+        canCheckForUpdates = true
+        automaticallyChecksForUpdates = true
+    }
+    #endif
 
     /// Checks the feed now and shows the result, or brings the alert of an
     /// update already found to the front.

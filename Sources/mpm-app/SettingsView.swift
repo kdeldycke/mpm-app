@@ -29,8 +29,8 @@ enum SettingsWindow {
 
 struct SettingsView: View {
     @Environment(AppStore.self) private var store
-    /// Optional, so that a host without an updater, like a renderer of
-    /// `tools/`, shows the view without its update controls.
+    /// Optional, so that a host without an updater shows the view without its
+    /// update controls.
     @Environment(AppUpdater.self) private var updater: AppUpdater?
     @AppStorage(PrefKey.refreshIntervalHours) private var refreshIntervalHours = 7.0
     @AppStorage(PrefKey.groupByManager) private var groupByManager = false
@@ -132,7 +132,8 @@ struct SettingsView: View {
                 }
                 LabeledContent("mpm binary") {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(store.binaryPath ?? "not found")
+                        // Written from `~` like the configuration file above.
+                        Text(store.binaryPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "not found")
                             .multilineTextAlignment(.trailing)
                             .textSelection(.enabled)
                         if let path = store.binaryPath {

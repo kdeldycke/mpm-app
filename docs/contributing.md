@@ -21,11 +21,13 @@ The Command Line Tools lack the `SwiftUIMacros` plugin. Under the macOS 27 SDK, 
 $ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk swift build
 ```
 
-The pictures of the panel come from `tools/panel_screenshots_update.py`, which the *Panel screenshots* workflow runs on a hosted macOS runner. It renders the panel off screen from the sources of the app, so it also runs locally, with the same `SDKROOT`:
+The pictures of the panel and of the Settings come from `tools/panel_screenshots_update.py`, which the *Panel screenshots* workflow runs on a hosted macOS runner. It renders them off screen from the sources of the app, so it also runs locally, with the same `SDKROOT`:
 
 ```shell-session
 $ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk python3 tools/panel_screenshots_update.py
 ```
+
+The workflow runs after each change of the sources on `main`. When a picture changes, it opens a pull request with the new pictures: review it as a picture of the change.
 
 The app icon is the package box of [meta-package-manager](https://github.com/kdeldycke/meta-package-manager), its `docs/assets/icon.svg`, on the squircle that a macOS icon needs. `tools/package.sh` packs the PNG into the `.icns` of the bundle. Render that PNG after a change to `assets/app-icon.svg`:
 
