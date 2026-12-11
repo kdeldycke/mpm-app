@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.9"
       - name: Open or update the squash-merge issue, then fail
@@ -79,7 +79,7 @@ jobs:
           persist-credentials: false
           # The commit range of the push is read back from the history.
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.9"
       - name: Find the release commits of the push
@@ -184,7 +184,7 @@ jobs:
           # git-tag pushes the tag with the credentials of the checkout. The workflow token is enough: no workflow
           # runs on a tag, the jobs below release from this run.
           persist-credentials: true
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.9"
       # Skips a tag that already exists, so a re-run of an interrupted release goes on.
@@ -283,7 +283,7 @@ jobs:
           mkdir dist
           mv downloaded/* "dist/mpm-${VERSION}.dmg"
           python3 tools/bump_cask.py "${VERSION}" "dist/mpm-${VERSION}.dmg"
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.9"
       - name: Write the release notes of the feed item
@@ -372,7 +372,7 @@ jobs:
         run: >
           gh api "repos/${GITHUB_REPOSITORY}/contents/docs/appcast.xml?ref=bump-cask"
           -H "Accept: application/vnd.github.raw" > "${RUNNER_TEMP}/appcast.xml"
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.9"
       - name: Check the release against its feed item
