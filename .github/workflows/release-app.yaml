@@ -53,7 +53,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.9"
+          version: "0.13.11"
       - name: Open or update the squash-merge issue, then fail
         env:
           GH_TOKEN: ${{ github.token }}
@@ -81,7 +81,7 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.9"
+          version: "0.13.11"
       - name: Find the release commits of the push
         id: metadata
         run: >
@@ -186,7 +186,7 @@ jobs:
           persist-credentials: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.9"
+          version: "0.13.11"
       # Skips a tag that already exists, so a re-run of an interrupted release goes on.
       - name: Create and push the tag
         env:
@@ -285,7 +285,7 @@ jobs:
           python3 tools/bump_cask.py "${VERSION}" "dist/mpm-${VERSION}.dmg"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.9"
+          version: "0.13.11"
       - name: Write the release notes of the feed item
         env:
           VERSION: ${{ matrix.current_version }}
@@ -374,7 +374,7 @@ jobs:
           -H "Accept: application/vnd.github.raw" > "${RUNNER_TEMP}/appcast.xml"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.9"
+          version: "0.13.11"
       - name: Check the release against its feed item
         env:
           VERSION: ${{ matrix.current_version }}
