@@ -1,5 +1,10 @@
 # Changelog
 
+## [`0.2.1.dev0` (unreleased)](https://github.com/kdeldycke/mpm-app/compare/v0.2.0...main)
+
+> [!WARNING]
+> This version is **not released yet** and is under active development.
+
 ## [`0.2.0` (2026-12-11)](https://github.com/kdeldycke/mpm-app/compare/v0.1.1...v0.2.0)
 
 - Update the app in place with Sparkle, which checks for new versions on its own or from the settings. Upgrade once by hand from earlier versions.
