@@ -45,6 +45,11 @@ public enum ProcessRunnerError: Error, LocalizedError {
 /// Both pipes are drained concurrently while the process runs: waiting for
 /// exit before reading deadlocks once a pipe buffer fills up (64 KiB), which
 /// large `mpm` JSON payloads will do.
+///
+/// A call ends at the end of both pipes, not at the exit of the process. A
+/// process that prints one line and exits at once, like `mpm --version`, can
+/// exit while the reader of its pipe still holds that line: a result made at
+/// the exit then misses the line.
 public enum ProcessRunner {
     /// Runs to completion and returns the captured output.
     ///
@@ -69,42 +74,23 @@ public enum ProcessRunner {
         process.standardError = errPipe
 
         let collector = DataCollector()
-        outPipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty {
-                handle.readabilityHandler = nil
-            } else {
-                collector.append(chunk, isStderr: false)
-            }
-        }
-        errPipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty {
-                handle.readabilityHandler = nil
-            } else {
-                collector.append(chunk, isStderr: true)
-            }
-        }
+        let drained = DispatchGroup()
+        drain(outPipe, leaving: drained) { collector.append($0, isStderr: false) }
+        drain(errPipe, leaving: drained) { collector.append($0, isStderr: true) }
 
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ProcessResult, Error>) in
                 process.terminationHandler = { finished in
-                    outPipe.fileHandleForReading.readabilityHandler = nil
-                    errPipe.fileHandleForReading.readabilityHandler = nil
-                    // Drain whatever was buffered after the handlers detached.
-                    if let rest = try? outPipe.fileHandleForReading.readToEnd(), !rest.isEmpty {
-                        collector.append(rest, isStderr: false)
-                    }
-                    if let rest = try? errPipe.fileHandleForReading.readToEnd(), !rest.isEmpty {
-                        collector.append(rest, isStderr: true)
-                    }
-                    continuation.resume(
-                        returning: ProcessResult(
-                            exitCode: finished.terminationStatus,
-                            stdout: collector.stdoutData,
-                            stderr: collector.stderrData
+                    let exitCode = finished.terminationStatus
+                    drained.notify(queue: .global()) {
+                        continuation.resume(
+                            returning: ProcessResult(
+                                exitCode: exitCode,
+                                stdout: collector.stdoutData,
+                                stderr: collector.stderrData
+                            )
                         )
-                    )
+                    }
                 }
                 do {
                     try process.run()
@@ -155,40 +141,20 @@ public enum ProcessRunner {
             let errSplitter = LineSplitter { line in
                 continuation.yield(OutputLine(text: line, isStderr: true))
             }
-            outPipe.fileHandleForReading.readabilityHandler = { handle in
-                let chunk = handle.availableData
-                if chunk.isEmpty {
-                    handle.readabilityHandler = nil
-                    outSplitter.finish()
-                } else {
-                    outSplitter.feed(chunk)
-                }
-            }
-            errPipe.fileHandleForReading.readabilityHandler = { handle in
-                let chunk = handle.availableData
-                if chunk.isEmpty {
-                    handle.readabilityHandler = nil
-                    errSplitter.finish()
-                } else {
-                    errSplitter.feed(chunk)
-                }
-            }
+            let drained = DispatchGroup()
+            drain(outPipe, leaving: drained) { outSplitter.feed($0) }
+            drain(errPipe, leaving: drained) { errSplitter.feed($0) }
 
             process.terminationHandler = { finished in
-                outPipe.fileHandleForReading.readabilityHandler = nil
-                errPipe.fileHandleForReading.readabilityHandler = nil
-                if let rest = try? outPipe.fileHandleForReading.readToEnd(), !rest.isEmpty {
-                    outSplitter.feed(rest)
-                }
-                outSplitter.finish()
-                if let rest = try? errPipe.fileHandleForReading.readToEnd(), !rest.isEmpty {
-                    errSplitter.feed(rest)
-                }
-                errSplitter.finish()
-                if finished.terminationStatus == 0 {
-                    continuation.finish()
-                } else {
-                    continuation.finish(throwing: ProcessRunnerError.exited(code: finished.terminationStatus))
+                let exitCode = finished.terminationStatus
+                drained.notify(queue: .global()) {
+                    outSplitter.finish()
+                    errSplitter.finish()
+                    if exitCode == 0 {
+                        continuation.finish()
+                    } else {
+                        continuation.finish(throwing: ProcessRunnerError.exited(code: exitCode))
+                    }
                 }
             }
             continuation.onTermination = { _ in
@@ -201,6 +167,25 @@ public enum ProcessRunner {
             } catch {
                 process.terminationHandler = nil
                 continuation.finish(throwing: ProcessRunnerError.launchFailed(error.localizedDescription))
+            }
+        }
+    }
+
+    /// Hands each chunk of `pipe` to `onChunk` as it comes, and leaves `group`
+    /// at the end of the pipe, once its last chunk went through `onChunk`.
+    private static func drain(
+        _ pipe: Pipe,
+        leaving group: DispatchGroup,
+        onChunk: @escaping @Sendable (Data) -> Void
+    ) {
+        group.enter()
+        pipe.fileHandleForReading.readabilityHandler = { handle in
+            let chunk = handle.availableData
+            if chunk.isEmpty {
+                handle.readabilityHandler = nil
+                group.leave()
+            } else {
+                onChunk(chunk)
             }
         }
     }

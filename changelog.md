@@ -13,6 +13,7 @@
 - Add an upstream page that records what the bar plugin and the GNOME Shell extension sent to Xbar, SwiftBar and GNOME Shell.
 - Fix the screenshot cards of the bar plugin page, which linked to the site of the mpm CLI instead of the full-size image.
 - Fix the panel cutting the package table on both sides when a long name or version makes the table wider than the panel.
+- Fix the output of an `mpm` call that exits at once going missing, which showed the mpm version as `unknown` in the settings.
 - Make the Settings window resizable, and open it at 520 by 640 points instead of a wider and shorter size.
 - Explain on the installation page why mpm.app is not on the Mac App Store.
 - Add a settings page that describes each setting of the app, with pictures of the Settings in light and dark mode.
