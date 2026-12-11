@@ -48,7 +48,7 @@ jobs:
         with:
           # Pin what CI downloads: unpinned, setup-uv installs the newest uv
           # satisfying `required-version`.
-          version: "0.13.9"
+          version: "0.13.11"
 
       # Each step carries its own cap: a job that dies on its own timeout reports
       # no step, and nothing says which one hung.
