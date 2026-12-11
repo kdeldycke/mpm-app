@@ -82,8 +82,10 @@ struct MPMApp: App {
                 .environment(store)
                 .environment(updater)
         }
-        // The window starts at the ideal size of the view and resizes down to
-        // its minimum size.
+        // Without a default size, the window opens at a size of SwiftUI's own,
+        // not at the ideal size of the view. It resizes down to the minimum
+        // size of the view, once `SettingsWindow` makes it resizable.
+        .defaultSize(SettingsView.idealSize)
         .windowResizability(.contentMinSize)
     }
 }

@@ -3,7 +3,8 @@ import MPMKit
 import ServiceManagement
 import SwiftUI
 
-/// Opens the Settings window in front of the windows of other apps.
+/// Opens the Settings window in front of the windows of other apps, and lets
+/// the user resize it.
 ///
 /// mpm is an accessory app, with no Dock icon: `SettingsLink` opens its window
 /// without making the app active, so the window lands behind the app the user
@@ -21,6 +22,9 @@ enum SettingsWindow {
                 window.identifier?.rawValue == "com_apple_SwiftUI_Settings_window"
                     || window.title.hasSuffix("Settings")
             }
+            // SwiftUI creates the window without the resizable style, whatever
+            // the `windowResizability` of the scene allows.
+            window?.styleMask.insert(.resizable)
             window?.makeKeyAndOrderFront(nil)
             window?.orderFrontRegardless()
         }
@@ -41,6 +45,9 @@ struct SettingsView: View {
     @AppStorage(PrefKey.managerExceptions) private var exceptions = ""
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var inventory: [ManagerInfo] = []
+
+    /// Size the Settings window opens at.
+    nonisolated static let idealSize = CGSize(width: 520, height: 640)
 
     /// The repository of mpm, as `vendor/mpm.json` names it.
     private static let mpmRepository = "https://github.com/kdeldycke/meta-package-manager"
@@ -150,7 +157,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(minWidth: 480, idealWidth: 520, minHeight: 420, idealHeight: 640)
+        .frame(minWidth: 480, idealWidth: Self.idealSize.width, minHeight: 420, idealHeight: Self.idealSize.height)
         .task {
             await store.loadConfiguration()
         }

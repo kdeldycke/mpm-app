@@ -32,7 +32,7 @@ let FOOTER_AGE: TimeInterval = 75
 
 /// Width of the Settings, in points: the ideal width of `SettingsView`, which
 /// its window opens at.
-let SETTINGS_WIDTH: CGFloat = 520
+let SETTINGS_WIDTH = SettingsView.idealSize.width
 
 /// A window that draws its controls like the key window.
 ///
@@ -116,7 +116,7 @@ func hostSettings(store: AppStore, in window: NSWindow) -> NSViewController? {
     let hosting = controller.view
     hosting.appearance = window.appearance
     window.contentView = hosting
-    window.setContentSize(NSSize(width: SETTINGS_WIDTH, height: 640))
+    window.setContentSize(NSSize(width: SETTINGS_WIDTH, height: SettingsView.idealSize.height))
     // The view reads the configuration and the managers of mpm as it appears.
     let loaded = runLoop(for: 60) {
         store.mpmConfiguration != nil && !store.managersInventory.isEmpty
