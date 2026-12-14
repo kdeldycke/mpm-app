@@ -65,6 +65,7 @@ typing = [
 [tool.uv]
 required-version = ">=0.12.22"
 exclude-newer = "1 week"
+exclude-newer-package = { soupsieve = "2026-12-14T00:00:00Z" }
 package = false
 
 [tool.typos]
