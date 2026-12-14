@@ -22,6 +22,14 @@ every other capture of the page is at 2x.
 A wallpaper is set first, since a runner has none: a black desktop behind the
 panel says nothing about the app.
 
+The frames are taken where they read the same from run to run, so a pull request
+of new pictures carries a change of the app, not of the capture. The footer of
+the panel formats how long ago the last check ran: the first frame waits until
+that age reads `2 minutes ago` (see `FOOTER_AGE`). A new frame then replaces the
+committed picture only when one of its color samples moved by more than `NOISE`.
+The system icons right of the status item of the app stay out of that
+comparison: they move by a pixel from run to run.
+
 Usage: ``tools/desktop_screenshots_update.py``
 """
 
@@ -29,6 +37,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -68,6 +77,27 @@ the gates pass or not, since a closed panel has to be seen to be diagnosed."""
 
 BAR_PLUGIN_DOCS = ROOT / "bar-plugin" / "docs"
 """Folder of the capture tool of the bar plugin, which holds the display helper."""
+
+FOOTER_AGE = (90.0, 150.0)
+"""Ages of the last check, in seconds, that the footer reads as `2 minutes ago`.
+
+`Date.RelativeFormatStyle` rounds an age to the nearest minute, so `1 minute ago`
+holds for 30 seconds only, less than the two frames take together. The first
+frame waits for the window to open, and a frame outside it fails the run: its
+footer would read another age."""
+
+NOISE = 16
+"""Largest change of a color sample, out of 255, that keeps the committed picture.
+
+In two captures of the same state, no sample moved by more than 1, all over the
+frame. One changed digit of the footer moves samples by more than 100."""
+
+REFERENCE_DATE = 978_307_200
+"""Unix time of 2001-01-01, from which Foundation counts the dates it encodes."""
+
+SNAPSHOT = Path.home() / "Library" / "Application Support" / "mpm-app" / "snapshot.json"
+"""Cache the app writes after each check: its `generatedAt` is the date the footer
+formats."""
 
 
 class CGPoint(Structure):
@@ -178,6 +208,32 @@ def launch_app() -> None:
             raise RuntimeError(msg)
         time.sleep(0.5)
     time.sleep(10.0)
+
+
+def check_age() -> float:
+    """Read how long ago the app finished its last check.
+
+    :return: The age of the last check, in seconds.
+    :raises RuntimeError: When the app has written no check yet.
+    """
+    try:
+        stamp = json.loads(SNAPSHOT.read_text(encoding="UTF-8"))["generatedAt"]
+        return time.time() - (float(stamp) + REFERENCE_DATE)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        msg = f"{SNAPSHOT} holds no date of a check: {exc}"
+        raise RuntimeError(msg) from exc
+
+
+def wait_for_footer_age() -> float:
+    """Wait until the last check is old enough for the window of `FOOTER_AGE`.
+
+    :return: The age of the last check when the wait ends, in seconds.
+    """
+    age = check_age()
+    if age < FOOTER_AGE[0]:
+        time.sleep(FOOTER_AGE[0] - age + 1.0)
+        age = check_age()
+    return age
 
 
 def set_appearance(dark: bool) -> None:
@@ -327,6 +383,51 @@ end tell
     except ValueError:
         return None
     return {"x": x, "y": y, "width": width, "height": height}
+
+
+def status_item_bounds() -> dict[str, float] | None:
+    """Read where the status item of the app sits in the menu bar.
+
+    The app lists its items in its own menu bars, the ones `open_panel` presses,
+    and the status item is the one that ends furthest right in the top bar.
+
+    :return: The item's bounds, or `None` when no item reports them.
+    """
+    script = """
+tell application "System Events"
+  tell process "mpm-app"
+    set found to ""
+    repeat with theBar in menu bars
+      repeat with theItem in UI elements of theBar
+        try
+          set p to position of theItem
+          set s to size of theItem
+          set found to found & (item 1 of p as string) & "," & \
+            (item 2 of p as string) & "," & (item 1 of s as string) & "," & \
+            (item 2 of s as string) & linefeed
+        end try
+      end repeat
+    end repeat
+    return found
+  end tell
+end tell
+"""
+    read = subprocess.run(
+        ["osascript", "-e", script], check=False, capture_output=True, text=True
+    )
+    if read.returncode != 0:
+        return None
+    items = []
+    for line in read.stdout.splitlines():
+        try:
+            x, y, width, height = (float(part) for part in line.split(","))
+        except ValueError:
+            continue
+        if y < BAR_HEIGHT:
+            items.append({"x": x, "y": y, "width": width, "height": height})
+    if not items:
+        return None
+    return max(items, key=lambda item: item["x"] + item["width"])
 
 
 def close_panel() -> None:
@@ -580,6 +681,47 @@ def frame_metrics(
     return brightness, panel, wallpaper
 
 
+def differs(
+    candidate: Path, committed: Path, ignored: tuple[int, int, int, int] | None
+) -> bool:
+    """Tell whether a new frame shows more than the noise of a capture.
+
+    :param candidate: The new frame.
+    :param committed: The picture it would replace.
+    :param ignored: A rectangle left out of the comparison, as pixel
+        `x0, y0, x1, y1`, or `None` to compare every pixel.
+    :return: Whether a color sample outside `ignored` moved by more than
+        `NOISE`, or the two pictures differ in size or in kind.
+    """
+    if not committed.is_file():
+        return True
+    size = struct.unpack(">II", candidate.read_bytes()[16:24])
+    if struct.unpack(">II", committed.read_bytes()[16:24]) != size:
+        return True
+    width, height = size
+    new_channels = png_channels(candidate)
+    old_channels = png_channels(committed)
+    # A gray picture holds fewer than the three color samples compared here.
+    if min(new_channels, old_channels) < 3:
+        return True
+    new_rows = png_rows(candidate, height)
+    old_rows = png_rows(committed, height)
+    x0, y0, x1, y1 = ignored or (0, 0, 0, 0)
+    for y in range(height):
+        new = new_rows[y]
+        old = old_rows[y]
+        if new_channels == old_channels and new == old:
+            continue
+        for x in range(width):
+            if x0 <= x < x1 and y0 <= y < y1:
+                continue
+            for sample in range(3):
+                change = new[x * new_channels + sample] - old[x * old_channels + sample]
+                if abs(change) > NOISE:
+                    return True
+    return False
+
+
 def main() -> int:
     """Photograph the panel open on the desktop, in both appearances.
 
@@ -587,6 +729,7 @@ def main() -> int:
     """
     try:
         launch_app()
+        check_age()
     except RuntimeError as exc:
         print(exc)
         return 1
@@ -594,11 +737,17 @@ def main() -> int:
     helper = display_helper()
     ASSETS.mkdir(parents=True, exist_ok=True)
     pictures = {}
+    candidates = {}
+    ignored: dict[str, tuple[int, int, int, int] | None] = {}
     metrics: dict[str, dict[str, float]] = {}
+    ages: list[float] = []
     scale = 1.0
     for dark, appearance in ((False, "light"), (True, "dark")):
         set_appearance(dark)
         pictures[appearance] = ASSETS / f"{PICTURE_STEM}-{appearance}.png"
+        # The new frame lands beside the evidence. It replaces the committed
+        # picture once every gate passed, and only if it shows more than noise.
+        candidates[appearance] = DIAGNOSTICS / f"{PICTURE_STEM}-{appearance}.png"
         # A fresh display per frame: its bar is drawn after the switch, where a
         # bar already up keeps the appearance it started with. The panel opens
         # after the display, so it hangs from the item that display drew.
@@ -608,6 +757,9 @@ def main() -> int:
             # Evidence for the gates: the whole screen, saved whatever happens.
             DIAGNOSTICS.mkdir(parents=True, exist_ok=True)
             full = f"0,0,{width},{height}"
+            age = wait_for_footer_age()
+            ages.append(age)
+            print(f"{appearance}: last check {age:.0f} s old", flush=True)
             bounds = open_panel()
             if bounds is None:
                 print(f"{appearance}: no window of the app appeared")
@@ -627,20 +779,34 @@ def main() -> int:
             bottom = min(height, max(CAPTURE[1], wanted))
             rect = f"{left:.0f},{top:.0f},{right - left:.0f},{bottom - top:.0f}"
             photograph(DIAGNOSTICS / f"{appearance}.png", full)
-            photograph(pictures[appearance], rect)
+            photograph(candidates[appearance], rect)
+            ages.append(check_age())
+            item = status_item_bounds()
             # `AXPress` toggles: the next frame starts from a closed panel.
             close_panel()
-        header = struct.unpack(">II", pictures[appearance].read_bytes()[16:24])
-        scale = header[1] / CAPTURE[1]
+        header = struct.unpack(">II", candidates[appearance].read_bytes()[16:24])
+        # Pixels per point, read on the width: the height grows with the panel.
+        scale = header[0] / round(right - left)
         brightness, panel, wallpaper = frame_metrics(
-            pictures[appearance], scale, bounds, left
+            candidates[appearance], scale, bounds, left
         )
         metrics[appearance] = {
             "bar": brightness,
             "panel": panel,
             "wallpaper": wallpaper,
         }
-        name = pictures[appearance].relative_to(ROOT)
+        # The bar from the right end of the item to the edge of the frame.
+        ignored[appearance] = (
+            None
+            if item is None
+            else (
+                int((item["x"] + item["width"] - left) * scale),
+                0,
+                header[0],
+                int(BAR_HEIGHT * scale),
+            )
+        )
+        name = candidates[appearance].relative_to(ROOT)
         print(
             f"{name}: {header[0]}x{header[1]}, bar at {brightness:.0f}, "
             f"panel {panel:.0f}, wallpaper {wallpaper:.0f}"
@@ -683,6 +849,24 @@ def main() -> int:
                 f"reads {wallpaper:.0f} beside the panel"
             )
             return 1
+    # A frame outside the window reads another age in its footer, which the
+    # comparison below would take for a change of the app.
+    start, end = FOOTER_AGE
+    if min(ages) < start or max(ages) >= end:
+        print(
+            f"the frames left the window of the footer: the last check was "
+            f"{min(ages):.0f} to {max(ages):.0f} s old, and only {start:.0f} to "
+            f"{end:.0f} s reads `2 minutes ago`. A check cached by an earlier "
+            f"launch is older: remove {SNAPSHOT} before the app starts."
+        )
+        return 1
+    for appearance, candidate in candidates.items():
+        name = pictures[appearance].relative_to(ROOT)
+        if differs(candidate, pictures[appearance], ignored[appearance]):
+            shutil.copyfile(candidate, pictures[appearance])
+            print(f"{name}: updated")
+        else:
+            print(f"{name}: kept, the new frame differs by noise only")
     return 0
 
 
