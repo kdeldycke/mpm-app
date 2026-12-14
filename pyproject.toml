@@ -11,7 +11,10 @@ description = """\
   one click away.\
   """
 authors = [ { name = "Kevin Deldycke" } ]
-requires-python = ">=3.11"
+# Every soupsieve release that fixes its known advisories needs Python 3.11.5:
+# below that floor, uv locks the vulnerable soupsieve 2.10 for the older
+# Pythons, and `uv audit` flags it.
+requires-python = ">=3.11.5"
 classifiers = [
   "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Python :: 3.11",
