@@ -128,7 +128,7 @@ jobs:
         with:
           # Pin what CI downloads: unpinned, setup-uv installs the newest uv
           # satisfying `required-version`.
-          version: "0.13.11"
+          version: "0.13.12"
 
       # Literally the command the autofix lane runs, rather than the binary it
       # drives: `run oxipng` is a passthrough, so reaching for it means restating
