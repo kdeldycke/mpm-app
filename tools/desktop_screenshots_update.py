@@ -475,14 +475,15 @@ def photograph(path: Path, rect: str) -> None:
 
 
 def png_rows(path: Path, rows: int) -> list[bytes]:
-    """Decode the top rows of a PNG into RGB samples.
+    """Decode the top rows of a PNG into their samples.
 
     `screencapture` writes an 8-bit PNG, indexed or not, without interlacing,
-    which is the whole of what this reader takes.
+    which is the whole of what this reader takes. An indexed picture comes back
+    as RGB samples, and any other with the samples it stores, alpha included.
 
     :param path: The picture to read.
     :param rows: How many rows to decode from the top.
-    :return: One `bytes` of RGB samples per decoded row.
+    :return: One `bytes` of samples per decoded row.
     :raises RuntimeError: When the picture is in a form this reader lacks.
     """
     data = path.read_bytes()
@@ -582,6 +583,22 @@ def png_channels(path: Path) -> int:
     return channels
 
 
+def pixel_brightness(line: bytes, x: int, channels: int) -> int:
+    """Average the color samples of one pixel, its alpha sample left out.
+
+    `screencapture` writes an alpha sample, always opaque: averaged in, it pulls
+    every reading a quarter of the way to white.
+
+    :param line: A decoded row.
+    :param x: The pixel's column.
+    :param channels: Samples per pixel of the row.
+    :return: The pixel's brightness, from 0 to 255.
+    """
+    start = x * channels
+    colors = 3 if channels >= 3 else 1
+    return sum(line[start : start + colors]) // colors
+
+
 def block_mean(
     path: Path, rows: list[bytes], channels: int, region: tuple[int, int, int, int]
 ) -> float:
@@ -602,7 +619,7 @@ def block_mean(
     for y in range(y0, y1):
         line = rows[y]
         for x in range(x0, x1):
-            total += sum(line[x * channels : x * channels + channels]) // channels
+            total += pixel_brightness(line, x, channels)
             count += 1
     return total / count
 
@@ -635,8 +652,8 @@ def frame_metrics(
     total = 0
     count = 0
     for line in strip[:bar_rows]:
-        for index in range(0, len(line), channels):
-            total += sum(line[index : index + channels]) // channels
+        for x in range(len(line) // channels):
+            total += pixel_brightness(line, x, channels)
             count += 1
     brightness = total / count
 
@@ -816,7 +833,7 @@ def main() -> int:
 
     # The switch is the part that fails silently: a bar that never repainted
     # gives two bright frames, and nothing in the pictures says so.
-    # A repaint takes the bar from about 220 to about 40, so a pair that differs by
+    # A repaint takes the bar from about 210 to about 40, so a pair that differs by
     # a rounding error is a bar that never switched.
     if metrics["light"]["bar"] - metrics["dark"]["bar"] < 30:
         print(
@@ -829,8 +846,9 @@ def main() -> int:
     if scale < 2:
         print(f"the capture came back at {scale:g}x, not 2x: raise a 2x display first")
         return 1
-    # The panel itself: the light one reads about 240 over its block, the dark
-    # one about 25, and a frame without it carries the wallpaper there instead.
+    # The panel itself: the light one reads about 240 over its block and the dark
+    # one about 30. A frame without it carries the wallpaper there instead, which
+    # reads about 205.
     for appearance, (low, high) in (("light", (220, 256)), ("dark", (0, 100))):
         panel = metrics[appearance]["panel"]
         if not low <= panel <= high:
