@@ -118,7 +118,8 @@ struct PanelView: View {
                 IdealSizeLayout(minWidth: Self.minimumWidth, maxHeight: Self.maxListHeight) {
                     ScrollView {
                         OutdatedList(snapshot: snapshot)
-                            .padding(10)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, OutdatedList.spacing)
                     }
                 }
             }
@@ -256,8 +257,13 @@ struct OutdatedList: View {
     /// design.
     static let monospaced = Font.system(size: 12, design: .monospaced)
 
+    /// Gap between the rows and the dividers of the list. The panel puts the
+    /// same gap above the first row and below the last one, between them and
+    /// its own dividers.
+    static let spacing: CGFloat = 2
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Self.spacing) {
             sections
         }
         .font(tableRendering ? Self.monospaced : .body)

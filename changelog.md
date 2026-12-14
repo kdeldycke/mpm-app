@@ -14,6 +14,7 @@
 - Fix the screenshot cards of the bar plugin page, which linked to the site of the mpm CLI instead of the full-size image.
 - Fix the panel cutting the package table on both sides when a long name or version makes the table wider than the panel.
 - Fix the output of an `mpm` call that exits at once going missing, which showed the mpm version as `unknown` in the settings.
+- Fix the extra space above the first row and below the last row of the package list in the panel.
 - Make the Settings window resizable, and open it at 520 by 640 points instead of a wider and shorter size.
 - Explain on the installation page why mpm.app is not on the Mac App Store.
 - Add a settings page that describes each setting of the app, with pictures of the Settings in light and dark mode.
