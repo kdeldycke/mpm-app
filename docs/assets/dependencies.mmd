@@ -10,6 +10,7 @@ flowchart LR
     markdown_it_py(["`markdown-it-py`"])
     packaging(["`packaging`"])
     accessible_pygments(["`accessible-pygments`"])
+    cffi(["`cffi`"])
     click_0(["`click`"])
     colorama(["`colorama`"])
     mdit_py_plugins(["`mdit-py-plugins`"])
@@ -29,6 +30,7 @@ flowchart LR
     markupsafe(["`markupsafe`"])
     mdurl(["`mdurl`"])
     pluggy(["`pluggy`"])
+    pycparser(["`pycparser`"])
     pyyaml(["`pyyaml`"])
     roman_numerals(["`roman-numerals`"])
     snowballstemmer(["`snowballstemmer`"])
@@ -50,6 +52,10 @@ flowchart LR
         sphinx_copybutton{{"`sphinx-copybutton >=0.5.2`"}}
         sphinx_design{{"`sphinx-design`"}}
         sphinxext_opengraph{{"`sphinxext-opengraph >=0.13`"}}
+    end
+
+    subgraph grp_release [--group release]
+        cryptography{{"`cryptography`"}}
     end
 
     subgraph grp_typing [--group typing]
@@ -100,6 +106,7 @@ flowchart LR
     pytest --> colorama
     pytest --> iniconfig
     pytest --> pluggy
+    cryptography --> cffi
     sphinx_copybutton --> sphinx
     sphinx_design --> sphinx
     sphinxext_opengraph --> sphinx
@@ -114,11 +121,13 @@ flowchart LR
     jinja2 --> markupsafe
     markdown_it_py --> mdurl
     accessible_pygments --> pygments
+    cffi --> pycparser
     mdit_py_plugins --> markdown_it_py
     sphinx_basic_ng --> sphinx
     tabulate --> wcwidth
     wcmatch --> bracex
     mpm_app -.-> grp_docs
+    mpm_app -.-> grp_release
     mpm_app -.-> grp_typing
 
     click accessible_pygments "https://pypi.org/project/accessible-pygments/" _blank
@@ -127,11 +136,13 @@ flowchart LR
     click beautifulsoup4 "https://pypi.org/project/beautifulsoup4/" _blank
     click bracex "https://pypi.org/project/bracex/" _blank
     click certifi "https://pypi.org/project/certifi/" _blank
+    click cffi "https://pypi.org/project/cffi/" _blank
     click charset_normalizer "https://pypi.org/project/charset-normalizer/" _blank
     click click_0 "https://pypi.org/project/click/" _blank
     click click_extra "https://pypi.org/project/click-extra/" _blank
     click cloup "https://pypi.org/project/cloup/" _blank
     click colorama "https://pypi.org/project/colorama/" _blank
+    click cryptography "https://pypi.org/project/cryptography/" _blank
     click docutils "https://pypi.org/project/docutils/" _blank
     click extra_platforms "https://pypi.org/project/extra-platforms/" _blank
     click furo "https://pypi.org/project/furo/" _blank
@@ -147,6 +158,7 @@ flowchart LR
     click myst_parser "https://pypi.org/project/myst-parser/" _blank
     click packaging "https://pypi.org/project/packaging/" _blank
     click pluggy "https://pypi.org/project/pluggy/" _blank
+    click pycparser "https://pypi.org/project/pycparser/" _blank
     click pygments "https://pypi.org/project/pygments/" _blank
     click pytest "https://pypi.org/project/pytest/" _blank
     click pyyaml "https://pypi.org/project/pyyaml/" _blank
@@ -173,6 +185,7 @@ flowchart LR
 
     style mpm_app stroke-width:3px
     style click_extra stroke-width:3px
+    style cryptography stroke-width:3px
     style extra_platforms stroke-width:3px
     style furo stroke-width:3px
     style myst_parser stroke-width:3px
@@ -183,4 +196,5 @@ flowchart LR
     style sphinxext_opengraph stroke-width:3px
 
     style grp_docs fill:#546E7A20,stroke:#90A4AE
+    style grp_release fill:#546E7A20,stroke:#90A4AE
     style grp_typing fill:#546E7A20,stroke:#90A4AE
