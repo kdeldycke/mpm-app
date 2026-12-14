@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """Render the panel and the Settings of mpm.app into the pictures of the docs.
 
-Writes `docs/assets/panel-grouped-table-rendering-{light,dark}.png`. The landing
-page of https://mpm.run/ shows them from `/app/_static/`, where `docs/conf.py`
-publishes them. Also writes `docs/assets/settings-{light,dark}.png`, which the
-settings page of the documentation shows.
+Writes `docs/assets/panel-grouped-table-rendering-{light,dark}.png`, which
+`docs/conf.py` publishes under `/app/_static/`. Also writes
+`docs/assets/settings-{light,dark}.png`, which the settings page of the
+documentation shows.
 
-The panel cannot be photographed on a runner: opening it takes a real click on
-the status item, and SwiftUI ignores a synthetic one. So this script compiles
+Opening the panel takes a real click or an accessibility press on the status
+item, since SwiftUI ignores a synthetic click:
+`tools/desktop_screenshots_update.py` presses it for the pictures of the
+desktop. This script draws the views instead: it compiles
 `tools/panel_snapshot.swift` with the sources of the app into one module, and
 runs it once per picture. Each run hosts the real `PanelView` or `SettingsView`
 of a real `AppStore` in an offscreen window, under a scratch home folder so the
 cache and the preferences of an installed app stay untouched, against a
 stand-in `mpm`. That stand-in serves `bar-plugin/docs/outdated-sample.json`, the
-packages of the SwiftBar captures, so the two pictures of the landing page show
-one machine. The Settings list the managers of that machine, from
+packages of the SwiftBar captures, so the panel shows the machine of those
+captures. The Settings list the managers of that machine, from
 `tools/managers-sample.json`.
 
 Locally, run it with the `SDKROOT` that the Swift build of this machine needs.
@@ -101,6 +103,18 @@ exit 2
 """
 
 
+def write_stand_in(path: Path) -> None:
+    """Write the stand-in `mpm`, which answers with the release of `vendor/mpm.json`.
+
+    :param path: Where to write the executable script.
+    """
+    version = json.loads((ROOT / "vendor" / "mpm.json").read_text(encoding="UTF-8"))
+    path.write_text(
+        STAND_IN_MPM.replace("@VERSION@", version["version"]), encoding="UTF-8"
+    )
+    path.chmod(0o755)
+
+
 def build(work: Path) -> Path:
     """Compile the sources of the app and the renderer into one program.
 
@@ -139,8 +153,6 @@ def build(work: Path) -> Path:
 
 
 def main() -> int:
-    version = json.loads((ROOT / "vendor" / "mpm.json").read_text(encoding="UTF-8"))
-    script = STAND_IN_MPM.replace("@VERSION@", version["version"])
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         binary = build(work)
@@ -149,8 +161,7 @@ def main() -> int:
                 home = work / f"home-{view}-{appearance}"
                 stand_in = home / STAND_IN
                 stand_in.parent.mkdir(parents=True)
-                stand_in.write_text(script, encoding="UTF-8")
-                stand_in.chmod(0o755)
+                write_stand_in(stand_in)
                 environment = {
                     **os.environ,
                     "CFFIXED_USER_HOME": str(home),

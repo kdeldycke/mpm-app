@@ -186,13 +186,8 @@ jobs:
       # shexli exits 0 whatever it finds, errors included, so its exit code
       # cannot gate anything: the JSON summary is the only usable signal.
       #
-      # `tree-sitter` is capped below the version that crashes the analyzer.
-      # shexli declares `tree-sitter>=0.25.0` with no ceiling, so a fresh
-      # install pairs core `0.26.0` with the `0.25.0` grammar, the newest
-      # `tree-sitter-javascript` there is, and that pair segfaults on this
-      # extension.js every time. Reported upstream as
-      # https://gitlab.gnome.org/Infrastructure/extensions-web/-/issues/398 and
-      # still open; drop this cap once shexli caps the dependency itself.
+      # XXX `tree-sitter` is capped below `0.26`, which crashes the analyzer: see the todo of docs/gnome-shell.md and
+      # https://gitlab.gnome.org/Infrastructure/extensions-web/-/issues/398.
       #
       # The cap is a range on purpose: `sync-workflow-pins` moves every `==`
       # literal to the newest release past the cooldown, a ceiling included.

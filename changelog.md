@@ -8,16 +8,16 @@
 - Update the app in place with Sparkle, which checks for new versions on its own or from the settings. Upgrade once by hand from earlier versions.
 - Mark the Homebrew cask as self-updating, so `brew upgrade` skips the app. `brew upgrade --cask mpm` still upgrades it.
 - Mount each release image as `mpm <version>`, so two mounted releases stay apart in the Finder sidebar.
+- Make the Settings window resizable, and open it at 520 by 640 points instead of a wider and shorter size.
 - Show the path of the mpm binary in the settings from `~` when it sits in the home folder, like the path of the mpm configuration.
-- Host the GNOME Shell extension, which moved here from Meta Package Manager and keeps its own version: each release attaches its attested zip.
-- Add an upstream page that records what the bar plugin and the GNOME Shell extension sent to Xbar, SwiftBar and GNOME Shell.
-- Fix the screenshot cards of the bar plugin page, which linked to the site of the mpm CLI instead of the full-size image.
+- Host the GNOME Shell extension `8.4.0`, which moved here from Meta Package Manager and keeps its own version: each release attaches its attested zip.
 - Fix the panel cutting the package table on both sides when a long name or version makes the table wider than the panel.
 - Fix the output of an `mpm` call that exits at once going missing, which showed the mpm version as `unknown` in the settings.
 - Fix the extra space above the first row and below the last row of the package list in the panel.
-- Make the Settings window resizable, and open it at 520 by 640 points instead of a wider and shorter size.
-- Explain on the installation page why mpm.app is not on the Mac App Store.
 - Add a settings page that describes each setting of the app, with pictures of the Settings in light and dark mode.
+- Explain on the installation page why mpm.app is not on the Mac App Store.
+- Add an upstream page that records what the bar plugin and the GNOME Shell extension sent to Xbar, SwiftBar and GNOME Shell.
+- Fix the screenshot cards of the bar plugin page, which linked to the site of the mpm CLI instead of the full-size image.
 
 ## [`0.1.1` (2026-12-08)](https://github.com/kdeldycke/mpm-app/compare/v0.1.0...v0.1.1)
 

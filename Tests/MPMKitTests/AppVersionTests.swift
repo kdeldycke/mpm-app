@@ -5,15 +5,9 @@ import Testing
 /// `pyproject.toml`: bump-my-version rewrites both in the release and version
 /// bump pull requests of repomatic, and an edit by hand must change both too.
 struct AppVersionTests {
-    /// The root of the repository, two folders above the folder of this file.
-    private static let root = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-
     /// The first capture group of `pattern` in a file of the repository.
     private static func firstCapture(_ pattern: String, in path: String) throws -> String? {
-        let text = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+        let text = try String(contentsOf: Repository.root.appendingPathComponent(path), encoding: .utf8)
         let regex = try NSRegularExpression(pattern: pattern, options: .anchorsMatchLines)
         guard
             let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),

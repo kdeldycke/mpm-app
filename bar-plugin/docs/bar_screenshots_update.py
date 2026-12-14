@@ -16,7 +16,7 @@
 
 """Capture the SwiftBar/Xbar plugin's menu, its About submenu and its preferences pane.
 
-The macOS counterpart of the GNOME Shell capture driver of Meta Package Manager,
+The macOS counterpart of the GNOME Shell capture driver in `gnome-shell/docs/`,
 and the same bargain: a real host runs the real plugin, and only the package data
 is held still. Each host is installed from a pinned, checksummed release zip and
 handed `bar_plugin.py` itself. The `mpm` that plugin resolves is a stand-in
@@ -73,8 +73,8 @@ PROJECT_ROOT = Path(__file__).parent.parent
 
 FIXTURE = PROJECT_ROOT / "docs" / "outdated-sample.json"
 """A macOS inventory: the managers a Mac runs, with one error to show how the
-menu reports it. The GNOME Shell captures of Meta Package Manager render a Linux
-inventory instead, which a macOS menu bar would make no sense of.
+menu reports it. The GNOME Shell captures render a Linux inventory instead, which
+a macOS menu bar would make no sense of.
 """
 
 ASSET_DIR = PROJECT_ROOT.parent / "docs" / "assets"
@@ -625,8 +625,8 @@ frame and still count as the same picture.
 A live desktop repaints one menu with rounding jitter: two runs of a single
 commit differed by one level on eleven pixels along the menu's rounded corners,
 and a sync comparing bytes rewrote the file for it
-([#2090](https://github.com/kdeldycke/meta-package-manager/pull/2090)). A
-change worth committing moves whole rows, which no cap this low lets through.
+([kdeldycke/meta-package-manager#2090](https://github.com/kdeldycke/meta-package-manager/pull/2090)).
+A change worth committing moves whole rows, which no cap this low lets through.
 """
 
 FRAME_TOLERANCE_SHARE = 0.001
@@ -845,7 +845,7 @@ def strip_profile(target: Path) -> None:
 def png_rows(target: Path) -> Frame:
     """Decode a PNG into its rows of pixel bytes.
 
-    The same decoder as the GNOME Shell capture driver of Meta Package Manager,
+    The same decoder as the GNOME Shell capture driver in `gnome-shell/docs/`,
     the two drivers being standalone scripts: 8-bit RGB or RGBA, not interlaced,
     every filter type unwound since any of the five is free to open any row. A
     per-byte loop, which costs a second or so for a frame this size.

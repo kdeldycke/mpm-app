@@ -66,6 +66,8 @@ Only a bundle that reads the update feed, like a release, shows this section.
 
 *Check for updates automatically* lets the app look for a new version on its own. *Check for Updates…* looks now.
 
+When a check on its own finds a new version, the app opens an alert. If that alert cannot open in front of your windows, the panel shows the new version with an *Update…* button instead. The app waits for a running upgrade to end before it restarts for an update.
+
 ## Managers
 
 The list holds each manager that mpm detects on the Mac, with its version and a link to its page in the mpm documentation. The app checks and upgrades only the managers whose switch is on.

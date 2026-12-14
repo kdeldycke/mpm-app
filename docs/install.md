@@ -18,7 +18,7 @@ The app updates itself, so `brew upgrade` leaves it out. To upgrade it with Home
 $ brew upgrade --cask mpm
 ```
 
-To remove the app. `--zap` also deletes its settings, its cached list of outdated packages and the updates it downloaded:
+To remove the app, run the command below. Its `--zap` option also deletes the settings of the app, its cached list of outdated packages and the updates it downloaded:
 
 ```shell-session
 $ brew uninstall --cask --zap mpm
@@ -49,7 +49,8 @@ Notarize the app, so a downloaded copy opens without the *Open Anyway* steps abo
 Blocked on an Apple Developer Program membership ($99/year): it is the only source of a Developer ID certificate and of the notary service.
 On that account: a *Developer ID Application* certificate exported as a `.p12`, and an App Store Connect API key with the *Developer* role.
 As repository secrets: `DEVELOPER_ID_P12` (base64 of the `.p12`), `DEVELOPER_ID_P12_PASSWORD`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` and `NOTARY_KEY` (the `.p8`).
-In `tools/package.sh`, when `DEVELOPER_ID_P12` exists: import the certificate into a temporary keychain, then sign the nested binary and the bundle with the Developer ID identity, `--timestamp --options runtime`.
+In `tools/package.sh`, when `DEVELOPER_ID_P12` exists: import the certificate into a temporary keychain, then sign with the Developer ID identity, `--timestamp --options runtime`.
+The files to sign are the ones that the ad-hoc `codesign` calls of the script sign, in the same order: the bundled `mpm-arm64.bin`, `Autoupdate` and `Updater.app` of Sparkle, `Sparkle.framework`, then the bundle.
 The hardened runtime is what the notary requires.
 Keep the ad-hoc path for builds without the secrets, so pull requests still build.
 The release build then submits a zip of the app with `xcrun notarytool submit --wait`, staples the app with `xcrun stapler staple`, and packs the stapled app into the disk image.

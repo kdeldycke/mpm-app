@@ -23,7 +23,7 @@ The behavioral coverage lives in `gnome-shell/tests/run-tests.js`, executed
 under a bare `gjs` interpreter by `test_gjs_unit_suite` when one is installed.
 The CI job running pytest installs no `gjs`, so that wrapper is a convenience
 for a developer who has one: in CI the same script is driven directly by the
-`gjs` job of the `tests-gnome-extension.yaml` workflow.
+`gjs-tests` job of the `tests-gnome-extension.yaml` workflow.
 """
 
 from __future__ import annotations

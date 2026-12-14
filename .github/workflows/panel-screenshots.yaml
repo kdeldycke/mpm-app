@@ -8,10 +8,12 @@ name: 📸 Panel screenshots
     paths:
       - .github/workflows/panel-screenshots.yaml
       - Sources/**
+      - assets/wallpaper.png
+      - bar-plugin/docs/bar_screenshots_update.py
       - bar-plugin/docs/outdated-sample.json
+      - tools/desktop_screenshots_update.py
       - tools/managers-sample.json
       - tools/panel_screenshots_update.py
-      - tools/desktop_screenshots_update.py
       - tools/panel_snapshot.swift
       - vendor/mpm.json
 
@@ -23,8 +25,9 @@ concurrency:
 
 # Renders the menu bar panel and the Settings of mpm.app on a hosted macOS runner, from the sources of the app,
 # against a stand-in `mpm` that serves `bar-plugin/docs/outdated-sample.json` and `tools/managers-sample.json`. The
-# landing page of https://mpm.run/ shows the pictures of the panel, and the settings page of the docs shows those of
-# the Settings. See tools/panel_screenshots_update.py for the rationale.
+# settings page of the docs shows the pictures of the Settings. See tools/panel_screenshots_update.py for the
+# rationale. The job then builds the app and photographs its panel open on the desktop, for the landing page of
+# https://mpm.run/: see tools/desktop_screenshots_update.py.
 
 # Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
 env:

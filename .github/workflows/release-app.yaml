@@ -24,7 +24,7 @@ concurrency:
 # pull request of changelog.yaml freezes the changelog and the versions in a `[changelog] Release vX.Y.Z` commit. Once
 # that commit lands on `main`, this workflow builds the app of that commit, tags it, publishes the GitHub release with
 # `mpm-<version>.dmg`, the packed GNOME Shell extension and the notes of its changelog section, then opens the pull
-# request that points the cask and the update feed at the release.
+# request that points the cask and the update feed at the release, checks the release against it, and merges it.
 # repomatic's own release.yaml builds a wheel and publishes to PyPI instead, which an app has no use for.
 
 # Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
@@ -182,7 +182,7 @@ jobs:
         with:
           ref: ${{ matrix.commit }}
           # git-tag pushes the tag with the credentials of the checkout. The workflow token is enough: no workflow
-          # runs on a tag, the jobs below release from this run.
+          # starts on the push of a tag, and the jobs below release from this run.
           persist-credentials: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -403,10 +403,12 @@ jobs:
       - name: Merge it
         env:
           GH_TOKEN: ${{ secrets.REPOMATIC_PAT || github.token }}
+        # The job has no checkout: `--repo` names the repository that `gh` otherwise reads from its git remote.
         run: |
-          number="$(gh pr list --head bump-cask --state open --json number --jq '.[0].number')"
+          number="$(gh pr list --repo "${GITHUB_REPOSITORY}" --head bump-cask --state open \
+            --json number --jq '.[0].number')"
           if [ -z "${number}" ]; then
             echo "No open cask pull request: another run landed it." >&2
             exit 1
           fi
-          gh pr merge "${number}" --rebase --delete-branch
+          gh pr merge "${number}" --repo "${GITHUB_REPOSITORY}" --rebase --delete-branch

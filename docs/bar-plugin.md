@@ -311,7 +311,7 @@ The menu answers that in place, in its *About* row. The plugin and the `mpm` it 
 `````
 ``````
 
-When no candidate answers, or the one that answers is older than the version the plugin requires, the menu carries a bootstrap pair in place of the package list: an *Install mpm with uv* entry running `uv tool install --upgrade meta-package-manager`, and an *Open mpm installation instructions* entry opening [the installation page of `mpm`](https://mpm.run/install/) for the systems `uv` does not answer for.
+When no candidate answers, or the one that answers is older than the version the plugin requires, the menu carries a bootstrap pair in place of the package list: an *Install mpm >= 6.4.0 with uv* entry running `uv tool install --upgrade meta-package-manager`, which reads *Upgrade* in place of *Install* when an `mpm` answers but is too old, and an *Open mpm installation instructions* entry opening [the installation page of `mpm`](https://mpm.run/install/) for the systems `uv` does not answer for.
 
 To see every candidate it considered, and not the winner alone, ask the plugin. It prints each one it found, in the order it ranked them, with the version it answered and the error it failed with:
 
@@ -383,8 +383,8 @@ Open a pull request on [matryer/xbar-plugins](https://github.com/matryer/xbar-pl
 3. Create a new branch and switch to it:
 
    ```shell-session
-   $ git branch "meta-package-manager-v8.3.0"
-   $ git checkout "meta-package-manager-v8.3.0"
+   $ git branch "meta-package-manager-v9.0.0"
+   $ git checkout "meta-package-manager-v9.0.0"
    ```
 
 4. Replace the existing copy of the plugin with the one of the `main` branch:
@@ -398,13 +398,13 @@ Open a pull request on [matryer/xbar-plugins](https://github.com/matryer/xbar-pl
 
    ```shell-session
    $ git add ./Dev/meta_package_manager.7h.py
-   $ git commit -m "Upgrade to Meta Package Manager plugin v8.3.0"
+   $ git commit -m "Upgrade to Meta Package Manager plugin v9.0.0"
    ```
 
 6. Push new branch:
 
    ```shell-session
-   $ git push --set-upstream origin "meta-package-manager-v8.3.0"
+   $ git push --set-upstream origin "meta-package-manager-v9.0.0"
    ```
 
 7. [Create a pull-request](https://help.github.com/articles/creating-a-pull-request/) in the original repository.

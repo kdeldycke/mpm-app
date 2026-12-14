@@ -30,7 +30,7 @@ $ gext install mpm@kdeldycke.github.io
 
 ### From a release zip
 
-Every [GitHub release of mpm.app](https://github.com/kdeldycke/mpm-app/releases/latest) carries the packed extension as a `mpm-gnome-shell-extension.zip` asset, next to the disk image of the app. Its provenance is attested, so you can verify that the release workflow of this repository built it before installing:
+The [latest GitHub release of mpm.app](https://github.com/kdeldycke/mpm-app/releases/latest) carries the packed extension as a `mpm-gnome-shell-extension.zip` asset, next to the disk image of the app. Its provenance is attested, so you can verify that the release workflow of this repository built it before installing:
 
 ```shell-session
 $ gh attestation verify mpm-gnome-shell-extension.zip --repo kdeldycke/mpm-app
@@ -259,7 +259,13 @@ Drop the `tree-sitter<0.26` cap the `shexli` job carries once the analyzer caps 
 
 Its `eslint` job holds the JavaScript to GNOME Shell's own coding style, with the [`eslint-config-gnome`](https://gitlab.gnome.org/World/javascript/eslint-config-gnome) rules declared by `gnome-shell/eslint.config.mjs` and pinned to the commit `gnome-shell` itself pins. No `package.json` or lockfile is committed: nobody would keep one refreshed, so ESLint floats within the `9` major its ruleset is built for, and a 7-day npm release-age window (`NPM_CONFIG_MIN_RELEASE_AGE`) gates the whole resolved tree, the same supply-chain guard `mpm --cooldown` applies to the packages `mpm` installs.
 
-To exercise the extension in a real session, install it from your checkout (see above), then run a nested GNOME Shell so crashes and reloads stay contained:
+To exercise the extension in a real session, install it from your checkout (see above), then run a nested GNOME Shell so crashes and reloads stay contained. GNOME Shell `49` and later does it with `--devkit`, which needs the `mutter-devkit` package (`mutter-dev-bin` on Ubuntu):
+
+```shell-session
+$ dbus-run-session -- gnome-shell --devkit --wayland
+```
+
+GNOME Shell `48` and earlier does it with `--nested`:
 
 ```shell-session
 $ dbus-run-session -- gnome-shell --nested --wayland

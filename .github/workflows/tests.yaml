@@ -67,7 +67,7 @@ jobs:
   # Everything below is owned by this repository: `repomatic init` rewrites only the header above `jobs:`.
   tests:
     runs-on: macos-26
-    # The workflow grants nothing, and the checkout of this private repository needs read access.
+    # The workflow grants nothing, so the job grants the read access that its checkout uses.
     permissions:
       contents: read
     steps:

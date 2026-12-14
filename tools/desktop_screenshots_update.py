@@ -5,12 +5,12 @@ Writes `docs/assets/desktop-{light,dark}.png`: the top-right corner of the main
 display, menu bar, status item, panel and wallpaper together, at the size the
 landing page of https://mpm.run/ draws it. Every pixel comes from the app or
 from the system: the panel is opened with `AXPress`, the accessibility action
-the probe of run 48116738217 proved reaches a SwiftUI `MenuBarExtra(.window)`
-where a mouse event and System Events' `click` do not.
+that reaches a SwiftUI `MenuBarExtra(.window)` where a mouse event and System
+Events' `click` do not.
 
-The app has to run: its status item only exists while the process does. Build
-the bundle with `tools/package.sh`, `open` it, and let it settle before running
-this script, which exits with `mpm.app is not running` otherwise.
+The status item only exists while the app runs. Build the bundle with
+`tools/package.sh` first: the script launches it against the stand-in `mpm` of
+the panel renders, unless a copy of the app already runs (see `launch_app`).
 
 The menu bar follows the system appearance, so the script switches it through
 System Events, raises a fresh display per frame (a bar already up keeps the
@@ -63,8 +63,8 @@ BAR_HEIGHT = 24
 """Height of the menu bar, in points, which the two frames are measured on."""
 
 SETTLE = 3.0
-"""Seconds the preference daemon and the Dock take to come back before a display
-is raised, which then draws its bar in the new appearance."""
+"""Seconds an appearance switch takes to land before a display is raised, which
+then draws its bar in the new appearance."""
 
 WALLPAPER = ROOT / "assets" / "wallpaper.png"
 """Ground of the frames, the same gradient the landing page draws around the
@@ -74,6 +74,12 @@ panel says nothing about the app."""
 DIAGNOSTICS = ROOT / "dist" / "desktop-diagnostics"
 """Folder of the full-screen evidence frames, uploaded by the workflow whether
 the gates pass or not, since a closed panel has to be seen to be diagnosed."""
+
+APP = ROOT / "dist" / "mpm.app" / "Contents" / "MacOS" / "mpm-app"
+"""The executable the capture launches, as `tools/package.sh` built it."""
+
+STAND_IN_DIR = ROOT / "dist" / "stand-in"
+"""Folder the stand-in `mpm` lives in, which outlives the launched app."""
 
 BAR_PLUGIN_DOCS = ROOT / "bar-plugin" / "docs"
 """Folder of the capture tool of the bar plugin, which holds the display helper."""
@@ -98,6 +104,23 @@ REFERENCE_DATE = 978_307_200
 SNAPSHOT = Path.home() / "Library" / "Application Support" / "mpm-app" / "snapshot.json"
 """Cache the app writes after each check: its `generatedAt` is the date the footer
 formats."""
+
+PRESS = """
+tell application "System Events"
+  tell process "mpm-app"
+    repeat with theBar in menu bars
+      repeat with theItem in UI elements of theBar
+        try
+          perform action "AXPress" of theItem
+        end try
+      end repeat
+    end repeat
+  end tell
+end tell
+"""
+"""AppleScript that sends `AXPress` to the items of the app's own menu bars.
+
+The press toggles the panel: the same script opens it and closes it."""
 
 
 class CGPoint(Structure):
@@ -150,13 +173,6 @@ def app_running() -> bool:
     )
 
 
-APP = ROOT / "dist" / "mpm.app" / "Contents" / "MacOS" / "mpm-app"
-"""The executable the capture launches, as `tools/package.sh` built it."""
-
-STAND_IN_DIR = ROOT / "dist" / "stand-in"
-"""Folder the stand-in `mpm` lives in, which outlives the launched app."""
-
-
 def launch_app() -> None:
     """Launch the app against the sample packages, as the panel renders do.
 
@@ -181,14 +197,9 @@ def launch_app() -> None:
         import panel_screenshots_update  # noqa: PLC0415
     finally:
         sys.path.remove(str(ROOT / "tools"))
-    version = json.loads((ROOT / "vendor" / "mpm.json").read_text(encoding="UTF-8"))
     STAND_IN_DIR.mkdir(parents=True, exist_ok=True)
     stand_in = STAND_IN_DIR / "mpm"
-    stand_in.write_text(
-        panel_screenshots_update.STAND_IN_MPM.replace("@VERSION@", version["version"]),
-        encoding="UTF-8",
-    )
-    stand_in.chmod(0o755)
+    panel_screenshots_update.write_stand_in(stand_in)
     environment = {
         **os.environ,
         "MPM_APP_BINARY": str(stand_in),
@@ -296,8 +307,8 @@ def set_wallpaper() -> None:
     if done.returncode != 0:
         print(f"System Events refused the wallpaper: {done.stderr.decode().strip()}")
     # The picture paints the desktop far slower than it is set: a fresh display
-    # stays black for several seconds, and the first frame photographed it that
-    # way twice. The next display inherits the picture once painted.
+    # stays black for several seconds. The next display inherits the picture
+    # once painted.
     time.sleep(8.0)
 
 
@@ -320,11 +331,9 @@ def display_helper():
 def open_panel() -> dict[str, float] | None:
     """Open the panel with `AXPress`, and report where it landed.
 
-    The probe of run 48116738217 measured which presses reach a SwiftUI
-    `MenuBarExtra(.window)` on a runner: `AXPress` opens the panel, while a
-    `CGEvent` mouse click and System Events' `click` leave the desktop bare.
-    System Events enumerates the item by its role, since a `MenuBarExtra` reports
-    one on a runner where no other item does.
+    On a runner, `AXPress` opens the panel of a SwiftUI `MenuBarExtra(.window)`,
+    while a `CGEvent` mouse click and System Events' `click` leave the desktop
+    bare (run 48116738217).
 
     The app's own menu bar is enumerated rather than the system's, so only the
     mpm item is pressed, and the panel's bounds are read back afterwards: on a
@@ -334,21 +343,8 @@ def open_panel() -> dict[str, float] | None:
     :return: The panel's bounds, or `None` when no window of the app appeared.
     :raises RuntimeError: When the press itself is refused.
     """
-    press = """
-tell application "System Events"
-  tell process "mpm-app"
-    repeat with theBar in menu bars
-      repeat with theItem in UI elements of theBar
-        try
-          perform action "AXPress" of theItem
-        end try
-      end repeat
-    end repeat
-  end tell
-end tell
-"""
     pressed = subprocess.run(
-        ["osascript", "-e", press], check=False, capture_output=True
+        ["osascript", "-e", PRESS], check=False, capture_output=True
     )
     if pressed.returncode != 0:
         msg = f"AXPress was refused: {pressed.stderr.decode().strip()}"
@@ -434,24 +430,11 @@ def close_panel() -> None:
     """Close the panel, so the next `AXPress` opens it rather than closing it.
 
     `AXPress` toggles, so the same press that opens the panel closes it. Escape
-    was tried first and reached the frontmost process instead, leaving the panel
-    open for the second frame's press to toggle closed. The bounds are read back:
-    a panel still up is reported, which is the failure it causes.
+    does not: it reaches the frontmost process, and the panel stays open for the
+    next frame's press to close. The bounds are read back: a panel still up is
+    reported, which is the failure it causes.
     """
-    press = """
-tell application "System Events"
-  tell process "mpm-app"
-    repeat with theBar in menu bars
-      repeat with theItem in UI elements of theBar
-        try
-          perform action "AXPress" of theItem
-        end try
-      end repeat
-    end repeat
-  end tell
-end tell
-"""
-    subprocess.run(["osascript", "-e", press], check=False, capture_output=True)
+    subprocess.run(["osascript", "-e", PRESS], check=False, capture_output=True)
     time.sleep(0.5)
     if panel_bounds() is not None:
         print("the panel did not close after the second press")
@@ -474,16 +457,25 @@ def photograph(path: Path, rect: str) -> None:
         raise RuntimeError(msg) from exc
 
 
-def png_rows(path: Path, rows: int) -> list[bytes]:
-    """Decode the top rows of a PNG into their samples.
+def png_size(path: Path) -> tuple[int, int]:
+    """Read the size a PNG declares in its header.
+
+    :param path: The picture to read.
+    :return: Its width and height, in pixels.
+    """
+    width, height = struct.unpack(">II", path.read_bytes()[16:24])
+    return width, height
+
+
+def png_rows(path: Path) -> list[bytes]:
+    """Decode the rows of a PNG into their samples.
 
     `screencapture` writes an 8-bit PNG, indexed or not, without interlacing,
     which is the whole of what this reader takes. An indexed picture comes back
     as RGB samples, and any other with the samples it stores, alpha included.
 
     :param path: The picture to read.
-    :param rows: How many rows to decode from the top.
-    :return: One `bytes` of samples per decoded row.
+    :return: One `bytes` of samples per row.
     :raises RuntimeError: When the picture is in a form this reader lacks.
     """
     data = path.read_bytes()
@@ -519,7 +511,7 @@ def png_rows(path: Path, rows: int) -> list[bytes]:
     stride = width * channels
     previous = bytearray(stride)
     decoded = []
-    for row in range(min(rows, height)):
+    for row in range(height):
         start = row * (stride + 1)
         kind = raw[start]
         line = bytearray(raw[start + 1 : start + 1 + stride])
@@ -552,13 +544,15 @@ def png_rows(path: Path, rows: int) -> list[bytes]:
         elif kind != 0:
             msg = f"{path.name} uses filter {kind}"
             raise RuntimeError(msg)
+        # The next row unfilters against this one as stored: palette indexes for
+        # an indexed picture, not the colors they name.
+        previous = line
         if colour == 3:
             expanded = bytearray()
             for index in line:
                 expanded.extend(palette[index * 3 : index * 3 + 3])
             line = expanded
         decoded.append(bytes(line))
-        previous = line
     return decoded
 
 
@@ -647,8 +641,8 @@ def frame_metrics(
     """
     channels = png_channels(path)
     bar_rows = max(1, int(BAR_HEIGHT * scale))
-    frame_height = struct.unpack(">I", path.read_bytes()[20:24])[0]
-    strip = png_rows(path, frame_height)
+    strip = png_rows(path)
+    frame_height = len(strip)
     total = 0
     count = 0
     for line in strip[:bar_rows]:
@@ -712,8 +706,8 @@ def differs(
     """
     if not committed.is_file():
         return True
-    size = struct.unpack(">II", candidate.read_bytes()[16:24])
-    if struct.unpack(">II", committed.read_bytes()[16:24]) != size:
+    size = png_size(candidate)
+    if png_size(committed) != size:
         return True
     width, height = size
     new_channels = png_channels(candidate)
@@ -721,8 +715,8 @@ def differs(
     # A gray picture holds fewer than the three color samples compared here.
     if min(new_channels, old_channels) < 3:
         return True
-    new_rows = png_rows(candidate, height)
-    old_rows = png_rows(committed, height)
+    new_rows = png_rows(candidate)
+    old_rows = png_rows(committed)
     x0, y0, x1, y1 = ignored or (0, 0, 0, 0)
     for y in range(height):
         new = new_rows[y]
@@ -801,9 +795,9 @@ def main() -> int:
             item = status_item_bounds()
             # `AXPress` toggles: the next frame starts from a closed panel.
             close_panel()
-        header = struct.unpack(">II", candidates[appearance].read_bytes()[16:24])
+        frame_width, frame_height = png_size(candidates[appearance])
         # Pixels per point, read on the width: the height grows with the panel.
-        scale = header[0] / round(right - left)
+        scale = frame_width / round(right - left)
         brightness, panel, wallpaper = frame_metrics(
             candidates[appearance], scale, bounds, left
         )
@@ -819,13 +813,13 @@ def main() -> int:
             else (
                 int((item["x"] + item["width"] - left) * scale),
                 0,
-                header[0],
+                frame_width,
                 int(BAR_HEIGHT * scale),
             )
         )
         name = candidates[appearance].relative_to(ROOT)
         print(
-            f"{name}: {header[0]}x{header[1]}, bar at {brightness:.0f}, "
+            f"{name}: {frame_width}x{frame_height}, bar at {brightness:.0f}, "
             f"panel {panel:.0f}, wallpaper {wallpaper:.0f}"
         )
     # Leave the runner as it was found, so a later capture starts light.

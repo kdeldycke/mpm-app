@@ -24,9 +24,8 @@ theme, the fonts and the extension are all real, and only the package data is
 held still.
 
 Driven by `.github/workflows/gnome-shell-screenshots.yaml`, which is where it
-belongs:
-the capture needs a Linux host with GNOME installed, and a session bus of its
-own. A local run is the same command:
+belongs: the capture needs a Linux host with GNOME installed, and a session bus
+of its own. A local run is the same command:
 
 ```shell-session
 $ dbus-run-session -- python3 gnome-shell/docs/gnome_screenshots_update.py
