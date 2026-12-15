@@ -6,7 +6,7 @@ name: 🔬 Tests
     branches:
       - main
     paths:
-      - .github/workflows/tests.yaml
+      - .github/workflows/*.yaml
       - Package.swift
       - Sources/**
       - Tests/**
@@ -24,7 +24,7 @@ name: 🔬 Tests
       - minor-version-increment
       - prepare-release
     paths:
-      - .github/workflows/tests.yaml
+      - .github/workflows/*.yaml
       - Package.swift
       - Sources/**
       - Tests/**
