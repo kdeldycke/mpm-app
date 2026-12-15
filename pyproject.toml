@@ -27,6 +27,10 @@ urls.Documentation = "https://mpm.run/app/"
 urls.Repository = "https://github.com/kdeldycke/mpm-app"
 
 [dependency-groups]
+test = [
+  # tests-tools.yaml runs the tests of `tools/` with this group and `release`.
+  "pytest",
+]
 docs = [
   # click-extra 10.2 is the first release whose `click_extra.sphinx` signs the
   # github.com requests of the linkcheck builder with `GITHUB_TOKEN`.
@@ -52,10 +56,6 @@ docs = [
 release = [
   # tools/appcast.py signs the disk image of each release with Ed25519.
   "cryptography",
-]
-test = [
-  # tests-tools.yaml runs the tests of `tools/` with this group and `release`.
-  "pytest",
 ]
 typing = [
   # ty checks every Python file of the repository from this environment, the
