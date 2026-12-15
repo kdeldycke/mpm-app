@@ -104,57 +104,7 @@ struct SettingsView: View {
                 updatesSection(updater)
             }
             managersSection
-            Section("Diagnostics") {
-                LabeledContent("mpm.app version") {
-                    HStack(spacing: 8) {
-                        Text(AppVersion.current)
-                        Link(destination: AppVersion.changelogURL) {
-                            Image(systemName: "doc.text")
-                        }
-                        .help("Changelog of mpm.app \(AppVersion.current)")
-                        Link(destination: AppVersion.releaseURL) {
-                            Image(systemName: "tag")
-                        }
-                        .help(
-                            AppVersion.isRelease
-                                ? "GitHub release of mpm.app \(AppVersion.current)"
-                                : "GitHub releases of mpm.app"
-                        )
-                    }
-                }
-                LabeledContent("mpm version") {
-                    HStack(spacing: 8) {
-                        Text(store.mpmVersion ?? "unknown")
-                        if let version = store.mpmVersion {
-                            Link(destination: Self.changelogURL(version)) {
-                                Image(systemName: "doc.text")
-                            }
-                            .help("Changelog of mpm \(version)")
-                            Link(destination: Self.releaseURL(version)) {
-                                Image(systemName: "tag")
-                            }
-                            .help("GitHub release of mpm \(version)")
-                        }
-                    }
-                }
-                LabeledContent("mpm binary") {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        // Written from `~` like the configuration file above.
-                        Text(store.binaryPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "not found")
-                            .multilineTextAlignment(.trailing)
-                            .textSelection(.enabled)
-                        if let path = store.binaryPath {
-                            Button {
-                                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-                            } label: {
-                                Image(systemName: "folder")
-                            }
-                            .buttonStyle(.borderless)
-                            .help("Show in Finder")
-                        }
-                    }
-                }
-            }
+            diagnosticsSection
         }
         .formStyle(.grouped)
         .frame(minWidth: 480, idealWidth: Self.idealSize.width, minHeight: 420, idealHeight: Self.idealSize.height)
@@ -366,6 +316,107 @@ struct SettingsView: View {
 
     private static func joined(_ ids: Set<String>) -> String {
         ids.sorted().joined(separator: ",")
+    }
+
+    // MARK: Diagnostics.
+
+    /// The versions of the app and of its mpm beside the icon that both share,
+    /// then the mpm that the app runs.
+    ///
+    /// The binary row stays out of the column beside the icon: its path needs
+    /// the full width of the section to fit on one line.
+    private var diagnosticsSection: some View {
+        Section("Diagnostics") {
+            HStack(spacing: 12) {
+                // A program outside a bundle, like a `swift run` build, gets
+                // the generic icon of macOS.
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: Self.iconSize, height: Self.iconSize)
+                    .padding(.leading, -Self.iconSize * Self.iconMargin)
+                    .accessibilityHidden(true)
+                // The two lines share one row of the form, so they get the
+                // padding that the form puts around the separator of two rows.
+                VStack(spacing: 0) {
+                    appVersionRow
+                        .padding(.bottom, Self.rowPadding)
+                    Divider()
+                    mpmVersionRow
+                        .padding(.top, Self.rowPadding)
+                }
+            }
+            binaryRow
+        }
+    }
+
+    /// Side of the app icon in the Diagnostics section, in points.
+    private static let iconSize: CGFloat = 64
+
+    /// Share of its side that a macOS icon keeps transparent on each edge: 100
+    /// of 1024 points on the icon template. Pulling the icon left by that
+    /// margin lines its squircle up with the labels of the other rows.
+    private static let iconMargin: CGFloat = 100 / 1024
+
+    /// Space between the content of a row of the form and its separator, in
+    /// points.
+    private static let rowPadding: CGFloat = 10
+
+    private var appVersionRow: some View {
+        LabeledContent("mpm.app version") {
+            HStack(spacing: 8) {
+                Text(AppVersion.current)
+                Link(destination: AppVersion.changelogURL) {
+                    Image(systemName: "doc.text")
+                }
+                .help("Changelog of mpm.app \(AppVersion.current)")
+                Link(destination: AppVersion.releaseURL) {
+                    Image(systemName: "tag")
+                }
+                .help(
+                    AppVersion.isRelease
+                        ? "GitHub release of mpm.app \(AppVersion.current)"
+                        : "GitHub releases of mpm.app"
+                )
+            }
+        }
+    }
+
+    private var mpmVersionRow: some View {
+        LabeledContent("mpm version") {
+            HStack(spacing: 8) {
+                Text(store.mpmVersion ?? "unknown")
+                if let version = store.mpmVersion {
+                    Link(destination: Self.changelogURL(version)) {
+                        Image(systemName: "doc.text")
+                    }
+                    .help("Changelog of mpm \(version)")
+                    Link(destination: Self.releaseURL(version)) {
+                        Image(systemName: "tag")
+                    }
+                    .help("GitHub release of mpm \(version)")
+                }
+            }
+        }
+    }
+
+    private var binaryRow: some View {
+        LabeledContent("mpm binary") {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                // Written from `~` like the configuration file above.
+                Text(store.binaryPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "not found")
+                    .multilineTextAlignment(.trailing)
+                    .textSelection(.enabled)
+                if let path = store.binaryPath {
+                    Button {
+                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+                    } label: {
+                        Image(systemName: "folder")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Show in Finder")
+                }
+            }
+        }
     }
 
     // MARK: Links.

@@ -10,6 +10,7 @@ name: 📸 Panel screenshots
       - Sources/**
       - bar-plugin/docs/bar_screenshots_update.py
       - bar-plugin/docs/outdated-sample.json
+      - docs/assets/app-icon-1024.png
       - docs/assets/wallpaper.png
       - tools/desktop_screenshots_update.py
       - tools/managers-sample.json

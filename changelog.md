@@ -5,6 +5,8 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- Show the app icon beside the versions of mpm.app and mpm in the Diagnostics section of the settings.
+
 ## [`0.2.0` (2026-12-15)](https://github.com/kdeldycke/mpm-app/compare/v0.1.1...v0.2.0)
 
 > [!NOTE]

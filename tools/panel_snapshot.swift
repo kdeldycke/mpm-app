@@ -215,6 +215,15 @@ func render() -> Int32 {
 
     let app = NSApplication.shared
     app.setActivationPolicy(.prohibited)
+    // This program runs outside a bundle, with the generic icon of macOS: give
+    // it the icon of the app, which the Settings show.
+    guard let iconPath = ProcessInfo.processInfo.environment["SNAPSHOT_APP_ICON"],
+        let icon = NSImage(contentsOfFile: iconPath)
+    else {
+        print("SNAPSHOT_APP_ICON names no icon of the app to read")
+        return 2
+    }
+    app.applicationIconImage = icon
 
     // The store refreshes on its own at start: wait for that refresh to end.
     let store = AppStore()

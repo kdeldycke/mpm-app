@@ -38,6 +38,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+APP_ICON = ROOT / "docs" / "assets" / "app-icon-1024.png"
+"""Icon that `tools/package.sh` packs into the bundle, and that the Settings show.
+
+The renderer runs outside a bundle, so it sets this icon on the app itself.
+"""
+
 ASSETS = ROOT / "docs" / "assets"
 """Folder of the pictures, beside the captures of the bar plugin."""
 
@@ -165,6 +171,7 @@ def main() -> int:
                     "MPM_APP_BINARY": str(stand_in),
                     "FAKE_MPM_OUTDATED": str(FIXTURE),
                     "FAKE_MPM_MANAGERS": str(MANAGERS_FIXTURE),
+                    "SNAPSHOT_APP_ICON": str(APP_ICON),
                 }
                 target = ASSETS / f"{stem}-{appearance}.png"
                 subprocess.run(
