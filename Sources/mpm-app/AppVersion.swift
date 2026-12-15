@@ -7,7 +7,7 @@ import Foundation
 /// through an entry of `[tool.bumpversion]`. `tools/package.sh` reads it for
 /// the `Info.plist` of the bundle.
 enum AppVersion {
-    static let current = "0.2.0"
+    static let current = "0.2.1.dev0"
 
     /// The repository of mpm.app.
     private static let repository = "https://github.com/kdeldycke/mpm-app"
