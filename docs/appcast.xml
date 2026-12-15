@@ -3,5 +3,28 @@
 <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
   <channel>
     <title>mpm</title>
+    <item>
+      <title>0.2.0</title>
+      <pubDate>Tue, 15 Dec 2026 02:16:08 +0000</pubDate>
+      <sparkle:version>79</sparkle:version>
+      <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown">- Update the app in place with Sparkle, which checks for new versions on its own or from the settings. Upgrade once by hand from earlier versions.
+- Mark the Homebrew cask as self-updating, so `brew upgrade` skips the app. `brew upgrade --cask mpm` still upgrades it.
+- Mount each release image as `mpm &lt;version&gt;`, so two mounted releases stay apart in the Finder sidebar.
+- Make the Settings window resizable, and open it at 520 by 640 points instead of a wider and shorter size.
+- Show the path of the mpm binary in the settings from `~` when it sits in the home folder, like the path of the mpm configuration.
+- Host the GNOME Shell extension `8.4.0`, which moved here from Meta Package Manager and keeps its own version: each release attaches its attested zip.
+- Fix the panel cutting the package table on both sides when a long name or version makes the table wider than the panel.
+- Fix the output of an `mpm` call that exits at once going missing, which showed the mpm version as `unknown` in the settings.
+- Fix the extra space above the first row and below the last row of the package list in the panel.
+- Add a settings page that describes each setting of the app, with pictures of the Settings in light and dark mode.
+- Explain on the installation page why mpm.app is not on the Mac App Store.
+- Add an upstream page that records what the bar plugin and the GNOME Shell extension sent to Xbar, SwiftBar and GNOME Shell.
+- Fix the screenshot cards of the bar plugin page, which linked to the site of the mpm CLI instead of the full-size image.
+
+**Full changelog**: [`v0.1.1...v0.2.0`](https://github.com/kdeldycke/mpm-app/compare/v0.1.1...v0.2.0)</description>
+      <enclosure url="https://github.com/kdeldycke/mpm-app/releases/download/v0.2.0/mpm-0.2.0.dmg" length="24743361" type="application/octet-stream" sparkle:edSignature="PtdxxiNt0RnzQi+CaiVggpj9FyeLq16cRIAB7rECLojNSESxBOeva/C8T/0KHrTysSedK+bWD0H4yeYeWdAxDA==" />
+    </item>
   </channel>
 </rss>
