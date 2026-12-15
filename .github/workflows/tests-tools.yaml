@@ -1,0 +1,60 @@
+---
+name: 🧰 Test tools
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/tests-tools.yaml
+      - Casks/mpm.rb
+      - changelog.md
+      - docs/appcast.xml
+      - pyproject.toml
+      - tools/**
+      - uv.lock
+      - vendor/mpm.json
+  pull_request:
+    paths:
+      - .github/workflows/tests-tools.yaml
+      - Casks/mpm.rb
+      - changelog.md
+      - docs/appcast.xml
+      - pyproject.toml
+      - tools/**
+      - uv.lock
+      - vendor/mpm.json
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Runs the tests of the Python scripts of `tools/`: the release tools, and the parts of the capture tools that need no
+# screen. The `paths:` filters name every file those tests read outside `tools/`.
+
+# Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
+env:
+  NPM_CONFIG_MIN_RELEASE_AGE: 7
+  UV_EXCLUDE_NEWER: "1 week"
+
+jobs:
+
+  # This workflow is owned by this repository: repomatic does not manage this file name.
+  pytest:
+    name: pytest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # Pin what CI downloads: unpinned, setup-uv installs the newest uv
+          # satisfying `required-version`.
+          version: "0.13.12"
+      # The `release` group brings the `cryptography` that tools/appcast.py signs with.
+      - name: Run the tests
+        run: uv --no-progress run --frozen --group release --group test -- pytest tools/tests

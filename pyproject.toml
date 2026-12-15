@@ -53,12 +53,16 @@ release = [
   # tools/appcast.py signs the disk image of each release with Ed25519.
   "cryptography",
 ]
+test = [
+  # tests-tools.yaml runs the tests of `tools/` with this group and `release`.
+  "pytest",
+]
 typing = [
   # ty checks every Python file of the repository from this environment, the
-  # tests of `bar-plugin/` and `gnome-shell/` included, and they import pytest.
-  # The project of `bar-plugin/` installs it to run its tests, and the
+  # tests of `bar-plugin/`, `gnome-shell/` and `tools/` included, and they import
+  # pytest. The project of `bar-plugin/` installs it to run its tests, the
   # `static-invariants` job of tests-gnome-extension.yaml runs those of
-  # `gnome-shell/`.
+  # `gnome-shell/`, and the `test` group runs those of `tools/`.
   "pytest",
 ]
 
@@ -117,8 +121,9 @@ type.svg.check-file = false
 
 [tool.ty]
 # `tools/desktop_screenshots_update.py` imports `bar_screenshots_update` from
-# `bar-plugin/docs/` at runtime: this search path lets `ty` resolve it.
-environment.extra-paths = [ "bar-plugin/docs" ]
+# `bar-plugin/docs/` at runtime, and the tests of `tools/tests/` import the
+# tools: these search paths let `ty` resolve both.
+environment.extra-paths = [ "bar-plugin/docs", "tools" ]
 
 [tool.bumpversion]
 current_version = "0.2.0.dev0"

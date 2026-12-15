@@ -41,6 +41,12 @@ The panel runs mpm with no terminal, and with `/dev/null` as standard input.
 If such an upgrade fails or waits there, make the console offer to run it again in Terminal.
 ```
 
+The Python scripts of `tools/` have their own tests, in `tools/tests/`. The *Test tools* workflow runs them on Linux:
+
+```shell-session
+$ uv run --frozen --group release --group test -- pytest tools/tests
+```
+
 ### The bundled mpm
 
 `vendor/mpm.json` pins the version of mpm that the app bundles, and the SHA-256 checksum of its Apple silicon binary. `tools/vendor_mpm.py` downloads that binary from the GitHub release of Meta Package Manager, and checks it against the checksum. The app gets a new version of mpm, and any change in its JSON output, only through a change of this manifest.

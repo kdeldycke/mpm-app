@@ -726,6 +726,9 @@ docs = [
 release = [
     { name = "cryptography" },
 ]
+test = [
+    { name = "pytest" },
+]
 typing = [
     { name = "pytest" },
 ]
@@ -744,6 +747,7 @@ docs = [
     { name = "sphinxext-opengraph", specifier = ">=0.13" },
 ]
 release = [{ name = "cryptography" }]
+test = [{ name = "pytest" }]
 typing = [{ name = "pytest" }]
 
 [[package]]

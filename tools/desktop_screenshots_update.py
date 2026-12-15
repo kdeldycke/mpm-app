@@ -703,7 +703,8 @@ def differs(
     :param ignored: A rectangle left out of the comparison, as pixel
         `x0, y0, x1, y1`, or `None` to compare every pixel.
     :return: Whether a color sample outside `ignored` moved by more than
-        `NOISE`, or the two pictures differ in size or in kind.
+        `NOISE`, the two pictures differ in size, either one is gray, or the
+        committed picture is missing.
     """
     if not committed.is_file():
         return True

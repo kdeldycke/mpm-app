@@ -45,7 +45,7 @@ def download(url: str, target: Path) -> None:
 
 
 def main() -> int:
-    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="UTF-8"))
     version = manifest["version"]
     repository = manifest["repository"]
     BIN_DIR.mkdir(parents=True, exist_ok=True)
