@@ -103,6 +103,11 @@ default.extend-ignore-re = [
   # keeps a standalone `MacOS` checked.
   "\\bContents\\W{1,5}MacOS\\b",
 ]
+default.extend-ignore-identifiers-re = [
+  # `Paeth` names a filter of the PNG format, after Alan W. Paeth, in the tests of
+  # tools/desktop_screenshots_update.py: typos rewrites it to `Path`.
+  "(?i)^paeth$",
+]
 # Check hidden files and directories too, which typos skips by default: the
 # `.github/` workflows and the `.claude/` agents and skills live there.
 files.ignore-hidden = false
