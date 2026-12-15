@@ -58,8 +58,12 @@ flowchart LR
         cryptography{{"`cryptography`"}}
     end
 
-    subgraph grp_typing [--group typing]
+    subgraph grp_test [--group test]
         pytest{{"`pytest`"}}
+    end
+
+    subgraph grp_typing [--group typing]
+        grp_typing_pytest{{"`pytest`"}}
     end
 
     sphinx --> pygments
@@ -128,7 +132,9 @@ flowchart LR
     wcmatch --> bracex
     mpm_app -.-> grp_docs
     mpm_app -.-> grp_release
+    mpm_app -.-> grp_test
     mpm_app -.-> grp_typing
+    grp_typing_pytest -.- pytest
 
     click accessible_pygments "https://pypi.org/project/accessible-pygments/" _blank
     click alabaster "https://pypi.org/project/alabaster/" _blank
@@ -182,6 +188,7 @@ flowchart LR
     click urllib3 "https://pypi.org/project/urllib3/" _blank
     click wcmatch "https://pypi.org/project/wcmatch/" _blank
     click wcwidth "https://pypi.org/project/wcwidth/" _blank
+    click grp_typing_pytest "https://pypi.org/project/pytest/" _blank
 
     style mpm_app stroke-width:3px
     style click_extra stroke-width:3px
@@ -194,7 +201,9 @@ flowchart LR
     style sphinx_copybutton stroke-width:3px
     style sphinx_design stroke-width:3px
     style sphinxext_opengraph stroke-width:3px
+    style grp_typing_pytest stroke-width:3px,stroke-dasharray:5 5
 
     style grp_docs fill:#546E7A20,stroke:#90A4AE
     style grp_release fill:#546E7A20,stroke:#90A4AE
+    style grp_test fill:#546E7A20,stroke:#90A4AE
     style grp_typing fill:#546E7A20,stroke:#90A4AE
