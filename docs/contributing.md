@@ -99,3 +99,8 @@ After a couple of `0.x.0` releases, contribute this release flow to repomatic, s
 ```shell-session
 $ uv run --frozen --group docs -- sphinx-build -b dirhtml docs docs/_build
 ```
+
+```{todo}
+Title `docs/settings.md` with the `sliders` octicon in place of `gear`, once the repomatic release that this repository pins holds [kdeldycke/repomatic@4626b02](https://github.com/kdeldycke/repomatic/commit/4626b023c4fc1d8dcc85abbf2ceaf9bbb7083197).
+That commit gives `sliders` to a `settings.md` page, in the registry of the `title-octicons` check.
+```
