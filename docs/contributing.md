@@ -104,3 +104,18 @@ $ uv run --frozen --group docs -- sphinx-build -b dirhtml docs docs/_build
 Title `docs/settings.md` with the `sliders` octicon in place of `gear`, once the repomatic release that this repository pins holds [kdeldycke/repomatic@4626b02](https://github.com/kdeldycke/repomatic/commit/4626b023c4fc1d8dcc85abbf2ceaf9bbb7083197).
 That commit gives `sliders` to a `settings.md` page, in the registry of the `title-octicons` check.
 ```
+
+```{todo}
+Serve the root of `mpm.run` from this repository, in the pull request that upgrades repomatic to `9.0.0`.
+The documentation of the CLI then moves under `/cli/`, and [the infrastructure page of mpm.run](https://mpm.run/infrastructure/) holds that half of the move.
+That release moves the site lane from Pages to Workers ([kdeldycke/repomatic@15d352a](https://github.com/kdeldycke/repomatic/commit/15d352a52dd4003e261fb550b8607dd24a38c589)), and adds the `site.path-prefix` that the CLI site sets ([kdeldycke/repomatic@f684f69](https://github.com/kdeldycke/repomatic/commit/f684f696fc2e40e8ac5245d0459ebe042249c725)).
+In this repository:
+
+- Move the pages into `docs/app/`, so that they keep their `/app/` URLs, and set `root_doc` to `app/index`.
+- Take over the landing page, the infrastructure page at its current URL, and a `robots.txt` that lists the sitemap of `/cli/`.
+- Write a `_redirects` table that sends each page path of the CLI site at the cutover to its `/cli/` path. Keep it while old links exist: released builds of the app, the bar plugin, the GNOME Shell extension and the CLI link to those paths.
+- Keep serving `/_static/icon.png` and the social image of the CLI at their old paths, which published packages and shared links name.
+- Fill in the version on each card of the landing page at build time: the app from `docs/appcast.xml`, the CLI from `vendor/mpm.json`, the GNOME Shell extension from its `metadata.json`, and the bar plugin from its `<xbar.version>` header. A bump of the bundled mpm then also moves the CLI card.
+- Delete `cloudflare/app-router.js` and the `mpm-app-router` Worker: routes run before the custom domain, so its `/app/` routes would hide the pages of this repository.
+- Move the custom domain `mpm.run` to the Worker of this repository, and point the redirect rule of `*.mpm.run` at `/cli/managers/<label>/`.
+```

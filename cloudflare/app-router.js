@@ -9,6 +9,9 @@
 //
 //   wrangler deploy cloudflare/app-router.js --name mpm-app-router
 //     --compatibility-date 2026-11-20 --route 'mpm.run/app/*' --route mpm.run/app
+//
+// XXX Delete this Worker at the repomatic 9.0.0 upgrade, when this repository
+// serves the root of mpm.run: see that todo in docs/contributing.md.
 
 const PREFIX = "/app";
 const ORIGIN = "https://mpm-app.pages.dev";
