@@ -140,8 +140,6 @@ html_static_path = [
     "assets/desktop-light.png",
     "assets/gnome-shell-grouped-standard-rendering-dark.png",
     "assets/gnome-shell-grouped-standard-rendering-light.png",
-    "assets/panel-grouped-table-rendering-dark.png",
-    "assets/panel-grouped-table-rendering-light.png",
     "assets/swiftbar-grouped-standard-rendering-dark.png",
     "assets/swiftbar-grouped-standard-rendering-light.png",
 ]

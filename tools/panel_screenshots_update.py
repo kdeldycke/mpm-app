@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
-"""Render the panel and the Settings of mpm.app into the pictures of the docs.
+"""Render the Settings of mpm.app into the pictures of the docs.
 
-Writes `docs/assets/panel-grouped-table-rendering-{light,dark}.png`, which
-`docs/conf.py` publishes under `/app/_static/`. Also writes
-`docs/assets/settings-{light,dark}.png`, which the settings page of the
+Writes `docs/assets/settings-{light,dark}.png`, which the settings page of the
 documentation shows.
 
-Opening the panel takes a real click or an accessibility press on the status
-item, since SwiftUI ignores a synthetic click:
+Opening a window of the app takes a real click or an accessibility press on the
+status item, since SwiftUI ignores a synthetic click:
 `tools/desktop_screenshots_update.py` presses it for the pictures of the
-desktop. This script draws the views instead: it compiles
+desktop. This script draws the view instead: it compiles
 `tools/panel_snapshot.swift` with the sources of the app into one module, and
-runs it once per picture. Each run hosts the real `PanelView` or `SettingsView`
-of a real `AppStore` in an offscreen window, under a scratch home folder so the
-cache and the preferences of an installed app stay untouched, against a
-stand-in `mpm`. That stand-in serves `bar-plugin/docs/outdated-sample.json`, the
-packages of the SwiftBar captures, so the panel shows the machine of those
-captures. The Settings list the managers of that machine, from
-`tools/managers-sample.json`.
+runs it once per picture. Each run hosts the real `SettingsView` of a real
+`AppStore` in an offscreen window, under a scratch home folder so the cache and
+the preferences of an installed app stay untouched, against a stand-in `mpm`.
+That stand-in serves `bar-plugin/docs/outdated-sample.json`, the packages of the
+SwiftBar captures, and the managers of that machine, from
+`tools/managers-sample.json`, which the Settings list.
+
+The renderer also draws the `PanelView`, which no picture of the docs shows. To
+look at a change of the panel without a privacy prompt, set `RENDERS` to
+`(("panel", "panel", PREFERENCES),)` and `ASSETS` to a scratch folder, then call
+`main`.
 
 Locally, run it with the `SDKROOT` that the Swift build of this machine needs.
 
@@ -53,21 +55,16 @@ PREFERENCES = (
     "-expandedManagers",
     "brew,mas",
 )
-"""Layout of the panel pictures: a group per manager, in columns, two of them unfolded.
+"""Layout of the panel: a group per manager, in columns, two of them unfolded.
 
-The app reads these as arguments, like any user default.
+The app reads these as arguments, like any user default. The photographs of
+`tools/desktop_screenshots_update.py` show the panel in this layout.
 """
-
-PICTURE_STEM = "panel-grouped-table-rendering"
-"""Name of the panel pictures: it spells the layout like the plugin captures do."""
 
 SETTINGS_STEM = "settings"
 """Name of the pictures of the Settings, which show the default values."""
 
-RENDERS = (
-    ("panel", PICTURE_STEM, PREFERENCES),
-    ("settings", SETTINGS_STEM, ()),
-)
+RENDERS = (("settings", SETTINGS_STEM, ()),)
 """The view each picture draws, its name, and the user defaults it runs with."""
 
 STAND_IN = Path("Applications", "mpm.app", "Contents", "Resources", "mpm-arm64.bin")

@@ -1,5 +1,5 @@
-// Renders the menu bar panel or the Settings of mpm.app to a PNG file, for the
-// documentation.
+// Renders the Settings of mpm.app to a PNG file for the documentation, or its
+// menu bar panel for a local look at a change of the panel.
 //
 // tools/panel_screenshots_update.py compiles this file with the sources of the
 // app into one module, then runs it once per picture. The real panel cannot be

@@ -23,11 +23,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Renders the menu bar panel and the Settings of mpm.app on a hosted macOS runner, from the sources of the app,
-# against a stand-in `mpm` that serves `bar-plugin/docs/outdated-sample.json` and `tools/managers-sample.json`. The
-# settings page of the docs shows the pictures of the Settings. See tools/panel_screenshots_update.py for the
-# rationale. The job then builds the app and photographs its panel open on the desktop, for the landing page of
-# https://mpm.run/: see tools/desktop_screenshots_update.py.
+# Renders the Settings of mpm.app on a hosted macOS runner, from the sources of the app, against a stand-in `mpm` that
+# serves `bar-plugin/docs/outdated-sample.json` and `tools/managers-sample.json`, for the settings page of the docs. See
+# tools/panel_screenshots_update.py for the rationale. The job then builds the app and photographs its panel open on the
+# desktop, for the landing page of https://mpm.run/: see tools/desktop_screenshots_update.py.
 
 # Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
 env:
@@ -38,12 +37,12 @@ jobs:
 
   # This workflow is owned by this repository: repomatic does not manage this file name.
   update-panel-screenshots:
-    name: Render the mpm.app panel and Settings
+    name: Capture the mpm.app panel and Settings
     runs-on: macos-26
     permissions:
       contents: write
       pull-requests: write
-    # One Swift build, four renders, and the bundle the menu bar capture opens.
+    # One Swift build, two renders, and the bundle the menu bar capture opens.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,7 +54,7 @@ jobs:
 
       # Each step carries its own cap: a job that dies on its own timeout reports
       # no step, and nothing says which one hung.
-      - name: Render the panel and the Settings
+      - name: Render the Settings
         timeout-minutes: 15
         run: python3 tools/panel_screenshots_update.py
 
@@ -96,6 +95,5 @@ jobs:
         run: >
           uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0'
           pr-sync --template-file .github/pr-templates/update-panel-screenshots.md
-          --add-path 'docs/assets/panel-*.png'
           --add-path 'docs/assets/settings-*.png'
           --add-path 'docs/assets/desktop-*.png'

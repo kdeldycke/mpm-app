@@ -10,7 +10,8 @@ Events' `click` do not.
 
 The status item only exists while the app runs. Build the bundle with
 `tools/package.sh` first: the script launches it against the stand-in `mpm` of
-the panel renders, unless a copy of the app already runs (see `launch_app`).
+`tools/panel_screenshots_update.py`, unless a copy of the app already runs (see
+`launch_app`).
 
 The menu bar follows the system appearance, so the script switches it through
 System Events, raises a fresh display per frame (a bar already up keeps the
@@ -174,15 +175,15 @@ def app_running() -> bool:
 
 
 def launch_app() -> None:
-    """Launch the app against the sample packages, as the panel renders do.
+    """Launch the app against the sample packages, as the renders of the Settings do.
 
     A runner has no package manager, so the real `mpm` reports hundreds of errors
     and the panel shows an error state that no other picture of the app carries.
-    The panel renders solve this with a stand-in `mpm` that serves the recorded
-    packages of `bar-plugin/docs/outdated-sample.json`; the same stand-in and the
-    same layout preferences are given to the launched app, so every picture of
-    the app shows one machine. `MPM_APP_BINARY` is how the app finds its `mpm`,
-    which a plain `open` cannot hand it.
+    `tools/panel_screenshots_update.py` solves this with a stand-in `mpm` that
+    serves the recorded packages of `bar-plugin/docs/outdated-sample.json`; the
+    same stand-in and the same layout preferences are given to the launched app,
+    so every picture of the app shows one machine. `MPM_APP_BINARY` is how the app
+    finds its `mpm`, which a plain `open` cannot hand it.
 
     :raises RuntimeError: When the app is neither running nor launchable.
     """
