@@ -80,7 +80,7 @@ INDEXED_STREAM = b"".join((
 ))
 """The rows of `INDEXES` as a PNG stores them, filtered by hand.
 
-Each row starts with its filter: None, Up, Average, then Paeth. The filters
+Each row starts with its filter: None, Up, Average, then Path. The filters
 work on the palette indexes: each row after the first predicts its samples from
 the indexes of the row above, not from the colors that they name.
 """
@@ -304,7 +304,7 @@ def test_png_channels_refuses(tmp_path: Path, content: bytes, message: str) -> N
         (4, 4, 4, 4),
         (1, 2, 3, 4),
     ],
-    ids=["none", "sub", "up", "average", "paeth", "mixed"],
+    ids=["none", "sub", "up", "average", "path", "mixed"],
 )
 def test_png_rows_undoes_each_filter(
     tmp_path: Path, colour: int, filters: tuple[int, ...]
@@ -322,7 +322,7 @@ def test_filter_rows_agrees_with_the_hand_filtered_stream() -> None:
 
 
 def test_png_rows_unfilters_palette_indexes(tmp_path: Path) -> None:
-    """Decode an indexed picture whose rows use the Up, Average and Paeth filters.
+    """Decode an indexed picture whose rows use the Up, Average and Path filters.
 
     The filters of an indexed picture predict palette indexes. Each row must
     unfilter against the indexes of the row above, not against their colors.
@@ -338,7 +338,7 @@ def test_png_rows_unfilters_palette_indexes(tmp_path: Path) -> None:
     assert [pixels(row, 3) for row in png_rows(picture)] == FRUIT_GRID
 
 
-@pytest.mark.parametrize("kind", [2, 3, 4], ids=["up", "average", "paeth"])
+@pytest.mark.parametrize("kind", [2, 3, 4], ids=["up", "average", "path"])
 def test_png_rows_expands_filtered_indexes(tmp_path: Path, kind: int) -> None:
     """Decode an indexed picture whose rows after the first all use one filter."""
     rows = [bytes(line) for line in INDEXES]
@@ -573,7 +573,7 @@ def test_differs_leaves_alpha_out(tmp_path: Path) -> None:
 def test_differs_compares_colors_across_kinds(tmp_path: Path, kind: str) -> None:
     """An RGB frame does not differ from a picture of another kind with its colors.
 
-    The indexed picture uses the Up, Average and Paeth filters.
+    The indexed picture uses the Up, Average and Path filters.
     """
     candidate = write_grid(tmp_path / "new.png", FRUIT_GRID)
     committed = tmp_path / "old.png"
