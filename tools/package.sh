@@ -57,7 +57,7 @@ while IFS= read -r rpath; do
 done < <(otool -l "${EXECUTABLE}" | sed -n 's/^ *path \(.*\) (offset [0-9]*)$/\1/p')
 install_name_tool -add_rpath "@executable_path/../Frameworks" "${EXECUTABLE}"
 
-# Pack assets/app-icon-1024.png into the .icns that CFBundleIconFile names.
+# Pack docs/assets/app-icon-1024.png into the .icns that CFBundleIconFile names.
 # sips and iconutil ship with macOS, and iconutil reads a folder only when its
 # name ends with `.iconset`.
 WORK_DIR="$(mktemp -d)"
@@ -70,7 +70,7 @@ for spec in \
 	128:icon_128x128 256:icon_128x128@2x \
 	256:icon_256x256 512:icon_256x256@2x \
 	512:icon_512x512 1024:icon_512x512@2x; do
-	sips -z "${spec%%:*}" "${spec%%:*}" "${ROOT}/assets/app-icon-1024.png" \
+	sips -z "${spec%%:*}" "${spec%%:*}" "${ROOT}/docs/assets/app-icon-1024.png" \
 		--out "${ICONSET_DIR}/${spec#*:}.png" >/dev/null
 done
 iconutil --convert icns "${ICONSET_DIR}" --output "${APP_DIR}/Contents/Resources/mpm.icns"

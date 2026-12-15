@@ -8,9 +8,9 @@ name: 📸 Panel screenshots
     paths:
       - .github/workflows/panel-screenshots.yaml
       - Sources/**
-      - assets/wallpaper.png
       - bar-plugin/docs/bar_screenshots_update.py
       - bar-plugin/docs/outdated-sample.json
+      - docs/assets/wallpaper.png
       - tools/desktop_screenshots_update.py
       - tools/managers-sample.json
       - tools/panel_screenshots_update.py

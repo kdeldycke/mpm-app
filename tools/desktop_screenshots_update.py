@@ -67,7 +67,7 @@ SETTLE = 3.0
 """Seconds an appearance switch takes to land before a display is raised, which
 then draws its bar in the new appearance."""
 
-WALLPAPER = ROOT / "assets" / "wallpaper.png"
+WALLPAPER = ASSETS / "wallpaper.png"
 """Ground of the frames, the same gradient the landing page draws around the
 capture: a runner has no wallpaper of its own, and a black desktop behind the
 panel says nothing about the app."""

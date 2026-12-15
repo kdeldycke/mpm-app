@@ -29,10 +29,10 @@ $ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk python3 tools/pa
 
 The workflow runs after each change on `main` to the sources of the app or to the tools that draw the pictures. It also runs after a change to the data that the pictures show: the sample packages and managers, the pinned mpm and the wallpaper. The same run builds the app with `tools/package.sh` and photographs its panel open on the desktop with `tools/desktop_screenshots_update.py`, which writes `docs/assets/desktop-light.png` and `docs/assets/desktop-dark.png` for the landing page of mpm.run. When a picture changes, it opens a pull request with the new pictures: review it as a picture of the change.
 
-The app icon is the package box of [meta-package-manager](https://github.com/kdeldycke/meta-package-manager), its `docs/assets/icon.svg`, on the squircle that a macOS icon needs. `tools/package.sh` packs the PNG into the `.icns` of the bundle. Render that PNG after a change to `assets/app-icon.svg`:
+The app icon is the package box of [meta-package-manager](https://github.com/kdeldycke/meta-package-manager), its `docs/assets/icon.svg`, on the squircle that a macOS icon needs. `tools/package.sh` packs the PNG into the `.icns` of the bundle. Render that PNG after a change to `docs/assets/app-icon.svg`:
 
 ```shell-session
-$ rsvg-convert --output assets/app-icon-1024.png --width 1024 --height 1024 assets/app-icon.svg
+$ rsvg-convert --output docs/assets/app-icon-1024.png --width 1024 --height 1024 docs/assets/app-icon.svg
 ```
 
 ```{todo}
