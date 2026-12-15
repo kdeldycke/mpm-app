@@ -7,6 +7,9 @@
 
 ## [`0.2.0` (2026-12-15)](https://github.com/kdeldycke/mpm-app/compare/v0.1.1...v0.2.0)
 
+> [!NOTE]
+> `0.2.0` is available on [🐙 GitHub](https://github.com/kdeldycke/mpm-app/releases/tag/v0.2.0).
+
 - Update the app in place with Sparkle, which checks for new versions on its own or from the settings. Upgrade once by hand from earlier versions.
 - Mark the Homebrew cask as self-updating, so `brew upgrade` skips the app. `brew upgrade --cask mpm` still upgrades it.
 - Mount each release image as `mpm <version>`, so two mounted releases stay apart in the Finder sidebar.
