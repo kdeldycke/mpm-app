@@ -1,0 +1,75 @@
+---
+name: 🧩 Test bar plugin
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/tests-bar-plugin.yaml
+      - Tests/MPMKitTests/Fixtures/version-diff-cases.json
+      - bar-plugin/**
+      - docs/assets/swiftbar-*.png
+      - docs/assets/xbar-*.png
+      - docs/bar-plugin.md
+  pull_request:
+    paths:
+      - .github/workflows/tests-bar-plugin.yaml
+      - Tests/MPMKitTests/Fixtures/version-diff-cases.json
+      - bar-plugin/**
+      - docs/assets/swiftbar-*.png
+      - docs/assets/xbar-*.png
+      - docs/bar-plugin.md
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Runs the tests of the SwiftBar and Xbar plugin in the uv project of `bar-plugin/`, which pins the mpm they drive. The
+# `paths:` filters name every file those tests read outside `bar-plugin/`.
+
+# Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
+env:
+  NPM_CONFIG_MIN_RELEASE_AGE: 7
+  UV_EXCLUDE_NEWER: "1 week"
+
+jobs:
+
+  # This workflow is owned by this repository: repomatic does not manage this file name.
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # Pin what CI downloads: unpinned, setup-uv installs the newest uv
+          # satisfying `required-version`.
+          version: "0.13.12"
+      - name: Run the unit tests
+        run: uv --no-progress run --frozen --directory bar-plugin -- pytest -m 'not integration'
+
+  # The `integration` tests run the plugin from each shell that SwiftBar and Xbar support, against the mpm of the test
+  # group and the package managers of the runner. The plugin runs on macOS only, and so do these tests.
+  integration-tests:
+    name: Integration tests
+    runs-on: macos-26
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # Pin what CI downloads: unpinned, setup-uv installs the newest uv
+          # satisfying `required-version`.
+          version: "0.13.12"
+      # Each run of the plugin lists the outdated packages of every manager on the runner.
+      - name: Run the integration tests
+        timeout-minutes: 35
+        run: uv --no-progress run --frozen --directory bar-plugin -- pytest -m integration

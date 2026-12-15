@@ -60,6 +60,8 @@ The plugin is its own uv project, in `bar-plugin/`. Run its tests with:
 $ uv run --directory bar-plugin --frozen -- pytest
 ```
 
+The tests marked `integration` run the plugin against the mpm of that project and the package managers of the machine, on macOS only. The *Test bar plugin* workflow runs the other tests on Linux, and the `integration` tests on a hosted macOS runner.
+
 Its screenshots come from `bar-plugin/docs/bar_screenshots_update.py`, which the *Bar plugin screenshots* workflow runs on a hosted macOS runner.
 
 ## Releasing
