@@ -27,6 +27,10 @@ urls.Documentation = "https://mpm.run/app/"
 urls.Repository = "https://github.com/kdeldycke/mpm-app"
 
 [dependency-groups]
+test = [
+  # tests-tools.yaml runs the tests of `tools/` with this group and `release`.
+  "pytest",
+]
 docs = [
   # click-extra 10.2 is the first release whose `click_extra.sphinx` signs the
   # github.com requests of the linkcheck builder with `GITHUB_TOKEN`.
@@ -52,10 +56,6 @@ docs = [
 release = [
   # tools/appcast.py signs the disk image of each release with Ed25519.
   "cryptography",
-]
-test = [
-  # tests-tools.yaml runs the tests of `tools/` with this group and `release`.
-  "pytest",
 ]
 typing = [
   # ty checks every Python file of the repository from this environment, the
@@ -216,6 +216,13 @@ extend.useDefault = true
 [[tool.gitleaks.allowlists]]
 description = "Public EdDSA key of Sparkle"
 regexes = [ "^H1JMhSAHVeZMHjnsyPqaihaKQDgZeAItCheZaxldWsE=$" ]
+
+# `generic-api-key` reads the type of a `key` parameter in
+# `tools/tests/test_appcast.py` as a secret. `Ed25519PrivateKey` is the name of a
+# class of `cryptography`, not a key.
+[[tool.gitleaks.allowlists]]
+description = "Name of the Ed25519 private key class of cryptography"
+regexes = [ "^Ed25519PrivateKey$" ]
 
 [tool.repomatic]
 # A Swift package: its tests depend on the SwiftPM manifest, the sources, the
