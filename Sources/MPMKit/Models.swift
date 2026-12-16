@@ -74,15 +74,24 @@ public struct OutdatedSnapshot: Codable, Equatable, Sendable {
 
     /// The managers that a search shows, each with its matching packages only.
     ///
-    /// A package matches when each word of the query appears in its name or its
-    /// ID, whatever the case and the diacritics. An error matches no query, so
-    /// the errors go, and so does each manager left without a package.
+    /// A package matches when each word of the query appears in its name, its
+    /// ID, or the ID or the name of its manager, whatever the case and the
+    /// diacritics. A query whose every word names the manager shows it whole,
+    /// errors included. Otherwise the errors go, since an error matches no
+    /// query, and so does each manager left without a package.
     public func managers(matching query: String) -> [ManagerOutdated] {
         let words = query.split(whereSeparator: \.isWhitespace)
-        return managers.compactMap { manager in
+        return activeManagers.compactMap { manager in
+            let names = { (word: Substring) in
+                manager.id.localizedStandardContains(word) || manager.name.localizedStandardContains(word)
+            }
+            if words.allSatisfy(names) {
+                return manager
+            }
             let packages = manager.packages.filter { package in
                 words.allSatisfy { word in
-                    package.displayName.localizedStandardContains(word)
+                    names(word)
+                        || package.displayName.localizedStandardContains(word)
                         || package.id.localizedStandardContains(word)
                 }
             }

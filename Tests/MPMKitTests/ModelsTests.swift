@@ -92,21 +92,34 @@ struct ModelsTests {
         ManagerOutdated(id: "npm", name: "Node npm", packages: [], errors: ["Error: no flour left."]),
     ])
 
-    @Test(arguments: [
-        ("apple", ["brew/apple", "brew/pineapple", "mas/5678"]),
-        ("APPLE", ["brew/apple", "brew/pineapple", "mas/5678"]),
-        ("creme", ["mas/1234"]),
-        ("1234", ["mas/1234"]),
-        ("pie  apple", ["mas/5678"]),
-        ("apple cherry", []),
-        ("plum", []),
-        ("", ["brew/apple", "brew/pineapple", "brew/cherry", "mas/1234", "mas/5678"]),
-        (" ", ["brew/apple", "brew/pineapple", "brew/cherry", "mas/1234", "mas/5678"]),
-    ])
-    func managersMatchingQuery(query: String, expected: [String]) {
+    /// A query, the packages it shows, then the managers it shows with their
+    /// errors.
+    private static let searches: [(String, [String], [String])] = [
+        // Packages, by their name or their ID.
+        ("apple", ["brew/apple", "brew/pineapple", "mas/5678"], []),
+        ("APPLE", ["brew/apple", "brew/pineapple", "mas/5678"], []),
+        ("creme", ["mas/1234"], []),
+        ("1234", ["mas/1234"], []),
+        ("pie  apple", ["mas/5678"], []),
+        ("apple cherry", [], []),
+        ("plum", [], []),
+        // Managers, by their ID or their name: whole, errors included.
+        ("brew", ["brew/apple", "brew/pineapple", "brew/cherry"], []),
+        ("mac store", ["mas/1234", "mas/5678"], ["mas"]),
+        ("npm", [], ["npm"]),
+        // A manager and a package: the package alone, without the errors.
+        ("homebrew cherry", ["brew/cherry"], []),
+        ("store pie", ["mas/5678"], []),
+        // No word: every manager, whole.
+        ("", ["brew/apple", "brew/pineapple", "brew/cherry", "mas/1234", "mas/5678"], ["mas", "npm"]),
+        (" ", ["brew/apple", "brew/pineapple", "brew/cherry", "mas/1234", "mas/5678"], ["mas", "npm"]),
+    ]
+
+    @Test(arguments: ModelsTests.searches)
+    func managersMatchingQuery(query: String, packages: [String], withErrors: [String]) {
         let managers = Self.pantry.managers(matching: query)
-        #expect(managers.flatMap { manager in manager.packages.map { "\(manager.id)/\($0.id)" } } == expected)
-        #expect(managers.allSatisfy { !$0.packages.isEmpty && $0.errors.isEmpty })
+        #expect(managers.flatMap { manager in manager.packages.map { "\(manager.id)/\($0.id)" } } == packages)
+        #expect(managers.filter { !$0.errors.isEmpty }.map(\.id) == withErrors)
     }
 }
 

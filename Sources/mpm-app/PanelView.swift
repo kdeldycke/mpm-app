@@ -273,7 +273,7 @@ struct PanelView: View {
 /// menu-like button that highlights under the pointer and upgrades its package.
 /// Grouping by manager folds each section into an accordion.
 ///
-/// A search shows the matching packages alone, in sections that do not fold.
+/// A search shows the packages that match it, in sections that do not fold.
 struct OutdatedList: View {
     @Environment(AppStore.self) private var store
     @AppStorage(PrefKey.expandedManagers) private var expandedManagers = ""
@@ -319,24 +319,34 @@ struct OutdatedList: View {
             }
             sectionHeader(manager)
             if isExpanded(manager) {
-                ForEach(manager.packages) { package in
-                    packageRow(package, manager: manager, columns: columns)
-                }
-                if !manager.packages.isEmpty {
-                    upgradeAllRow(manager)
-                }
-                ForEach(Array(manager.errors.enumerated()), id: \.offset) { _, error in
-                    Divider()
-                    errorLine(error)
-                }
+                sectionRows(manager, columns: columns, complete: true)
+            }
+        }
+    }
+
+    /// The rows of an unfolded section: its packages, then its "Upgrade all"
+    /// row and its errors when the section is complete. A search that hides
+    /// some of the packages leaves both out: the "Upgrade all" row would also
+    /// upgrade the hidden packages.
+    @ViewBuilder
+    private func sectionRows(_ manager: ManagerOutdated, columns: ColumnWidths?, complete: Bool) -> some View {
+        ForEach(manager.packages) { package in
+            packageRow(package, manager: manager, columns: columns)
+        }
+        if complete {
+            if !manager.packages.isEmpty {
+                upgradeAllRow(manager)
+            }
+            ForEach(Array(manager.errors.enumerated()), id: \.offset) { _, error in
+                Divider()
+                errorLine(error)
             }
         }
     }
 
     /// The packages that match the search, under the header of their manager,
     /// in the columns of the whole list, so the arrows stay in place at each
-    /// key press. The sections leave out their errors, and their "Upgrade all"
-    /// row, which also upgrades the packages that the search hides.
+    /// key press.
     @ViewBuilder
     private func results(_ search: String) -> some View {
         let managers = snapshot.managers(matching: search)
@@ -353,9 +363,8 @@ struct OutdatedList: View {
                     Divider()
                 }
                 plainHeader(manager)
-                ForEach(manager.packages) { package in
-                    packageRow(package, manager: manager, columns: columns)
-                }
+                // Complete when the search hides nothing of the manager.
+                sectionRows(manager, columns: columns, complete: snapshot.managers.contains(manager))
             }
         }
     }
