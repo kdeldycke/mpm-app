@@ -5,7 +5,10 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- Add a search field at the top of the panel, which shows only the packages whose name or ID holds each typed word.
 - Show the app icon beside the versions of mpm.app and mpm in the Diagnostics section of the settings.
+- Move the Settings button from the top of the panel to its footer, beside the Quit button.
+- Remove the line above the *Upgrade all* row of each manager when the panel groups packages by manager.
 
 ## [`0.2.0` (2026-12-15)](https://github.com/kdeldycke/mpm-app/compare/v0.1.1...v0.2.0)
 

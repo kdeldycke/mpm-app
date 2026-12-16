@@ -11,6 +11,16 @@ struct PanelView: View {
     @Environment(AppUpdater.self) private var updater: AppUpdater?
     @Environment(\.openSettings) private var openSettings
     @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
+    /// The text of the search field, which filters the package list.
+    @State private var query = ""
+    /// Size of the package list before the search, which the list keeps
+    /// during the search.
+    @State private var listSize: CGSize?
+
+    /// The text of the search field, when it holds a word to search for.
+    private var search: String? {
+        query.contains { !$0.isWhitespace } ? query : nil
+    }
 
     /// Narrowest the panel gets. The package table widens it to fit.
     static let minimumWidth: CGFloat = 400
@@ -48,8 +58,7 @@ struct PanelView: View {
         // is wider, and the window would cut the table on both sides. The ideal
         // width, fixed here, follows the widest row.
         .fixedSize(horizontal: true, vertical: false)
-        // A panel opens with the keyboard focus on its first control, the
-        // refresh button: like a menu, it draws no focus ring.
+        // Like a menu, the panel draws no focus ring on its buttons.
         .focusEffectDisabled()
         .background(PanelWindowAnchor())
     }
@@ -58,7 +67,10 @@ struct PanelView: View {
         HStack(spacing: 8) {
             Text("mpm")
                 .font(.headline)
-            Spacer()
+            SearchField(text: $query, prompt: "Search")
+                // Nothing to search before the first check, or once every
+                // package is up to date.
+                .disabled((store.snapshot?.totalOutdated ?? 0) == 0)
             if store.isRefreshing {
                 ProgressView()
                     .controlSize(.small)
@@ -73,13 +85,6 @@ struct PanelView: View {
                 .buttonStyle(.borderless)
                 .help("Check for outdated packages now")
             }
-            Button {
-                SettingsWindow.present(openSettings)
-            } label: {
-                Image(systemName: "gearshape")
-            }
-            .buttonStyle(.borderless)
-            .help("Settings")
         }
     }
 
@@ -117,10 +122,31 @@ struct PanelView: View {
                 // collapses to nothing between the header and the footer.
                 IdealSizeLayout(minWidth: Self.minimumWidth, maxHeight: Self.maxListHeight) {
                     ScrollView {
-                        OutdatedList(snapshot: snapshot)
+                        OutdatedList(snapshot: snapshot, search: search)
                             .padding(.horizontal, 10)
                             .padding(.vertical, OutdatedList.spacing)
                     }
+                    // A search keeps the list at its size from before the
+                    // search, scroll bar included. MenuBarExtra moves its
+                    // window when it resizes it, and at each key press the
+                    // panel would jump under the pointer, or slip under the
+                    // menu bar while it grows.
+                    .frame(
+                        minWidth: search == nil ? nil : listSize?.width,
+                        minHeight: search == nil ? nil : listSize?.height
+                    )
+                }
+                .onGeometryChange(for: CGSize.self) { proxy in
+                    proxy.size
+                } action: { size in
+                    // During a search the size only grows, which a match in a
+                    // folded section can ask for: it never shrinks back before
+                    // the search ends.
+                    guard search != nil, let held = listSize else {
+                        listSize = size
+                        return
+                    }
+                    listSize = CGSize(width: max(held.width, size.width), height: max(held.height, size.height))
                 }
             }
         } else if store.isRefreshing {
@@ -220,6 +246,12 @@ struct PanelView: View {
                 store.upgradeEverythingCommandLine + "\n"
                     + (upgradeInTerminal ? "Option-click runs it in the panel." : "Option-click runs it in Terminal.")
             )
+            Button {
+                SettingsWindow.present(openSettings)
+            } label: {
+                Image(systemName: "gearshape")
+            }
+            .help("Settings")
             Button("Quit") {
                 NSApp.terminate(nil)
             }
@@ -240,6 +272,8 @@ struct PanelView: View {
 /// so the arrows of every manager line up on one vertical line. Each row is a
 /// menu-like button that highlights under the pointer and upgrades its package.
 /// Grouping by manager folds each section into an accordion.
+///
+/// A search shows the matching packages alone, in sections that do not fold.
 struct OutdatedList: View {
     @Environment(AppStore.self) private var store
     @AppStorage(PrefKey.expandedManagers) private var expandedManagers = ""
@@ -248,6 +282,9 @@ struct OutdatedList: View {
     @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
 
     let snapshot: OutdatedSnapshot
+    /// The text of the search field, when it holds a word: the list then shows
+    /// the packages that match it, and nothing else.
+    var search: String?
 
     /// Horizontal inset of every row, the space a menu item keeps around its
     /// highlight.
@@ -264,7 +301,11 @@ struct OutdatedList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Self.spacing) {
-            sections
+            if let search {
+                results(search)
+            } else {
+                sections
+            }
         }
         .font(tableRendering ? Self.monospaced : .body)
     }
@@ -282,14 +323,38 @@ struct OutdatedList: View {
                     packageRow(package, manager: manager, columns: columns)
                 }
                 if !manager.packages.isEmpty {
-                    if groupByManager {
-                        Divider()
-                    }
                     upgradeAllRow(manager)
                 }
                 ForEach(Array(manager.errors.enumerated()), id: \.offset) { _, error in
                     Divider()
                     errorLine(error)
+                }
+            }
+        }
+    }
+
+    /// The packages that match the search, under the header of their manager,
+    /// in the columns of the whole list, so the arrows stay in place at each
+    /// key press. The sections leave out their errors, and their "Upgrade all"
+    /// row, which also upgrades the packages that the search hides.
+    @ViewBuilder
+    private func results(_ search: String) -> some View {
+        let managers = snapshot.managers(matching: search)
+        if managers.isEmpty {
+            Text("No outdated package matches the search.")
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+        } else {
+            let columns = tableRendering ? ColumnWidths(snapshot.activeManagers.flatMap(\.packages)) : nil
+            ForEach(Array(managers.enumerated()), id: \.element.id) { index, manager in
+                if index > 0 {
+                    Divider()
+                }
+                plainHeader(manager)
+                ForEach(manager.packages) { package in
+                    packageRow(package, manager: manager, columns: columns)
                 }
             }
         }
@@ -303,19 +368,24 @@ struct OutdatedList: View {
             Button {
                 toggle(manager)
             } label: {
-                headerLabel(manager)
+                headerLabel(manager, foldable: true)
             }
             .buttonStyle(MenuRowButtonStyle())
         } else {
-            headerLabel(manager)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, Self.inset)
+            plainHeader(manager)
         }
     }
 
-    private func headerLabel(_ manager: ManagerOutdated) -> some View {
+    /// The header of a section that does not fold.
+    private func plainHeader(_ manager: ManagerOutdated) -> some View {
+        headerLabel(manager, foldable: false)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, Self.inset)
+    }
+
+    private func headerLabel(_ manager: ManagerOutdated, foldable: Bool) -> some View {
         HStack(spacing: 6) {
-            if groupByManager, !manager.errors.isEmpty {
+            if foldable, !manager.errors.isEmpty {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .symbolRenderingMode(.multicolor)
                     .help("\(manager.errors.count) error\(manager.errors.count > 1 ? "s" : "")")
@@ -328,7 +398,7 @@ struct OutdatedList: View {
             if !manager.packages.isEmpty {
                 CountBadge(count: manager.packages.count)
             }
-            if groupByManager {
+            if foldable {
                 Image(systemName: isExpanded(manager) ? "chevron.down" : "chevron.right")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -582,6 +652,58 @@ struct PanelWindowAnchor: NSViewRepresentable {
             frame.origin.y += excess
             frame.size.height -= excess
             window.setFrame(frame, display: true)
+        }
+    }
+}
+
+/// The search field of the panel: an `NSSearchField`, since SwiftUI draws none
+/// outside a toolbar.
+///
+/// Each key press updates `text`, and so do the clear button and the Escape
+/// key, which empty the field.
+struct SearchField: NSViewRepresentable {
+    @Binding var text: String
+    let prompt: String
+
+    /// Width the field asks for, narrow enough to never widen the panel. The
+    /// field then fills the room that the panel gives it.
+    static let idealWidth: CGFloat = 160
+
+    func makeNSView(context: Context) -> NSSearchField {
+        let field = NSSearchField()
+        field.placeholderString = prompt
+        // One action per key press, rather than after a pause in the typing.
+        field.sendsSearchStringImmediately = true
+        field.target = context.coordinator
+        field.action = #selector(Coordinator.textChanged(_:))
+        return field
+    }
+
+    func updateNSView(_ field: NSSearchField, context: Context) {
+        context.coordinator.text = $text
+        if field.stringValue != text {
+            field.stringValue = text
+        }
+        field.isEnabled = context.environment.isEnabled
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView field: NSSearchField, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? Self.idealWidth, height: field.intrinsicContentSize.height)
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text)
+    }
+
+    final class Coordinator: NSObject {
+        var text: Binding<String>
+
+        init(text: Binding<String>) {
+            self.text = text
+        }
+
+        @objc func textChanged(_ field: NSSearchField) {
+            text.wrappedValue = field.stringValue
         }
     }
 }

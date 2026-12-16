@@ -1,6 +1,6 @@
 # {octicon}`gear` Settings
 
-To open the Settings, click the gear button at the top of the panel.
+To open the Settings, click the gear button at the bottom of the panel.
 
 ``````{tab-set}
 `````{tab-item} Light

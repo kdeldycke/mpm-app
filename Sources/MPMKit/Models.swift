@@ -72,6 +72,27 @@ public struct OutdatedSnapshot: Codable, Equatable, Sendable {
         managers.filter { !$0.packages.isEmpty || !$0.errors.isEmpty }
     }
 
+    /// The managers that a search shows, each with its matching packages only.
+    ///
+    /// A package matches when each word of the query appears in its name or its
+    /// ID, whatever the case and the diacritics. An error matches no query, so
+    /// the errors go, and so does each manager left without a package.
+    public func managers(matching query: String) -> [ManagerOutdated] {
+        let words = query.split(whereSeparator: \.isWhitespace)
+        return managers.compactMap { manager in
+            let packages = manager.packages.filter { package in
+                words.allSatisfy { word in
+                    package.displayName.localizedStandardContains(word)
+                        || package.id.localizedStandardContains(word)
+                }
+            }
+            guard !packages.isEmpty else {
+                return nil
+            }
+            return ManagerOutdated(id: manager.id, name: manager.name, packages: packages, errors: [])
+        }
+    }
+
     /// Decodes the top-level `mpm --table-format json outdated` payload, a
     /// dictionary keyed by manager id.
     public static func decode(_ data: Data, generatedAt: Date = Date()) throws -> OutdatedSnapshot {
