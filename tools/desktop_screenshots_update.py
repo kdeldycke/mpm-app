@@ -79,6 +79,15 @@ the gates pass or not, since a closed panel has to be seen to be diagnosed."""
 APP = ROOT / "dist" / "mpm.app" / "Contents" / "MacOS" / "mpm-app"
 """The executable the capture launches, as `tools/package.sh` built it."""
 
+UPDATE_CHECKS_OFF = ("-SUEnableAutomaticChecks", "NO")
+"""Launch arguments that keep Sparkle from checking for updates.
+
+`tools/package.sh` turns the automatic checks on, and gives the bundle the build
+number 1. A check then finds the last release of the feed newer, and Sparkle
+opens its update alert on the desktop that the frames show. Sparkle reads its
+settings from the user defaults before the `Info.plist` of the bundle, and a
+launch argument is a user default."""
+
 STAND_IN_DIR = ROOT / "dist" / "stand-in"
 """Folder the stand-in `mpm` lives in, which outlives the launched app."""
 
@@ -207,7 +216,7 @@ def launch_app() -> None:
         "FAKE_MPM_OUTDATED": str(panel_screenshots_update.FIXTURE),
     }
     subprocess.Popen(
-        [str(APP), *panel_screenshots_update.PREFERENCES],
+        [str(APP), *panel_screenshots_update.PREFERENCES, *UPDATE_CHECKS_OFF],
         env=environment,
         start_new_session=True,
     )

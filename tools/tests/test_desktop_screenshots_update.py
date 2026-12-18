@@ -25,6 +25,7 @@ from desktop_screenshots_update import (
     check_age,
     differs,
     frame_metrics,
+    launch_app,
     panel_bounds,
     pixel_brightness,
     png_channels,
@@ -588,6 +589,34 @@ def test_differs_compares_colors_across_kinds(tmp_path: Path, kind: str) -> None
             )
         )
     assert not differs(candidate, committed, None)
+
+
+def test_launch_app_turns_update_checks_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Launch the app with the automatic checks of Sparkle turned off.
+
+    A check would open the update alert of Sparkle behind the panel.
+    """
+    app = tmp_path / "mpm-app"
+    app.touch()
+    running = iter((False, True))
+    launched: list[list[str]] = []
+    monkeypatch.setattr("desktop_screenshots_update.APP", app)
+    monkeypatch.setattr("desktop_screenshots_update.STAND_IN_DIR", tmp_path / "bin")
+    monkeypatch.setattr("desktop_screenshots_update.app_running", lambda: next(running))
+    monkeypatch.setattr(
+        "desktop_screenshots_update.subprocess",
+        SimpleNamespace(Popen=lambda arguments, **_: launched.append(arguments)),
+    )
+    monkeypatch.setattr(
+        "desktop_screenshots_update.time",
+        SimpleNamespace(monotonic=lambda: 0.0, sleep=lambda _: None),
+    )
+    launch_app()
+    (arguments,) = launched
+    assert "-SUEnableAutomaticChecks" in arguments
+    assert arguments[arguments.index("-SUEnableAutomaticChecks") + 1] == "NO"
 
 
 def test_check_age(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
