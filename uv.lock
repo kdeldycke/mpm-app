@@ -707,7 +707,7 @@ wheels = [
 
 [[package]]
 name = "mpm-app"
-version = "0.3.0.dev0"
+version = "1.0.0.dev0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
