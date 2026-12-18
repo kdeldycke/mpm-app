@@ -1,5 +1,10 @@
 # Changelog
 
+## [`0.3.1.dev0` (unreleased)](https://github.com/kdeldycke/mpm-app/compare/v0.3.0...main)
+
+> [!WARNING]
+> This version is **not released yet** and is under active development.
+
 ## [`0.3.0` (2026-12-18)](https://github.com/kdeldycke/mpm-app/compare/v0.2.0...v0.3.0)
 
 - Add a search field at the top of the panel, which shows only the packages whose name, ID or manager holds each typed word.
