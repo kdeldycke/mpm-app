@@ -363,8 +363,13 @@ struct OutdatedList: View {
                     Divider()
                 }
                 plainHeader(manager)
-                // Complete when the search hides nothing of the manager.
-                sectionRows(manager, columns: columns, complete: snapshot.managers.contains(manager))
+                // Complete when the search hides none of the packages of the
+                // manager. Its errors never show: they match no search.
+                sectionRows(
+                    manager,
+                    columns: columns,
+                    complete: snapshot.managers.first { $0.id == manager.id }?.packages == manager.packages
+                )
             }
         }
     }
