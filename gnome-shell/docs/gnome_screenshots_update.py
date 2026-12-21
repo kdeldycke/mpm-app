@@ -312,7 +312,7 @@ _EVAL_REPLY = re.compile(r"\((true|false), (.*)\)\s*", re.DOTALL)
 
 
 def js(snippet: str) -> str:
-    """Resolve the `INDICATOR` placeholder of a JS snippet.
+    r"""Resolve the `INDICATOR` placeholder of a JS snippet.
 
     A plain substitution rather than a format string: these snippets are all
     braces, and `{}` means blocks and objects here, not fields.
@@ -320,7 +320,7 @@ def js(snippet: str) -> str:
     ```{caution}
     No snippet may carry a backslash. `gdbus` parses each argument as a
     GVariant literal, which consumes escape sequences before the shell ever
-    sees them, so a `\\d` in a regex arrives as a literal `d` and the pattern
+    sees them, so a `\d` in a regex arrives as a literal `d` and the pattern
     quietly stops matching instead of failing. Character classes say the same
     thing and survive the trip. Raised here rather than documented in a
     comment, because the failure has no symptom of its own.
