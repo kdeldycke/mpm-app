@@ -5,6 +5,8 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- Raise the GNOME Shell extension to `8.4.1`: its only change is the `AGPL-3.0-or-later` license.
+
 ## [`0.3.0` (2026-12-21)](https://github.com/kdeldycke/mpm-app/compare/v0.2.0...v0.3.0)
 
 - **Breaking:** Rename the bundle ID of the app from `com.deldycke.mpm` to `run.mpm.app`, which moves its settings to a new defaults domain. To keep the settings of `0.2.0` or older, quit the app, run `defaults export com.deldycke.mpm - | defaults import run.mpm.app -`, open it again, and check its *Launch at login* switch.
