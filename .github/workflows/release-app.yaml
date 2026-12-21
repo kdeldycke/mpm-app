@@ -368,6 +368,8 @@ jobs:
           hdiutil attach -readonly -nobrowse "dist/mpm-${VERSION}.dmg" > /dev/null
           trap 'hdiutil detach "${volume}" > /dev/null' EXIT
           test -f "${volume}/mpm.app/Contents/Resources/mpm.icns"
+          test -f "${volume}/mpm.app/Contents/Resources/license.txt"
+          test -f "${volume}/license.txt"
           test -L "${volume}/Applications"
           codesign --verify --strict --verbose=2 "${volume}/mpm.app"
           # A release ships notarized, with the ticket of the notary stapled to the bundle.

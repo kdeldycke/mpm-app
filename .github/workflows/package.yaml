@@ -89,6 +89,7 @@ jobs:
       - name: Check the bundle
         run: |
           codesign --verify --strict --verbose=2 dist/mpm.app
+          test -f dist/mpm.app/Contents/Resources/license.txt
           dist/mpm.app/Contents/MacOS/mpm-app --status | tee status.txt
           grep --quiet '^mpm version: [0-9]' status.txt
           hdiutil verify dist/mpm.dmg

@@ -23,6 +23,21 @@
 # XXX SwiftBar alone hides a plugin that produces no output, so this variable is for
 # SwiftBar only too.
 # <swiftbar.var>boolean(VAR_ALWAYS_VISIBLE="true"): Keep the menu bar icon while no package is outdated and no manager reports an error.</swiftbar.var>  # noqa: E501
+#
+# Copyright Kevin Deldycke <kevin@deldycke.com> and contributors.
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """SwiftBar and Xbar plugin for Meta Package Manager (the {command}`mpm` CLI).
 
 Set the update cycle to several hours. One notice a day is enough, and each

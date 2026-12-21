@@ -75,6 +75,9 @@ rm -rf "${APP_DIR}"
 mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
 cp "${ROOT}/.build/release/mpm-app" "${APP_DIR}/Contents/MacOS/mpm-app"
 cp "${ROOT}/vendor/bin/mpm-arm64.bin" "${APP_DIR}/Contents/Resources/mpm-arm64.bin"
+# The text of the license, so that each copy of the app carries it. The `.txt`
+# extension lets the Finder open it in a text editor.
+cp "${ROOT}/license" "${APP_DIR}/Contents/Resources/license.txt"
 
 # Sparkle without its XPC services, which only a sandboxed app uses.
 SPARKLE_DIR="${APP_DIR}/Contents/Frameworks/Sparkle.framework"
@@ -151,7 +154,7 @@ cat >"${APP_DIR}/Contents/Info.plist" <<PLIST
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>© Kevin Deldycke</string>
+	<string>© Kevin Deldycke. Licensed under AGPL-3.0-or-later.</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>
@@ -252,11 +255,13 @@ if [[ "${NOTARIZE}" == "true" ]]; then
 fi
 
 # The image holds the app beside an Applications shortcut, the target a user
-# drags it onto. ditto keeps the file modes and the signed layout of the bundle.
+# drags it onto, and the text of the license. ditto keeps the file modes and the
+# signed layout of the bundle.
 STAGE_DIR="${WORK_DIR}/stage"
 mkdir -p "${STAGE_DIR}"
 ln -s /Applications "${STAGE_DIR}/Applications"
 ditto "${APP_DIR}" "${STAGE_DIR}/mpm.app"
+cp "${ROOT}/license" "${STAGE_DIR}/license.txt"
 DMG_PATH="${ROOT}/dist/mpm.dmg"
 rm -f "${DMG_PATH}"
 # The volume carries the version, so two mounted releases stay apart in the
