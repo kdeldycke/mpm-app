@@ -46,9 +46,9 @@ The app is ad-hoc signed and not notarized yet, so macOS refuses to open it the 
 
 ```{todo}
 Notarize the app, so a downloaded copy opens without the *Open Anyway* steps above.
-Blocked on an Apple Developer Program membership ($99/year): it is the only source of a Developer ID certificate and of the notary service.
-On that account: a *Developer ID Application* certificate exported as a `.p12`, and an App Store Connect API key with the *Developer* role.
-As repository secrets: `DEVELOPER_ID_P12` (base64 of the `.p12`), `DEVELOPER_ID_P12_PASSWORD`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` and `NOTARY_KEY` (the `.p8`).
+The repository secrets hold a *Developer ID Application* certificate and an App Store Connect API key with the *Developer* role: `DEVELOPER_ID_P12` (base64 of the `.p12`), `DEVELOPER_ID_P12_PASSWORD`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` and `NOTARY_KEY` (the `.p8`).
+The certificate expires on 2028-01-20.
+`.github/workflows/package.yaml` declares them under `workflow_call`, and the `build` job of `.github/workflows/release-app.yaml` passes them: a called workflow gets no secret that its caller does not pass.
 In `tools/package.sh`, when `DEVELOPER_ID_P12` exists: import the certificate into a temporary keychain, then sign with the Developer ID identity, `--timestamp --options runtime`.
 The files to sign are the ones that the ad-hoc `codesign` calls of the script sign, in the same order: the bundled `mpm-arm64.bin`, `Autoupdate` and `Updater.app` of Sparkle, `Sparkle.framework`, then the bundle.
 The hardened runtime is what the notary requires.
