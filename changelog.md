@@ -10,6 +10,7 @@
 - Show the app icon beside the versions of mpm.app and mpm in the Diagnostics section of the settings.
 - Move the Settings button from the top of the panel to its footer, beside the Quit button.
 - Remove the line above the *Upgrade all* row of each manager when the panel groups packages by manager.
+- License the app, the GNOME Shell extension and the SwiftBar and Xbar plugin under `AGPL-3.0-or-later`, in place of `GPL-2.0-or-later` for the last two.
 
 ## [`0.2.0` (2026-12-15)](https://github.com/kdeldycke/mpm-app/compare/v0.1.1...v0.2.0)
 

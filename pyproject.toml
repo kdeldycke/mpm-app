@@ -10,6 +10,8 @@ description = """\
   A native macOS menubar app for Meta Package Manager: outdated packages from every package manager on your system, \
   one click away.\
   """
+license = "AGPL-3.0-or-later"
+license-files = [ "license" ]
 authors = [ { name = "Kevin Deldycke" } ]
 # Every soupsieve release that fixes its known advisories needs Python 3.11.5:
 # below that floor, uv locks the vulnerable soupsieve 2.10 for the older
