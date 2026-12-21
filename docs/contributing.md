@@ -96,7 +96,7 @@ After a couple of `0.x.0` releases, contribute this release flow to repomatic, s
 
 ### Signing and notarization
 
-`tools/package.sh` signs the app with the *Developer ID Application* certificate of the repository and the hardened runtime. It then has Apple's notary service check the app, and staples the ticket of the notary to the bundle. It reads five secrets of the repository:
+`tools/package.sh` signs the app with the *Developer ID Application* certificate of the repository and the hardened runtime. For a release, it also has Apple's notary service check the app, and staples the ticket of the notary to the bundle. The notary can take more than 20 minutes, so the other builds skip that step. The script reads five secrets of the repository:
 
 | Secret                      | Value                                                                 |
 | --------------------------- | --------------------------------------------------------------------- |

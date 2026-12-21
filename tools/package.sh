@@ -3,10 +3,10 @@
 # the vendored Apple silicon mpm binary, then pack it as dist/mpm.dmg.
 #
 # With the five Developer ID secrets in its environment, the script signs the
-# bundle with that certificate and the hardened runtime, has Apple notarize it,
-# and staples the ticket to it. Without them, it signs the bundle ad-hoc, so that
-# a pull request from a fork still builds. REQUIRE_DEVELOPER_ID=true refuses the
-# ad-hoc path, as a release build does.
+# bundle with that certificate and the hardened runtime. Without them, it signs
+# the bundle ad-hoc, so that a pull request from a fork still builds.
+# NOTARIZE=true also has Apple notarize the bundle and staples the ticket to it,
+# as a release build does: it needs the secrets, and refuses the ad-hoc path.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -59,11 +59,12 @@ else
 	echo "Only ${secrets_set} of the ${#SIGNING_SECRETS[@]} Developer ID secrets are set: ${SIGNING_SECRETS[*]}." >&2
 	exit 1
 fi
-if [[ "${SIGNING}" == "ad-hoc" && "${REQUIRE_DEVELOPER_ID:-false}" == "true" ]]; then
-	echo "REQUIRE_DEVELOPER_ID is true, and no Developer ID secret is set." >&2
+NOTARIZE="${NOTARIZE:-false}"
+if [[ "${SIGNING}" == "ad-hoc" && "${NOTARIZE}" == "true" ]]; then
+	echo "NOTARIZE is true, and no Developer ID secret is set." >&2
 	exit 1
 fi
-echo "Signing: ${SIGNING}"
+echo "Signing: ${SIGNING}, notarize: ${NOTARIZE}"
 
 python3 "${ROOT}/tools/vendor_mpm.py"
 swift build --configuration release --package-path "${ROOT}"
@@ -204,7 +205,7 @@ sign "${SPARKLE_DIR}/Versions/B/Updater.app"
 sign "${SPARKLE_DIR}"
 sign "${APP_DIR}"
 
-if [[ "${SIGNING}" == "developer-id" ]]; then
+if [[ "${NOTARIZE}" == "true" ]]; then
 	# The notary service reads a zip of the bundle. Its ticket then goes into the
 	# bundle, so that Gatekeeper also accepts a copy that opens offline.
 	ZIP_PATH="${WORK_DIR}/mpm.zip"
@@ -212,8 +213,10 @@ if [[ "${SIGNING}" == "developer-id" ]]; then
 	NOTARY_KEY_PATH="${WORK_DIR}/notary-key.p8"
 	(umask 077 && printf '%s\n' "${NOTARY_KEY}" >"${NOTARY_KEY_PATH}")
 	NOTARY_AUTH=(--key "${NOTARY_KEY_PATH}" --key-id "${NOTARY_KEY_ID}" --issuer "${NOTARY_ISSUER_ID}")
-	# The status in the JSON answer decides, whatever the exit status.
-	xcrun notarytool submit "${ZIP_PATH}" "${NOTARY_AUTH[@]}" --wait --timeout 20m --output-format json \
+	# The status in the JSON answer decides, whatever the exit status. In
+	# December 2026, Apple took about 17 minutes for one submission, and over 20
+	# minutes for each of the first two submissions of the team.
+	xcrun notarytool submit "${ZIP_PATH}" "${NOTARY_AUTH[@]}" --wait --timeout 60m --output-format json \
 		>"${WORK_DIR}/notary.json" || true
 	status="$(plutil -extract status raw -o - "${WORK_DIR}/notary.json" 2>/dev/null || true)"
 	if [[ "${status}" != "Accepted" ]]; then

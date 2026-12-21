@@ -59,9 +59,9 @@ jobs:
   package:
     name: 📦 Build mpm.app
     runs-on: macos-26
-    # A release build, its notarization and the status probe take up to half an hour: the caps stop a hung step from
-    # burning macOS minutes.
-    timeout-minutes: 45
+    # A release build waits up to an hour for its notarization, and any other build takes a few minutes: the caps stop
+    # a hung step from burning macOS minutes.
+    timeout-minutes: 90
     permissions:
       contents: read
     outputs:
@@ -71,10 +71,11 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      # With the Developer ID secrets, the script signs and notarizes the app, and notarytool waits up to 20 minutes.
-      # A pull request from a fork gets no secret, so it builds ad-hoc. A release refuses the ad-hoc path.
+      # With the Developer ID secrets, the script signs the app with that certificate. A pull request from a fork gets
+      # no secret, so it builds ad-hoc. A release also notarizes the app, waits up to an hour for Apple, and refuses the
+      # ad-hoc path.
       - name: Assemble, sign and pack the app
-        timeout-minutes: 35
+        timeout-minutes: 75
         env:
           VERSION: ${{ inputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
@@ -83,7 +84,7 @@ jobs:
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
           NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-          REQUIRE_DEVELOPER_ID: ${{ inputs.version && 'true' || 'false' }}
+          NOTARIZE: ${{ inputs.version && 'true' || 'false' }}
         run: bash tools/package.sh
       - name: Check the bundle
         run: |
