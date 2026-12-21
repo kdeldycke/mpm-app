@@ -9,6 +9,9 @@
 
 ## [`0.3.0` (2026-12-21)](https://github.com/kdeldycke/mpm-app/compare/v0.2.0...v0.3.0)
 
+> [!WARNING]
+> `0.3.0` is **not available** on 🐙 GitHub.
+
 - **Breaking:** Rename the bundle ID of the app from `com.deldycke.mpm` to `run.mpm.app`, which moves its settings to a new defaults domain. To keep the settings of `0.2.0` or older, quit the app, run `defaults export com.deldycke.mpm - | defaults import run.mpm.app -`, open it again, and check its *Launch at login* switch.
 - Sign the app with a Developer ID certificate and have Apple notarize it, so that macOS opens a downloaded copy without the *Open Anyway* steps.
 - Add a search field at the top of the panel, which shows only the packages whose name, ID or manager holds each typed word.
