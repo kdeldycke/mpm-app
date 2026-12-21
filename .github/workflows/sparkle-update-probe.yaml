@@ -119,7 +119,9 @@ jobs:
           sed -i '' 's/static let current = "[^"]*"/static let current = "0.9.1"/' Sources/mpm-app/AppVersion.swift
           VERSION=0.9.1 BUILD_NUMBER=2 bash tools/package.sh
 
-      # The item names the URL of the GitHub release: the server answers the same path on localhost.
+      # The item names the URL of the GitHub release: the server answers the same path on localhost. The feed holds that
+      # item alone: Sparkle offers the item with the highest build number, and the releases of docs/appcast.xml carry
+      # higher ones than the probe's, from the run numbers of their builds.
       - name: Sign 0.9.1 into a feed and serve it
         env:
           IMAGE_PATH: kdeldycke/mpm-app/releases/download/v0.9.1/mpm-0.9.1.dmg
@@ -129,7 +131,7 @@ jobs:
           image="${feed}/${IMAGE_PATH}"
           mkdir -p "$(dirname "${image}")"
           cp dist/mpm.dmg "${image}"
-          cp docs/appcast.xml "${feed}/appcast.xml"
+          sed '/<item>/,/<\/item>/d' docs/appcast.xml > "${feed}/appcast.xml"
           printf '%s\n' '- Probe update from 0.9.0 to 0.9.1.' > "${RUNNER_TEMP}/notes.md"
           SPARKLE_ED_PRIVATE_KEY="${PROBE_SEED}" uv --no-progress run --frozen --group release -- \
             python tools/appcast.py add 0.9.1 2 "${image}" "${RUNNER_TEMP}/notes.md" "${feed}/appcast.xml"
@@ -137,6 +139,7 @@ jobs:
             python tools/appcast.py verify 0.9.1 "${image}" dist/mpm.app/Contents/Info.plist "${feed}/appcast.xml"
           sed -i '' 's|https://github.com/|http://localhost:8080/|' "${feed}/appcast.xml"
           grep --quiet "url=\"http://localhost:8080/${IMAGE_PATH}\"" "${feed}/appcast.xml"
+          test "$(grep --count '<item>' "${feed}/appcast.xml")" = 1
           cat "${feed}/appcast.xml"
           nohup python3 -m http.server 8080 --bind 127.0.0.1 --directory "${feed}" > "${RUNNER_TEMP}/http.log" 2>&1 &
           for _ in $(seq 40); do
