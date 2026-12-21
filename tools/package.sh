@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Assemble dist/mpm.app from the SwiftPM release build, its Sparkle framework and
-# the vendored Apple silicon mpm binary, then pack it as dist/mpm.dmg. Ad-hoc
-# signed: the bundle has no Developer ID signature and is not notarized.
+# the vendored Apple silicon mpm binary, then pack it as dist/mpm.dmg.
+#
+# With the five Developer ID secrets in its environment, the script signs the
+# bundle with that certificate and the hardened runtime, has Apple notarize it,
+# and staples the ticket to it. Without them, it signs the bundle ad-hoc, so that
+# a pull request from a fork still builds. REQUIRE_DEVELOPER_ID=true refuses the
+# ad-hoc path, as a release build does.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -33,6 +38,33 @@ APP_DIR="${ROOT}/dist/mpm.app"
 SPARKLE_FEED_URL="https://mpm.run/app/appcast.xml"
 SPARKLE_PUBLIC_ED_KEY="H1JMhSAHVeZMHjnsyPqaihaKQDgZeAItCheZaxldWsE="
 
+# The team of the Developer ID certificate. The script signs with no other team,
+# so a certificate of another team in the secrets fails the build.
+DEVELOPER_TEAM_ID="S87VL9BGYH"
+
+# The Developer ID path needs all five secrets, and the ad-hoc path none. The
+# check runs before the build, so that a wrong set of secrets fails at once.
+SIGNING_SECRETS=(DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_ISSUER_ID NOTARY_KEY NOTARY_KEY_ID)
+secrets_set=0
+for name in "${SIGNING_SECRETS[@]}"; do
+	if [[ -n "${!name:-}" ]]; then
+		secrets_set=$((secrets_set + 1))
+	fi
+done
+if [[ "${secrets_set}" -eq "${#SIGNING_SECRETS[@]}" ]]; then
+	SIGNING="developer-id"
+elif [[ "${secrets_set}" -eq 0 ]]; then
+	SIGNING="ad-hoc"
+else
+	echo "Only ${secrets_set} of the ${#SIGNING_SECRETS[@]} Developer ID secrets are set: ${SIGNING_SECRETS[*]}." >&2
+	exit 1
+fi
+if [[ "${SIGNING}" == "ad-hoc" && "${REQUIRE_DEVELOPER_ID:-false}" == "true" ]]; then
+	echo "REQUIRE_DEVELOPER_ID is true, and no Developer ID secret is set." >&2
+	exit 1
+fi
+echo "Signing: ${SIGNING}"
+
 python3 "${ROOT}/tools/vendor_mpm.py"
 swift build --configuration release --package-path "${ROOT}"
 
@@ -63,7 +95,18 @@ install_name_tool -add_rpath "@executable_path/../Frameworks" "${EXECUTABLE}"
 WORK_DIR="$(mktemp -d)"
 ICONSET_DIR="${WORK_DIR}/mpm.iconset"
 mkdir -p "${ICONSET_DIR}"
-trap 'rm -rf "${WORK_DIR}"' EXIT
+# The keychain of the Developer ID path lives in the work folder. The cleanup
+# puts back the search list of the user's keychains, then deletes it.
+KEYCHAIN="${WORK_DIR}/signing.keychain-db"
+SEARCH_LIST=()
+cleanup() {
+	if [[ -e "${KEYCHAIN}" ]]; then
+		security list-keychains -d user -s ${SEARCH_LIST[@]+"${SEARCH_LIST[@]}"} || true
+		security delete-keychain "${KEYCHAIN}" || true
+	fi
+	rm -rf "${WORK_DIR}"
+}
+trap cleanup EXIT
 for spec in \
 	16:icon_16x16 32:icon_16x16@2x \
 	32:icon_32x32 64:icon_32x32@2x \
@@ -116,13 +159,92 @@ cat >"${APP_DIR}/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+if [[ "${SIGNING}" == "developer-id" ]]; then
+	# A keychain of its own holds the certificate, ahead of the user's keychains
+	# in the search list.
+	while IFS= read -r line; do
+		line="${line#"${line%%[![:space:]]*}"}"
+		line="${line#\"}"
+		SEARCH_LIST+=("${line%\"}")
+	done < <(security list-keychains -d user)
+	KEYCHAIN_PASSWORD="$(uuidgen)"
+	security create-keychain -p "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}"
+	security set-keychain-settings -lut 3600 "${KEYCHAIN}"
+	security unlock-keychain -p "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}"
+	security list-keychains -d user -s "${KEYCHAIN}" ${SEARCH_LIST[@]+"${SEARCH_LIST[@]}"}
+	P12_PATH="${WORK_DIR}/developer-id.p12"
+	(umask 077 && printf '%s' "${DEVELOPER_ID_P12}" | base64 --decode >"${P12_PATH}")
+	security import "${P12_PATH}" -k "${KEYCHAIN}" -P "${DEVELOPER_ID_P12_PASSWORD}" -T /usr/bin/codesign >/dev/null
+	rm -f "${P12_PATH}"
+	# Lets codesign use the key with no prompt.
+	security set-key-partition-list -S apple-tool:,apple: -s -k "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}" >/dev/null
+	IDENTITY="$(security find-identity -v -p codesigning "${KEYCHAIN}" |
+		sed -n "s/^ *[0-9]*) \([0-9A-F]\{40\}\) \"Developer ID Application: .* (${DEVELOPER_TEAM_ID})\"$/\1/p" |
+		head -n 1 || true)"
+	if [[ -z "${IDENTITY}" ]]; then
+		echo "DEVELOPER_ID_P12 holds no valid Developer ID Application identity of team ${DEVELOPER_TEAM_ID}." >&2
+		echo "Its chain needs Apple's Developer ID G2 intermediate: https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer" >&2
+		security find-identity -p codesigning "${KEYCHAIN}" >&2
+		exit 1
+	fi
+	sign() {
+		codesign --force --sign "${IDENTITY}" --keychain "${KEYCHAIN}" --options runtime --timestamp "$@"
+	}
+else
+	sign() {
+		codesign --force --sign - "$@"
+	}
+fi
+
 # Sign nested code first, then the bundle (no deprecated --deep). The helpers of
 # Sparkle go before its framework, in the order that Sparkle documents.
-codesign --force --sign - "${APP_DIR}/Contents/Resources/mpm-arm64.bin"
-codesign --force --sign - "${SPARKLE_DIR}/Versions/B/Autoupdate"
-codesign --force --sign - "${SPARKLE_DIR}/Versions/B/Updater.app"
-codesign --force --sign - "${SPARKLE_DIR}"
-codesign --force --sign - "${APP_DIR}"
+sign "${APP_DIR}/Contents/Resources/mpm-arm64.bin"
+sign "${SPARKLE_DIR}/Versions/B/Autoupdate"
+sign "${SPARKLE_DIR}/Versions/B/Updater.app"
+sign "${SPARKLE_DIR}"
+sign "${APP_DIR}"
+
+if [[ "${SIGNING}" == "developer-id" ]]; then
+	# The notary service reads a zip of the bundle. Its ticket then goes into the
+	# bundle, so that Gatekeeper also accepts a copy that opens offline.
+	ZIP_PATH="${WORK_DIR}/mpm.zip"
+	ditto -c -k --keepParent "${APP_DIR}" "${ZIP_PATH}"
+	NOTARY_KEY_PATH="${WORK_DIR}/notary-key.p8"
+	(umask 077 && printf '%s\n' "${NOTARY_KEY}" >"${NOTARY_KEY_PATH}")
+	NOTARY_AUTH=(--key "${NOTARY_KEY_PATH}" --key-id "${NOTARY_KEY_ID}" --issuer "${NOTARY_ISSUER_ID}")
+	# The status in the JSON answer decides, whatever the exit status.
+	xcrun notarytool submit "${ZIP_PATH}" "${NOTARY_AUTH[@]}" --wait --timeout 20m --output-format json \
+		>"${WORK_DIR}/notary.json" || true
+	status="$(plutil -extract status raw -o - "${WORK_DIR}/notary.json" 2>/dev/null || true)"
+	if [[ "${status}" != "Accepted" ]]; then
+		cat "${WORK_DIR}/notary.json" >&2
+		submission="$(plutil -extract id raw -o - "${WORK_DIR}/notary.json" 2>/dev/null || true)"
+		if [[ -n "${submission}" ]]; then
+			xcrun notarytool log "${submission}" "${NOTARY_AUTH[@]}" >&2 || true
+		fi
+		echo "The notary service did not accept the app: ${status:-no status}." >&2
+		exit 1
+	fi
+	# A new ticket can take a moment to reach the server that stapler reads.
+	for attempt in 1 2 3 4 5; do
+		if xcrun stapler staple "${APP_DIR}"; then
+			break
+		fi
+		if [[ "${attempt}" -eq 5 ]]; then
+			echo "stapler found no ticket for the app." >&2
+			exit 1
+		fi
+		sleep 15
+	done
+	xcrun stapler validate "${APP_DIR}"
+	# The assessment needs Gatekeeper on, which a runner can have off.
+	if spctl --status 2>&1 | grep --quiet 'assessments enabled'; then
+		spctl --assess --type execute --verbose=2 "${APP_DIR}" 2>&1 | tee "${WORK_DIR}/spctl.txt"
+		grep --quiet '^source=Notarized Developer ID$' "${WORK_DIR}/spctl.txt"
+	else
+		echo "Gatekeeper assessments are off: no spctl check." >&2
+	fi
+fi
 
 # The image holds the app beside an Applications shortcut, the target a user
 # drags it onto. ditto keeps the file modes and the signed layout of the bundle.

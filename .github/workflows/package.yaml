@@ -12,6 +12,18 @@ name: 📦 Package
         description: Version written into the bundle and into the name of the archive.
         type: string
         default: ""
+    # A called workflow gets no secret that its caller does not pass: the release build signs with these.
+    secrets:
+      DEVELOPER_ID_P12:
+        required: true
+      DEVELOPER_ID_P12_PASSWORD:
+        required: true
+      NOTARY_ISSUER_ID:
+        required: true
+      NOTARY_KEY:
+        required: true
+      NOTARY_KEY_ID:
+        required: true
   workflow_dispatch:
   push:
     branches:
@@ -47,8 +59,9 @@ jobs:
   package:
     name: 📦 Build mpm.app
     runs-on: macos-26
-    # A release build and the status probe take a few minutes: the cap stops a hung step from burning macOS minutes.
-    timeout-minutes: 20
+    # A release build, its notarization and the status probe take up to half an hour: the caps stop a hung step from
+    # burning macOS minutes.
+    timeout-minutes: 45
     permissions:
       contents: read
     outputs:
@@ -58,10 +71,19 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # With the Developer ID secrets, the script signs and notarizes the app, and notarytool waits up to 20 minutes.
+      # A pull request from a fork gets no secret, so it builds ad-hoc. A release refuses the ad-hoc path.
       - name: Assemble, sign and pack the app
+        timeout-minutes: 35
         env:
           VERSION: ${{ inputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          REQUIRE_DEVELOPER_ID: ${{ inputs.version && 'true' || 'false' }}
         run: bash tools/package.sh
       - name: Check the bundle
         run: |

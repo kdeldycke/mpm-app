@@ -11,7 +11,7 @@ $ swift test
 $ swift run mpm-app --status
 ```
 
-`swift run mpm-app` launches the menubar app without a bundle. `tools/package.sh` assembles an ad-hoc-signed `dist/mpm.app`. `open Package.swift` gives the full Xcode IDE experience. No `.xcodeproj` is checked in, so the build runs from the command line and a review reads its configuration as plain text. Add a project only when an asset catalog or a Mac App Store build needs one.
+`swift run mpm-app` launches the menubar app without a bundle. `tools/package.sh` assembles `dist/mpm.app`, ad-hoc signed unless the Developer ID secrets are set: see [Signing and notarization](#signing-and-notarization). `open Package.swift` gives the full Xcode IDE experience. No `.xcodeproj` is checked in, so the build runs from the command line and a review reads its configuration as plain text. Add a project only when an asset catalog or a Mac App Store build needs one.
 
 The suite uses Swift Testing. No test runs mpm or a package manager: the tests read the JSON output of mpm from `Tests/MPMKitTests/Fixtures/`. The Command Line Tools ship `Testing.framework` outside the folders that SwiftPM searches, so `Package.swift` adds these folders to the build. `swift test` runs the whole suite with the Command Line Tools (checked with Swift `6.4.2`), and CI runs it with the full Xcode toolchain.
 
@@ -93,6 +93,44 @@ After a couple of `0.x.0` releases, contribute this release flow to repomatic, s
 - The release notes that repomatic writes say the version is on PyPI as soon as `[project] name` is set: hence `github-releases.sync = false`, and `tools/release_notes.py`.
 - The prepare-release pull request lists a PyPI release among its steps.
 ```
+
+### Signing and notarization
+
+`tools/package.sh` signs the app with the *Developer ID Application* certificate of the repository and the hardened runtime. It then has Apple's notary service check the app, and staples the ticket of the notary to the bundle. It reads five secrets of the repository:
+
+| Secret                      | Value                                                                 |
+| --------------------------- | --------------------------------------------------------------------- |
+| `DEVELOPER_ID_P12`          | The base64 of a `.p12` that holds the certificate and its private key |
+| `DEVELOPER_ID_P12_PASSWORD` | The password of that `.p12`                                           |
+| `NOTARY_KEY`                | The `.p8` of an App Store Connect API key with the *Developer* role   |
+| `NOTARY_KEY_ID`             | The ID of that key                                                    |
+| `NOTARY_ISSUER_ID`          | The issuer ID of the App Store Connect API keys of the team           |
+
+Without these secrets, as in a pull request from a fork, the script signs the app ad-hoc. A release build refuses the ad-hoc path.
+
+The certificate expires on 2028-01-20. To replace it:
+
+1. Make a private key and a certificate request:
+
+   ```shell-session
+   $ (umask 077 && /usr/bin/openssl req -new -newkey rsa:2048 -nodes -keyout developer-id.key -out developer-id.certSigningRequest -subj '/CN=Kevin Deldycke')
+   ```
+
+2. On the [Certificates](https://developer.apple.com/account/resources/certificates/add) page of the Apple Developer account, create a *Developer ID Application* certificate from the request, with the *G2 Sub-CA*, and download it.
+
+3. Pack the certificate and the key into a `.p12`. `/usr/bin/openssl`, the LibreSSL of macOS, makes a `.p12` that `security import` reads, as the build does. Its password prompt takes at most 49 characters:
+
+   ```shell-session
+   $ /usr/bin/openssl x509 -inform DER -in developerID_application.cer -out developer-id.pem
+   $ (umask 077 && /usr/bin/openssl pkcs12 -export -inkey developer-id.key -in developer-id.pem -out developer-id.p12)
+   ```
+
+4. Set the two secrets, then delete the four files:
+
+   ```shell-session
+   $ /usr/bin/base64 -i developer-id.p12 | gh secret set DEVELOPER_ID_P12
+   $ gh secret set DEVELOPER_ID_P12_PASSWORD
+   ```
 
 ## The documentation
 

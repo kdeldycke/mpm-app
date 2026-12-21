@@ -5,6 +5,7 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- Sign the app with a Developer ID certificate and have Apple notarize it, so that macOS opens a downloaded copy without the *Open Anyway* steps.
 - Add a search field at the top of the panel, which shows only the packages whose name, ID or manager holds each typed word.
 - Show the app icon beside the versions of mpm.app and mpm in the Diagnostics section of the settings.
 - Move the Settings button from the top of the panel to its footer, beside the Quit button.

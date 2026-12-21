@@ -102,6 +102,13 @@ jobs:
     with:
       ref: ${{ matrix.commit }}
       version: ${{ matrix.current_version }}
+    # The Developer ID secrets alone: the called workflow signs and notarizes the app with them.
+    secrets:
+      DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+      DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+      NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+      NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+      NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
 
   # The pack invocation is duplicated from the `pack` job of tests-gnome-extension.yaml, which round-trips the same zip
   # through `gnome-extensions install`. Keep the `--extra-source` whitelist identical in both, or the released artifact
@@ -363,6 +370,8 @@ jobs:
           test -f "${volume}/mpm.app/Contents/Resources/mpm.icns"
           test -L "${volume}/Applications"
           codesign --verify --strict --verbose=2 "${volume}/mpm.app"
+          # A release ships notarized, with the ticket of the notary stapled to the bundle.
+          xcrun stapler validate "${volume}/mpm.app"
           grep --quiet "^app version: ${VERSION}$" <("${volume}/mpm.app/Contents/MacOS/mpm-app" --status)
           # The public key, versions and minimum macOS that the next step checks the feed item against.
           cp "${volume}/mpm.app/Contents/Info.plist" "${RUNNER_TEMP}/Info.plist"

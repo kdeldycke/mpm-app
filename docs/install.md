@@ -45,16 +45,8 @@ The app is ad-hoc signed and not notarized yet, so macOS refuses to open it the 
 3. Next to the message about mpm.app, click *Open Anyway*.
 
 ```{todo}
-Notarize the app, so a downloaded copy opens without the *Open Anyway* steps above.
-The repository secrets hold a *Developer ID Application* certificate and an App Store Connect API key with the *Developer* role: `DEVELOPER_ID_P12` (base64 of the `.p12`), `DEVELOPER_ID_P12_PASSWORD`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` and `NOTARY_KEY` (the `.p8`).
-The certificate expires on 2028-01-20.
-`.github/workflows/package.yaml` declares them under `workflow_call`, and the `build` job of `.github/workflows/release-app.yaml` passes them: a called workflow gets no secret that its caller does not pass.
-In `tools/package.sh`, when `DEVELOPER_ID_P12` exists: import the certificate into a temporary keychain, then sign with the Developer ID identity, `--timestamp --options runtime`.
-The files to sign are the ones that the ad-hoc `codesign` calls of the script sign, in the same order: the bundled `mpm-arm64.bin`, `Autoupdate` and `Updater.app` of Sparkle, `Sparkle.framework`, then the bundle.
-The hardened runtime is what the notary requires.
-Keep the ad-hoc path for builds without the secrets, so pull requests still build.
-The release build then submits a zip of the app with `xcrun notarytool submit --wait`, staples the app with `xcrun stapler staple`, and packs the stapled app into the disk image.
-Add `spctl --assess --type execute` to the *Check the bundle* step of `.github/workflows/package.yaml`.
+Release the first notarized version, so that a downloaded copy opens without the *Open Anyway* steps above.
+The build of each release signs and notarizes the app: see [Signing and notarization](contributing.md#signing-and-notarization).
 Attest the disk image, like `.github/workflows/release-app.yaml` attests the GNOME Shell extension.
 The bundled mpm is a Nuitka onefile binary, which unpacks a payload when it starts.
 Check that the notarized app still runs it from a quarantined download, on a Mac that never ran it.
