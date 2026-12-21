@@ -13,6 +13,7 @@ name: 🐚 Test GNOME Shell extension
       - docs/assets/gnome-shell-*.png
       - docs/gnome-shell.md
       - gnome-shell/**
+      - license
   pull_request:
     paths:
       - .github/workflows/release-app.yaml
@@ -22,6 +23,7 @@ name: 🐚 Test GNOME Shell extension
       - docs/assets/gnome-shell-*.png
       - docs/gnome-shell.md
       - gnome-shell/**
+      - license
 
 permissions: {}
 

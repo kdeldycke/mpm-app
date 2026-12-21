@@ -283,16 +283,19 @@ def test_pack_whitelist_covers_every_source():
     assert shipped - PACK_DEFAULTS == _extra_sources(PACKING_WORKFLOWS[0])
 
 
-def test_bundled_license_is_the_gpl():
-    """The extension carries its own copy of the license.
+def test_bundled_license_is_the_agpl():
+    """The extension carries its own copy of the license of the repository.
 
     The zip is distributed detached from the repository, on GitHub releases and
-    extensions.gnome.org alike, and GNOME Shell extensions are derived works of
-    a `GPL-2.0-or-later` codebase: the license text has to travel with it.
+    extensions.gnome.org alike, so the license text has to travel with it.
+    GNOME Shell extensions are derived works of a `GPL-2.0-or-later` codebase,
+    which section 13 of the GPL version 3 lets them combine with
+    `AGPL-3.0-or-later` code.
     """
     bundled = (EXTENSION_DIR / "license").read_text(encoding="UTF-8")
-    assert "GNU GENERAL PUBLIC LICENSE" in bundled
-    assert "Version 2, June 1991" in bundled
+    assert "GNU AFFERO GENERAL PUBLIC LICENSE" in bundled
+    assert "Version 3, 19 November 2007" in bundled
+    assert bundled == (PROJECT_ROOT / "license").read_text(encoding="UTF-8")
 
 
 def test_shell_env_gate_matches_the_bar_plugin():
