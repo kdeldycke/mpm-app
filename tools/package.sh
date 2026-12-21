@@ -24,7 +24,9 @@ if [[ "${VERSION}" != "${SOURCE_VERSION}" ]]; then
 	exit 1
 fi
 BUILD_NUMBER="${BUILD_NUMBER:-1}"
-BUNDLE_ID="${BUNDLE_ID:-com.deldycke.mpm}"
+# The bundle ID comes from mpm.run, the domain that also serves the update feed.
+# Releases up to 0.2.0 used com.deldycke.mpm: Casks/mpm.rb zaps what both left.
+BUNDLE_ID="${BUNDLE_ID:-run.mpm.app}"
 APP_DIR="${ROOT}/dist/mpm.app"
 
 # Where Sparkle reads the update feed, and the public half of the EdDSA key pair

@@ -85,10 +85,10 @@ This section shows the versions of mpm.app and of its mpm, each with links to it
 
 ## Defaults keys
 
-The app keeps the settings in the `com.deldycke.mpm` defaults domain. A key appears there once you change its setting:
+The app keeps the settings in the `run.mpm.app` defaults domain. A key appears there once you change its setting:
 
 ```shell-session
-$ defaults read com.deldycke.mpm
+$ defaults read run.mpm.app
 ```
 
 | Setting                           | Key                       | Values                                                                            | Default       |

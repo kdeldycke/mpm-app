@@ -26,12 +26,15 @@ cask "mpm" do
 
   app "mpm.app"
 
-  uninstall quit: "com.deldycke.mpm"
+  uninstall quit: "run.mpm.app"
 
   zap trash: [
     "~/Library/Application Support/mpm-app",
     "~/Library/Caches/com.deldycke.mpm",
+    "~/Library/Caches/run.mpm.app",
     "~/Library/HTTPStorages/com.deldycke.mpm",
+    "~/Library/HTTPStorages/run.mpm.app",
     "~/Library/Preferences/com.deldycke.mpm.plist",
+    "~/Library/Preferences/run.mpm.app.plist",
   ]
 end
