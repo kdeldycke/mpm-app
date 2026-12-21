@@ -114,7 +114,7 @@ jobs:
   # through `gnome-extensions install`. Keep the `--extra-source` whitelist identical in both, or the released artifact
   # stops being the one that was tested.
   pack-gnome-extension:
-    name: 🐚 Pack GNOME Shell extension v${{ matrix.current_version }}
+    name: 🐚 Pack GNOME Shell extension for mpm.app v${{ matrix.current_version }}
     needs: metadata
     if: needs.metadata.outputs.release_commits_matrix
     strategy:
