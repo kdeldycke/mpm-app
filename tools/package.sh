@@ -34,7 +34,10 @@ APP_DIR="${ROOT}/dist/mpm.app"
 # the two builds differ, then installs the update once its EdDSA signature
 # checks. Sparkle also installs an update from an ad-hoc build to a Developer ID
 # build. It then skips the atomic swap and the Gatekeeper scan, because the old
-# `Autoupdate` is not signed with the identity of the new app.
+# `Autoupdate` is not signed with the identity of the new app. It installs an
+# update with another bundle ID too, in place of the old app: it finds the new
+# app in the image by its file name. The settings of the old ID stay in their
+# own domain, which the new ID does not read.
 # Sparkle's `generate_keys --account mpm-app -p` prints the key from the
 # keychain that holds its private half.
 SPARKLE_FEED_URL="https://mpm.run/app/appcast.xml"
