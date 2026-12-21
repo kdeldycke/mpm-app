@@ -64,11 +64,12 @@ jobs:
       # installs. ESLint stays on the major the ruleset is built for, which
       # depends on `@eslint/js` 9: ESLint 10 reports a `no-shadow` error on the
       # `GObject.registerClass` idiom. It is a range on purpose, as
-      # `sync-workflow-pins` would move an exact pin to the newest major. The
-      # ruleset itself is a git dependency with no npmjs release, pinned to the
-      # commit gnome-shell pins in its own tools/package.json: a release-age
-      # window cannot gate a git reference, and a frozen style ruleset ages
-      # harmlessly.
+      # `sync-workflow-pins` would move an exact pin to the newest major. An
+      # exact pin listed in `workflow-pins.ignore` would get no bump at all, not
+      # even a `9.x` one. The ruleset itself is a git dependency with no npmjs
+      # release, pinned to the commit gnome-shell pins in its own
+      # tools/package.json: a release-age window cannot gate a git reference,
+      # and a frozen style ruleset ages harmlessly.
       - name: Install ESLint and GNOME Shell's ruleset
         run: > # zizmor: ignore[adhoc-packages]
           npm install --no-save --no-package-lock --no-audit --no-fund
@@ -190,7 +191,9 @@ jobs:
       # https://gitlab.gnome.org/Infrastructure/extensions-web/-/issues/398.
       #
       # The cap is a range on purpose: `sync-workflow-pins` moves every `==`
-      # literal to the newest release past the cooldown, a ceiling included.
+      # literal to the newest release past the cooldown, a ceiling included. An
+      # exact pin listed in `workflow-pins.ignore` would get no bump at all,
+      # where the range still takes the newest release below `0.26`.
       #
       # A crash is still reported and skipped rather than failed, so a later
       # bump reintroducing one leaves a job that says what happened instead of
