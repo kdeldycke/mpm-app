@@ -44,23 +44,14 @@ The token `mpm` clashes with no formula: the formula of the CLI is `meta-package
 2. Open it.
 3. Drag `mpm.app` onto the `Applications` shortcut.
 
-## First launch
-
-The app is ad-hoc signed and not notarized yet, so macOS refuses to open it the first time:
-
-1. Open mpm.app, and close the warning.
-2. In System Settings, open *Privacy & Security*.
-3. Next to the message about mpm.app, click *Open Anyway*.
+The app is signed with a Developer ID certificate and notarized by Apple, so macOS opens a downloaded copy once you confirm it at the first launch.
 
 ```{todo}
-Release the first notarized version, so that a downloaded copy opens without the *Open Anyway* steps above.
-The build of each release signs and notarizes the app: see [Signing and notarization](contributing.md#signing-and-notarization).
 Attest the disk image, like `.github/workflows/release-app.yaml` attests the GNOME Shell extension.
 The bundled mpm is a Nuitka onefile binary, which unpacks a payload when it starts.
-Check that the notarized app still runs it from a quarantined download, on a Mac that never ran it.
+Check that the notarized app runs it from a quarantined download, on a Mac that never ran it.
 If it does not, build a Nuitka `--standalone` folder from the pinned mpm tag in CI, and sign each Mach-O file in it.
 As a last resort, bundle CPython from python-build-standalone, with the `meta-package-manager` wheel and its dependencies.
-When the first notarized release ships: delete this section, and the sentence about the blocked first launch in the readme.
 ```
 
 ## From source
