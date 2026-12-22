@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""Photograph Terminal running an upgrade that the panel of mpm.app started.
+
+Writes `docs/assets/terminal-upgrade-{light,dark}.png`, which the tutorial shows.
+
+The app runs as `tools/desktop_screenshots_update.py` runs it, against the
+stand-in `mpm`, with `-upgradeInTerminal YES`: a click on a package row then
+opens Terminal on the `.command` script of the app, and the stand-in prints the
+transcript of a real upgrade there. The script presses the row of `ROW` with
+`AXPress`, waits for the Terminal window, sizes it, then photographs that window
+alone with `screencapture -l`, on the 2x display of the desktop capture.
+
+Terminal takes its *Basic* profile, whose colors follow the system appearance:
+the default profile of a runner stays dark in both. A local run gives the
+previous profile back, and quits Terminal only when it was not running before.
+
+A new frame replaces the committed picture only when one of its color samples
+moved by more than `NOISE`, as in the desktop capture.
+
+Build the bundle with `tools/package.sh` first. A copy of the app that already
+runs is quit, since it runs with other preferences.
+
+Usage: ``tools/terminal_screenshots_update.py``
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import desktop_screenshots_update as desktop
+
+PICTURE_STEM = "terminal-upgrade"
+"""Name of the pictures: the tutorial names them the same."""
+
+PREFERENCES = (
+    "-groupByManager",
+    "YES",
+    "-tableRendering",
+    "YES",
+    "-expandedManagers",
+    "npm",
+    "-upgradeInTerminal",
+    "YES",
+)
+"""The app shows the row of `ROW`, and a click on it runs the upgrade in Terminal."""
+
+ROW = "typescript"
+"""The package whose row the script presses: `tools/upgrade-sample.json` names it."""
+
+WINDOW = (80, 120, 600, 260)
+"""Where the Terminal window goes, as `x, y, width, height` in points: wide enough
+for the table of the upgrade, tall enough for its lines."""
+
+PROFILE_KEYS = ("Default Window Settings", "Startup Window Settings")
+"""The keys of `com.apple.Terminal` that name the profile of a new window."""
+
+PROFILE = "Basic"
+"""The profile of Terminal whose colors follow the system appearance."""
+
+PRESS_ROW = """
+on run argv
+  set wanted to item 1 of argv
+  tell application "System Events"
+    tell process "mpm-app"
+      repeat with w in windows
+        repeat with e in (get entire contents of w)
+          try
+            if (role of e) is "AXButton" then
+              if ((name of e) as text) starts with wanted then
+                perform action "AXPress" of e
+                return "pressed " & ((name of e) as text)
+              end if
+            end if
+          end try
+        end repeat
+      end repeat
+    end tell
+  end tell
+  return "<not found>"
+end run
+"""
+"""AppleScript that presses the first button of the panel whose name starts with
+its argument: a package row reads as its name, then its versions."""
+
+PLACE_WINDOW = """
+on run argv
+  set x to (item 1 of argv) as integer
+  set y to (item 2 of argv) as integer
+  set w to (item 3 of argv) as integer
+  set h to (item 4 of argv) as integer
+  tell application "System Events"
+    tell process "Terminal"
+      set position of window 1 to {x, y}
+      set size of window 1 to {w, h}
+    end tell
+  end tell
+end run
+"""
+"""AppleScript that moves and sizes the front window of Terminal."""
+
+WINDOWS_SOURCE = """
+import CoreGraphics
+import Foundation
+
+// Prints the windows of Terminal on screen, front to back, as JSON.
+let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+let windows =
+    CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
+let rows: [[String: Any]] = windows.compactMap { window in
+    guard window[kCGWindowOwnerName as String] as? String == "Terminal",
+        window[kCGWindowLayer as String] as? Int == 0
+    else {
+        return nil
+    }
+    return [
+        "id": window[kCGWindowNumber as String] ?? 0,
+        "bounds": window[kCGWindowBounds as String] ?? [:],
+    ]
+}
+let data = try JSONSerialization.data(withJSONObject: rows)
+print(String(decoding: data, as: UTF8.self))
+"""
+"""A lister of the windows of Terminal: `screencapture -l` takes a window number,
+which only CoreGraphics gives."""
+
+
+def terminal_running() -> bool:
+    """Tell whether Terminal runs.
+
+    :return: Whether a process named `Terminal` exists.
+    """
+    found = subprocess.run(
+        ["pgrep", "-x", "Terminal"], check=False, capture_output=True
+    )
+    return found.returncode == 0
+
+
+def read_profiles() -> dict[str, str | None]:
+    """Read the profiles that Terminal opens new windows with.
+
+    :return: The value of each key of `PROFILE_KEYS`, or `None` when unset.
+    """
+    profiles = {}
+    for key in PROFILE_KEYS:
+        read = subprocess.run(
+            ["defaults", "read", "com.apple.Terminal", key],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        profiles[key] = read.stdout.strip() if read.returncode == 0 else None
+    return profiles
+
+
+def write_profiles(profiles: dict[str, str | None]) -> None:
+    """Set the profiles that Terminal opens new windows with.
+
+    :param profiles: The value of each key, or `None` to delete it.
+    """
+    for key, value in profiles.items():
+        if value is None:
+            subprocess.run(
+                ["defaults", "delete", "com.apple.Terminal", key],
+                check=False,
+                stderr=subprocess.DEVNULL,
+            )
+        else:
+            subprocess.run(
+                ["defaults", "write", "com.apple.Terminal", key, "-string", value],
+                check=True,
+            )
+
+
+def build_lister(folder: Path) -> Path:
+    """Compile the window lister of `WINDOWS_SOURCE`.
+
+    :param folder: Where to put the source and the program.
+    :return: The program.
+    """
+    source = folder / "windows.swift"
+    source.write_text(WINDOWS_SOURCE, encoding="UTF-8")
+    program = folder / "windows"
+    subprocess.run(["swiftc", "-O", str(source), "-o", str(program)], check=True)
+    return program
+
+
+def terminal_windows(lister: Path) -> list[dict]:
+    """List the windows of Terminal on screen, front to back.
+
+    :param lister: The program of `build_lister`.
+    :return: The number and the bounds of each window.
+    """
+    listed = subprocess.run([str(lister)], check=True, capture_output=True, text=True)
+    return json.loads(listed.stdout)
+
+
+def restart_app() -> None:
+    """Quit the app, then launch it with `PREFERENCES`.
+
+    :raises RuntimeError: When the app does not quit or does not come up.
+    """
+    subprocess.run(["pkill", "-f", str(desktop.APP)], check=False)
+    deadline = time.monotonic() + 20
+    while desktop.app_running():
+        if time.monotonic() > deadline:
+            msg = "the running copy of the app did not quit"
+            raise RuntimeError(msg)
+        time.sleep(0.5)
+    desktop.launch_app(PREFERENCES)
+
+
+def press_row() -> str:
+    """Open the panel, and press the row of `ROW`.
+
+    :return: What the press script answered.
+    :raises RuntimeError: When the panel did not open.
+    """
+    if desktop.open_panel() is None:
+        msg = "the panel did not open"
+        raise RuntimeError(msg)
+    pressed = subprocess.run(
+        ["osascript", "-e", PRESS_ROW, ROW], check=False, capture_output=True, text=True
+    )
+    return pressed.stdout.strip() or pressed.stderr.strip()
+
+
+def brightness(path: Path, region: tuple[int, int, int, int]) -> float:
+    """Average the brightness of one rectangle of a picture.
+
+    :param path: The picture.
+    :param region: The rectangle, as pixel `x0, y0, x1, y1`.
+    :return: The mean brightness, from 0 to 255.
+    """
+    rows = desktop.png_rows(path)
+    return desktop.block_mean(path, rows, desktop.png_channels(path), region)
+
+
+def capture(lister: Path) -> dict[str, Path]:
+    """Start the upgrade in Terminal, then photograph its window in both looks.
+
+    :param lister: The program of `build_lister`.
+    :return: The new frame of each appearance.
+    :raises RuntimeError: When a step of the capture fails.
+    """
+    before = {window["id"] for window in terminal_windows(lister)}
+    print(f"press: {press_row()}", flush=True)
+    deadline = time.monotonic() + 60
+    new: list[dict] = []
+    while not new:
+        if time.monotonic() > deadline:
+            msg = "no Terminal window opened within a minute of the press"
+            raise RuntimeError(msg)
+        time.sleep(1.0)
+        new = [
+            window for window in terminal_windows(lister) if window["id"] not in before
+        ]
+    window_id = new[0]["id"]
+    # The stand-in prints at once: the wait lets the script reach its last line.
+    time.sleep(3.0)
+    subprocess.run(
+        ["osascript", "-e", PLACE_WINDOW, *(str(value) for value in WINDOW)],
+        check=False,
+    )
+    time.sleep(1.0)
+    frames = {}
+    for dark, appearance in ((False, "light"), (True, "dark")):
+        desktop.set_appearance(dark)
+        width, height = desktop.display_size()
+        desktop.photograph(
+            desktop.DIAGNOSTICS / f"{PICTURE_STEM}-{appearance}-screen.png",
+            f"0,0,{width},{height}",
+        )
+        frames[appearance] = desktop.DIAGNOSTICS / f"{PICTURE_STEM}-{appearance}.png"
+        subprocess.run(
+            ["screencapture", "-x", "-o", f"-l{window_id}", str(frames[appearance])],
+            check=True,
+        )
+        bounds = [w["bounds"] for w in terminal_windows(lister) if w["id"] == window_id]
+        print(f"{appearance}: window {window_id} at {bounds}", flush=True)
+    return frames
+
+
+def main() -> int:
+    """Photograph an upgrade in Terminal, in both appearances.
+
+    :return: Process exit code.
+    """
+    was_running = terminal_running()
+    profiles = read_profiles()
+    write_profiles(dict.fromkeys(PROFILE_KEYS, PROFILE))
+    desktop.DIAGNOSTICS.mkdir(parents=True, exist_ok=True)
+    try:
+        restart_app()
+        with tempfile.TemporaryDirectory(prefix="mpm-terminal-") as name:
+            lister = build_lister(Path(name))
+            with desktop.display_helper().virtual_display():
+                frames = capture(lister)
+    except RuntimeError as exc:
+        print(exc)
+        return 1
+    finally:
+        desktop.set_appearance(dark=False)
+        write_profiles(profiles)
+        if not was_running:
+            subprocess.run(["killall", "Terminal"], check=False)
+
+    # Every other picture of the docs is at 2x. Terminal snaps the window to
+    # whole character cells, so the frame can come back a little narrower.
+    width, height = desktop.png_size(frames["light"])
+    scale = width / WINDOW[2]
+    if round(scale) < 2:
+        print(f"the window came back at {scale:.2f}x, not 2x")
+        return 1
+    # The empty lines below the output: about 255 in the light profile, and
+    # about 30 in the dark one. Equal readings are a profile that ignores the
+    # appearance.
+    region = (width // 2, height * 3 // 4, width - 20, height - 10)
+    light = brightness(frames["light"], region)
+    dark = brightness(frames["dark"], region)
+    print(f"background: {light:.0f} light, {dark:.0f} dark")
+    if light < 200 or dark > 80:
+        print(f"the {PROFILE} profile did not follow the appearance")
+        return 1
+    for appearance, frame in frames.items():
+        picture = desktop.ASSETS / f"{PICTURE_STEM}-{appearance}.png"
+        name = picture.relative_to(desktop.ROOT)
+        if desktop.differs(frame, picture, None):
+            shutil.copyfile(frame, picture)
+            print(f"{name}: updated")
+        else:
+            print(f"{name}: kept, the new frame differs by noise only")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

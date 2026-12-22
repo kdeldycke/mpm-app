@@ -108,6 +108,27 @@ real `mpm --npm upgrade typescript` from mpm `8.3.1`, with the version that
 UPGRADED = ("npm", "typescript")
 """The manager and the package that the upgrade of the pictures upgrades."""
 
+UPGRADE_TRANSCRIPT = (
+    "\x1b[32m✓\x1b[0m \x1b[97m\x1b[1mnpm.upgrade\x1b[0m: typescript"
+    "\x1b[2m (1.1s)\x1b[0m\n"
+    "\x1b[32m✓\x1b[0m Upgraded 1/1 packages\n"
+    "╭────────────┬──────┬─────────┬───────┬───────┬─────────────╮\n"
+    "│ Package ID │ Name │ Manager │ From  │ To    │ Status      │\n"
+    "├────────────┼──────┼─────────┼───────┼───────┼─────────────┤\n"
+    "│ typescript │      │ npm     │ \x1b[31m5.9.2\x1b[0m │ "
+    "\x1b[32m5.9.3\x1b[0m │ 🆙 upgraded │\n"
+    "╰────────────┴──────┴─────────┴───────┴───────┴─────────────╯\n"
+)
+"""What the stand-in `mpm` prints for the upgrade of Terminal: what the same
+upgrade as `UPGRADE_REPORT` printed in a terminal, progress lines then table."""
+
+UPGRADE_TRANSCRIPT_NAME = "mpm-upgrade-transcript.txt"
+"""The file beside the stand-in that holds `UPGRADE_TRANSCRIPT`.
+
+Terminal runs the upgrade without the environment of the app, so the stand-in
+finds the transcript from its own path.
+"""
+
 STAND_IN = Path("Applications", "mpm.app", "Contents", "Resources", "mpm-arm64.bin")
 """Where the stand-in `mpm` sits in each scratch home.
 
@@ -151,6 +172,11 @@ if [ -n "$upgrade" ] && [ -n "$json" ]; then
   fi
   exec cat "$FAKE_MPM_UPGRADE_REPORT"
 fi
+# The upgrade of Terminal prints what a terminal shows: Terminal runs it
+# without the environment of the app, so the transcript sits beside this file.
+if [ -n "$upgrade" ]; then
+  exec cat "$(dirname "$0")/@TRANSCRIPT_NAME@"
+fi
 case "$last" in
   sync) exit 0 ;;
   outdated)
@@ -168,13 +194,20 @@ exit 2
 def write_stand_in(path: Path) -> None:
     """Write the stand-in `mpm`, which answers with the release of `vendor/mpm.json`.
 
+    The transcript of the upgrade of Terminal goes beside it, as
+    `UPGRADE_TRANSCRIPT_NAME`.
+
     :param path: Where to write the executable script.
     """
     version = json.loads((ROOT / "vendor" / "mpm.json").read_text(encoding="UTF-8"))
+    script = STAND_IN_MPM.replace("@VERSION@", version["version"])
     path.write_text(
-        STAND_IN_MPM.replace("@VERSION@", version["version"]), encoding="UTF-8"
+        script.replace("@TRANSCRIPT_NAME@", UPGRADE_TRANSCRIPT_NAME), encoding="UTF-8"
     )
     path.chmod(0o755)
+    (path.parent / UPGRADE_TRANSCRIPT_NAME).write_text(
+        UPGRADE_TRANSCRIPT, encoding="UTF-8"
+    )
 
 
 def build(work: Path) -> Path:

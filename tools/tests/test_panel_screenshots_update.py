@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from panel_screenshots_update import write_stand_in
+from panel_screenshots_update import UPGRADE_TRANSCRIPT, write_stand_in
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -167,6 +167,19 @@ def test_stand_in_holds_an_upgrade_until_its_gate_opens(
         process.kill()
     assert (process.returncode, stdout) == (0, '{"orchard": {"packages": []}}\n')
     assert Path(upgrade_environment["FAKE_MPM_UPGRADED"]).exists()
+
+
+def test_stand_in_prints_the_transcript_of_an_upgrade_in_terminal(
+    stand_in: Path,
+) -> None:
+    """Print the transcript beside the script for an upgrade with no JSON report.
+
+    Terminal runs that upgrade without the environment of the app.
+    """
+    result = run(
+        stand_in, ("--cooldown", "best-effort", "--npm", "upgrade", "typescript")
+    )
+    assert (result.returncode, result.stdout) == (0, UPGRADE_TRANSCRIPT)
 
 
 def test_stand_in_syncs(stand_in: Path) -> None:

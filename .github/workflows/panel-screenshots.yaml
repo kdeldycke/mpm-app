@@ -16,6 +16,7 @@ name: 📸 Panel screenshots
       - tools/managers-sample.json
       - tools/panel_screenshots_update.py
       - tools/panel_snapshot.swift
+      - tools/terminal_screenshots_update.py
       - tools/upgrade-sample.json
       - vendor/mpm.json
 
@@ -29,7 +30,8 @@ concurrency:
 # stand-in `mpm` that serves `bar-plugin/docs/outdated-sample.json`, `tools/managers-sample.json` and
 # `tools/upgrade-sample.json`, for the settings page and the tutorial of the docs. See tools/panel_screenshots_update.py
 # for the rationale. The job then builds the app and photographs its panel open on the desktop, for the landing page of
-# https://mpm.run/: see tools/desktop_screenshots_update.py.
+# https://mpm.run/: see tools/desktop_screenshots_update.py. Last, it photographs Terminal running an upgrade that the
+# panel started, for the tutorial: see tools/terminal_screenshots_update.py.
 
 # Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
 env:
@@ -72,6 +74,10 @@ jobs:
         timeout-minutes: 10
         run: python3 tools/desktop_screenshots_update.py
 
+      - name: Photograph an upgrade in Terminal
+        timeout-minutes: 10
+        run: python3 tools/terminal_screenshots_update.py
+
       # The full-screen frames the capture saves beside its gates: a closed or
       # misplaced panel has to be seen to be diagnosed.
       - name: Keep the capture evidence
@@ -101,3 +107,4 @@ jobs:
           --add-path 'docs/assets/settings-*.png'
           --add-path 'docs/assets/panel-*.png'
           --add-path 'docs/assets/desktop-*.png'
+          --add-path 'docs/assets/terminal-*.png'

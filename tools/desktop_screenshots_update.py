@@ -183,7 +183,7 @@ def app_running() -> bool:
     )
 
 
-def launch_app() -> None:
+def launch_app(preferences: tuple[str, ...] | None = None) -> None:
     """Launch the app against the sample packages, as the renders of the Settings do.
 
     A runner has no package manager, so the real `mpm` reports hundreds of errors
@@ -194,6 +194,8 @@ def launch_app() -> None:
     so every picture of the app shows one machine. `MPM_APP_BINARY` is how the app
     finds its `mpm`, which a plain `open` cannot hand it.
 
+    :param preferences: The user defaults the app runs with, as arguments.
+        Defaults to the layout of the panel of the renders.
     :raises RuntimeError: When the app is neither running nor launchable.
     """
     if app_running():
@@ -215,8 +217,10 @@ def launch_app() -> None:
         "MPM_APP_BINARY": str(stand_in),
         "FAKE_MPM_OUTDATED": str(panel_screenshots_update.FIXTURE),
     }
+    if preferences is None:
+        preferences = panel_screenshots_update.PREFERENCES
     subprocess.Popen(
-        [str(APP), *panel_screenshots_update.PREFERENCES, *UPDATE_CHECKS_OFF],
+        [str(APP), *preferences, *UPDATE_CHECKS_OFF],
         env=environment,
         start_new_session=True,
     )
