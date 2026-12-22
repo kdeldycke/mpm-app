@@ -222,28 +222,24 @@ Each layout is captured in both system appearances, and the tabs are synchronize
 
 ## Installation
 
-The plugin is one file, [`bar-plugin/bar_plugin.py`](https://github.com/kdeldycke/mpm-app/blob/main/bar-plugin/bar_plugin.py) in this repository. Download it from the `main` branch into the plugin folder of the host, as `meta_package_manager.7h.py`: the `7h` in the name makes the host run it every 7 hours. To update the plugin, run the same commands again.
+The plugin is one file, [`bar-plugin/bar_plugin.py`](https://github.com/kdeldycke/mpm-app/blob/main/bar-plugin/bar_plugin.py) in this repository. The host runs it from its plugin folder, as `meta_package_manager.7h.py`: the `7h` in the name makes the host run it every 7 hours. It comes in two channels:
 
-Where that folder is, and how it is set, differs between the two hosts:
+- *Stable* is the copy attached to each [release of mpm.app](https://github.com/kdeldycke/mpm-app/releases). Its URL always serves the copy of the newest release.
+- *Latest* is the file of the `main` branch.
 
-`````{tab-set}
+To update the plugin, run the same commands again. Where the plugin folder is, and how it is set, differs between the two hosts:
 
-````{tab-item} SwiftBar
+```````{tab-set}
+
+``````{tab-item} SwiftBar
 :sync: swiftbar
 
 SwiftBar has no default plugin folder: it asks for one on first launch, then imports every file it finds there, traversing nested folders and symlinks.
 
-`~/.swiftbar` is the conventional choice:
+`~/.swiftbar` is the conventional choice. SwiftBar's folder picker hides dotted folders, so point the app at it either by typing the path into that picker, or by writing the preference by hand. A running SwiftBar rewrites its preferences from memory when it quits, so that write only sticks while the app is stopped:
 
 ```shell-session
 $ mkdir -p ~/.swiftbar
-$ curl --fail --location --output ~/.swiftbar/meta_package_manager.7h.py https://raw.githubusercontent.com/kdeldycke/mpm-app/main/bar-plugin/bar_plugin.py
-$ chmod +x ~/.swiftbar/meta_package_manager.7h.py
-```
-
-SwiftBar's folder picker hides dotted folders, so point the app at it either by typing the path into that picker, or by writing the preference by hand. A running SwiftBar rewrites its preferences from memory when it quits, so that write only sticks while the app is stopped:
-
-```shell-session
 $ killall SwiftBar
 $ defaults write com.ameba.SwiftBar PluginDirectory -string "${HOME}/.swiftbar"
 $ open -a SwiftBar
@@ -256,25 +252,75 @@ Do not use `~/Library/Application Support/SwiftBar/Plugins`, tempting as the nam
 ```{important}
 `~/.swiftbar` needs SwiftBar `2.1.1` or newer. `2.1.0` introduced packaged `.swiftbar` plugin bundles and recognized them by the folder name, so it took the whole `.swiftbar` root for one bundle and skipped every file inside it as *not a regular file* ([swiftbar/SwiftBar#508](https://github.com/swiftbar/SwiftBar/issues/508)).
 ```
+
+Then install the plugin:
+
+`````{tab-set}
+:sync-group: channel
+
+````{tab-item} Stable
+:sync: stable
+
+SwiftBar downloads the copy of the newest release into its plugin folder, and makes it executable:
+
+```shell-session
+$ open "swiftbar://addplugin?src=https://github.com/kdeldycke/mpm-app/releases/latest/download/meta_package_manager.7h.py"
+```
 ````
 
-````{tab-item} Xbar
+````{tab-item} Latest
+:sync: latest
+
+```shell-session
+$ curl --fail --location --output ~/.swiftbar/meta_package_manager.7h.py https://raw.githubusercontent.com/kdeldycke/mpm-app/main/bar-plugin/bar_plugin.py
+$ chmod +x ~/.swiftbar/meta_package_manager.7h.py
+```
+````
+
+`````
+``````
+
+``````{tab-item} Xbar
 :sync: xbar
 
-Xbar's plugin folder is fixed at `~/Library/Application Support/xbar/plugins`:
+Xbar's plugin folder is fixed at `~/Library/Application Support/xbar/plugins`.
+
+`````{tab-set}
+:sync-group: channel
+
+````{tab-item} Stable
+:sync: stable
+
+```shell-session
+$ curl --fail --location --output "${HOME}/Library/Application Support/xbar/plugins/meta_package_manager.7h.py" https://github.com/kdeldycke/mpm-app/releases/latest/download/meta_package_manager.7h.py
+$ chmod +x "${HOME}/Library/Application Support/xbar/plugins/meta_package_manager.7h.py"
+```
+````
+
+````{tab-item} Latest
+:sync: latest
 
 ```shell-session
 $ curl --fail --location --output "${HOME}/Library/Application Support/xbar/plugins/meta_package_manager.7h.py" https://raw.githubusercontent.com/kdeldycke/mpm-app/main/bar-plugin/bar_plugin.py
 $ chmod +x "${HOME}/Library/Application Support/xbar/plugins/meta_package_manager.7h.py"
 ```
-
-A copy is also [published on the Xbar website](https://xbarapp.com/docs/plugins/Dev/meta_package_manager.7h.py.html) and in its [plugin repository](https://github.com/matryer/xbar-plugins/blob/master/Dev/meta_package_manager.7h.py), so it can be installed from Xbar's own plugin browser. That copy is refreshed by hand, as the [release process](#release-process) below says, so it lags behind the download above.
 ````
 
 `````
 
+A copy is also [published on the Xbar website](https://xbarapp.com/docs/plugins/Dev/meta_package_manager.7h.py.html) and in its [plugin repository](https://github.com/matryer/xbar-plugins/blob/master/Dev/meta_package_manager.7h.py), from which the plugin browsers of Xbar and SwiftBar install it. That copy is refreshed by hand, as the [release process](#release-process) below says. It is still `8.0.2`, which since mpm `8.4.0` shows only a notice that the plugin moved.
+``````
+
+```````
+
+The provenance of the stable copy is attested, so you can verify that the release workflow of this repository built a downloaded copy:
+
+```shell-session
+$ gh attestation verify meta_package_manager.7h.py --repo kdeldycke/mpm-app
+```
+
 ```{note}
-Meta Package Manager `8.3.1` and older ship the previous copy of this plugin, at the path that `mpm --bar-plugin-path` prints. That copy is deprecated: replace a symlink to it with the download above.
+Meta Package Manager `8.3.1` and older ship the previous copy of this plugin, at the path that `mpm --bar-plugin-path` prints. That copy is deprecated: replace a symlink to it with one of the downloads above.
 ```
 
 ## Which `mpm` the plugin runs
