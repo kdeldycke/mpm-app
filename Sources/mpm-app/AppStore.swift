@@ -197,7 +197,8 @@ final class AppStore {
 
     /// Runs an upgrade in a new Terminal window, through a `.command` file
     /// that Terminal opens. No Automation permission is needed, unlike a
-    /// script that drives Terminal. The file deletes itself when it starts.
+    /// script that drives Terminal. The file deletes itself and its folder
+    /// when it starts.
     ///
     /// A marker file stands for the running upgrade: the app creates it, and
     /// the script deletes it once mpm exits, or when its window closes. The
@@ -214,12 +215,16 @@ final class AppStore {
         let id = UUID().uuidString
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent("mpm-upgrade-\(id).running")
         let removeMarker = "rm -f -- \(Self.shellQuoted(marker.path))"
-        // The script waits for a key before it ends: a Terminal profile set to
-        // close the window when the shell exits cleanly would otherwise take
-        // the output away as soon as mpm succeeds.
+        // Terminal prints its login banner, a prompt and the path of the script
+        // before the script runs: `clear` starts the window on the command of
+        // the upgrade. The script waits for a key before it ends: a Terminal
+        // profile set to close the window when the shell exits cleanly would
+        // otherwise take the output away as soon as mpm succeeds.
         let script = """
         #!/bin/zsh
         rm -f -- "$0"
+        rmdir -- "${0:h}" 2>/dev/null
+        clear
         trap \(Self.shellQuoted(removeMarker)) EXIT HUP INT TERM
         print -r -- \(Self.shellQuoted("$ " + MPMService.displayCommand(arguments)))
         \(command)
@@ -231,8 +236,12 @@ final class AppStore {
         exit $exit_code
 
         """
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mpm-upgrade-\(id).command")
+        // Terminal shows the name of the script in its title: a folder of its
+        // own keeps that name the same for each upgrade.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mpm-upgrade-\(id)")
+        let url = folder.appendingPathComponent("mpm-upgrade.command")
         do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try script.write(to: url, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
             FileManager.default.createFile(atPath: marker.path, contents: nil)

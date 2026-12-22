@@ -8,6 +8,7 @@
 - Add a *Download and install updates automatically* setting, off by default, which installs a new version of the app when it quits.
 - Show a new version of the app at the top of the panel, as a tinted row like an outdated package, until you install or skip it, even after *Remind Me Later* or a relaunch.
 - Draw the console of an upgrade like a terminal, on light gray or on black, and its report like the rows of the package list.
+- Start the Terminal window of an upgrade on its command, without the login banner and the path of its script.
 - Move the *Managers* section to the top of the Settings, and *Updates* just above *Diagnostics*.
 
 ## [`0.3.2` (2026-12-22)](https://github.com/kdeldycke/mpm-app/compare/v0.3.1...v0.3.2)
