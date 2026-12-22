@@ -4,6 +4,23 @@
   <channel>
     <title>mpm</title>
     <item>
+      <title>0.3.0</title>
+      <pubDate>Tue, 22 Dec 2026 05:08:10 +0000</pubDate>
+      <sparkle:version>98</sparkle:version>
+      <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown">- **Breaking:** Rename the bundle ID of the app from `com.deldycke.mpm` to `run.mpm.app`, which moves its settings to a new defaults domain. To keep the settings of `0.2.0` or older, quit the app, run `defaults export com.deldycke.mpm - | defaults import run.mpm.app -`, open it again, and check its *Launch at login* switch.
+- Sign the app with a Developer ID certificate and have Apple notarize it, so that macOS opens a downloaded copy without the *Open Anyway* steps.
+- Add a search field at the top of the panel, which shows only the packages whose name, ID or manager holds each typed word.
+- Show the app icon beside the versions of mpm.app and mpm in the Diagnostics section of the settings.
+- Move the Settings button from the top of the panel to its footer, beside the Quit button.
+- Remove the line above the *Upgrade all* row of each manager when the panel groups packages by manager.
+- License the app, the GNOME Shell extension and the SwiftBar and Xbar plugin under `AGPL-3.0-or-later`, in place of `GPL-2.0-or-later` for the last two.
+
+**Full changelog**: [`v0.2.0...v0.3.0`](https://github.com/kdeldycke/mpm-app/compare/v0.2.0...v0.3.0)</description>
+      <enclosure url="https://github.com/kdeldycke/mpm-app/releases/download/v0.3.0/mpm-0.3.0.dmg" length="24827648" type="application/octet-stream" sparkle:edSignature="4xHKNbt4GoSxLanGZ/Os3V6QYn22bmd6yGduKTxteosOwaXBX0bFhAh2MsdjnAVSoHC+iBo8/sjjjbH1Qd2jCw==" />
+    </item>
+    <item>
       <title>0.2.0</title>
       <pubDate>Tue, 15 Dec 2026 02:16:08 +0000</pubDate>
       <sparkle:version>79</sparkle:version>
