@@ -82,7 +82,9 @@ A release follows the changelog, the way repomatic releases a Python package:
 6. Once that pull request lands and mpm.run serves the new feed, a macOS job installs the release before from its disk image, and lets it update itself to the new release through Sparkle, the way each installed copy does: see `.github/workflows/update-test.yaml`.
 7. The *Changelog & versions* run that follows lands the availability note it writes, so the release needs no hand merge after the pull request of step 3.
 
-`.github/workflows/release-app.yaml` runs steps 4 to 6, and the job appended to `.github/workflows/changelog.yaml` runs step 7. It replaces the release workflow of repomatic, which builds a Python wheel and publishes it to PyPI.
+`.github/workflows/release-app.yaml` runs steps 4 to 6, and the job appended to `.github/workflows/changelog.yaml` runs step 7.
+
+A macOS job can end cancelled with `The job was not acquired by Runner of type hosted even after multiple attempts`, when GitHub runs short of macOS runners. Re-run the failed jobs of the run: the tag, the release and the cask pull request skip what an earlier attempt already made, so the release goes on from where it stopped. It replaces the release workflow of repomatic, which builds a Python wheel and publishes it to PyPI.
 
 The private key of Sparkle is the `SPARKLE_ED_PRIVATE_KEY` secret of the repository, which only the `bump-cask` job reads. Its public half is `SPARKLE_PUBLIC_ED_KEY` in `tools/package.sh`, which every bundle carries. A copy of the app installs only an update that this key signed, so keep a backup of it: without the key, no update reaches a copy already installed.
 
