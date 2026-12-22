@@ -1,0 +1,81 @@
+---
+name: 🔄 Update test
+"on":
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release to update to, like 0.3.1. The release before it is the one installed.
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        description: The release to update to. The release before it is the one installed.
+        required: true
+        type: string
+
+permissions: {}
+
+# Installs the release before `version` from its published disk image, and lets that copy update itself to `version`
+# through the live feed of mpm.run, the way each installed copy does: tools/sparkle_update.py answers the windows of
+# Sparkle like a user. release-app.yaml calls it once the cask pull request landed the feed.
+
+# Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
+env:
+  NPM_CONFIG_MIN_RELEASE_AGE: 7
+  UV_EXCLUDE_NEWER: "1 week"
+
+jobs:
+
+  # This workflow is owned by this repository: repomatic does not manage this file name.
+  update:
+    name: Update the release before to v${{ inputs.version }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Waits for the feed to list the version, since the docs workflow deploys it after the cask pull request lands.
+      - name: Install the release before, and update it through Sparkle
+        timeout-minutes: 45
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUNBUFFERED: "1"
+          VERSION: ${{ inputs.version }}
+        run: python3 tools/sparkle_update.py "${VERSION}"
+      - name: Check the updated app
+        timeout-minutes: 5
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          plist=/Applications/mpm.app/Contents/Info.plist
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${plist}")" = "${VERSION}"
+          codesign --verify --strict --verbose=2 /Applications/mpm.app
+          codesign --display --verbose=2 /Applications/mpm.app 2> "${RUNNER_TEMP}/codesign.txt"
+          grep --quiet '^Authority=Developer ID Application: ' "${RUNNER_TEMP}/codesign.txt"
+          xcrun stapler validate /Applications/mpm.app
+          pgrep -f /Applications/mpm.app/Contents/MacOS/mpm-app
+          /Applications/mpm.app/Contents/MacOS/mpm-app --status | tee "${RUNNER_TEMP}/status.txt"
+          grep --quiet "^app version: ${VERSION}$" "${RUNNER_TEMP}/status.txt"
+      - name: Collect the evidence
+        if: always()
+        timeout-minutes: 10
+        run: |
+          evidence="${RUNNER_TEMP}/evidence"
+          mkdir -p "${evidence}"
+          /usr/bin/log show --last 60m --style compact --info --predicate \
+            'subsystem == "org.sparkle-project.Sparkle" OR process == "Autoupdate" OR process == "Updater"' \
+            > "${evidence}/sparkle.log" 2>&1 || true
+          grep 'org.sparkle-project.Sparkle:Sparkle\]' "${evidence}/sparkle.log" || true
+          screencapture -x "${evidence}/99-end.png" || true
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-test-evidence-${{ inputs.version }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: ignore
