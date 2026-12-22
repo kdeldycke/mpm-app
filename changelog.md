@@ -5,6 +5,8 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- Attach the SwiftBar and Xbar plugin to each release, as an attested `meta_package_manager.7h.py`.
+
 ## [`0.3.1` (2026-12-22)](https://github.com/kdeldycke/mpm-app/compare/v0.3.0...v0.3.1)
 
 > [!NOTE]

@@ -23,9 +23,10 @@ concurrency:
 # Releases mpm.app the way repomatic releases a Python package, with the steps that fit an app. The prepare-release
 # pull request of changelog.yaml freezes the changelog and the versions in a `[changelog] Release vX.Y.Z` commit. Once
 # that commit lands on `main`, this workflow builds the app of that commit, tags it, publishes the GitHub release with
-# `mpm-<version>.dmg`, the packed GNOME Shell extension and the notes of its changelog section, then opens the pull
-# request that points the cask and the update feed at the release, checks the release against it, and merges it. Last,
-# it installs the release before and lets it update itself to the new one through the live feed.
+# `mpm-<version>.dmg`, the SwiftBar and Xbar plugin, the packed GNOME Shell extension when its version is new, and the
+# notes of its changelog section. It then opens the pull request that points the cask and the update feed at the
+# release, checks the release against it, and merges it. Last, it installs the release before and lets it update itself
+# to the new one through the live feed.
 # repomatic's own release.yaml builds a wheel and publishes to PyPI instead, which an app has no use for.
 
 # Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
@@ -189,6 +190,43 @@ jobs:
           path: ${{ runner.temp }}/${{ steps.asset.outputs.asset }}
           if-no-files-found: error
 
+  # The SwiftBar and Xbar plugin is one file, attached to each release under the name that sets its refresh interval:
+  # `releases/latest/download/meta_package_manager.7h.py` then serves the copy of the newest release. Its version stays
+  # at 9.0.0 while its file changes, so each release carries it, unlike the extension zip.
+  pack-bar-plugin:
+    name: 🧩 Attest the SwiftBar and Xbar plugin of v${{ matrix.current_version }}
+    needs: metadata
+    if: needs.metadata.outputs.release_commits_matrix
+    strategy:
+      matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      # `id-token` signs the attestation of the plugin with the identity of this workflow, and `attestations` stores it.
+      attestations: write
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      - name: Name the plugin after its refresh interval
+        run: cp bar-plugin/bar_plugin.py "$RUNNER_TEMP/meta_package_manager.7h.py"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/meta_package_manager.7h.py
+      # The command the plugin page gives users, run before the file leaves the runner.
+      - name: Verify the attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh attestation verify "$RUNNER_TEMP/meta_package_manager.7h.py" --repo "${GITHUB_REPOSITORY}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mpm-bar-plugin-${{ matrix.current_version }}
+          path: ${{ runner.temp }}/meta_package_manager.7h.py
+          if-no-files-found: error
+
   create-tag:
     name: 📌 Tag v${{ matrix.current_version }}
     needs: [metadata, build]
@@ -221,7 +259,7 @@ jobs:
 
   create-release:
     name: 🐙 Publish v${{ matrix.current_version }}
-    needs: [metadata, create-tag, pack-gnome-extension]
+    needs: [metadata, create-tag, pack-bar-plugin, pack-gnome-extension]
     strategy:
       matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
     runs-on: ubuntu-26.04
@@ -244,6 +282,10 @@ jobs:
         with:
           name: mpm-gnome-shell-extension-${{ matrix.current_version }}
           path: extension
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mpm-bar-plugin-${{ matrix.current_version }}
+          path: bar-plugin-asset
       # The disk image keeps the name of the artifact, which names its version, so a folder of downloads holds one
       # file per release instead of `mpm.dmg`, `mpm (1).dmg`. The cask reads the same name. The extension zip, named
       # after its own version, comes with the first release of that version only. A release that already exists is
@@ -261,7 +303,7 @@ jobs:
           fi
           mkdir dist
           mv downloaded/* "dist/mpm-${VERSION}.dmg"
-          assets=("dist/mpm-${VERSION}.dmg")
+          assets=("dist/mpm-${VERSION}.dmg" bar-plugin-asset/meta_package_manager.7h.py)
           if [ "${ATTACH}" = "true" ]; then
             assets+=("extension/${ASSET}")
           fi
