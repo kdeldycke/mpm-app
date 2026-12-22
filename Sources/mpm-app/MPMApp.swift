@@ -1,5 +1,6 @@
 import AppKit
 import MPMKit
+import ServiceManagement
 import SwiftUI
 
 /// UserDefaults keys shared between views and the store.
@@ -9,6 +10,9 @@ enum PrefKey {
     /// Comma-separated ids of the manager sections unfolded in grouped mode.
     static let expandedManagers = "expandedManagers"
     static let groupByManager = "groupByManager"
+    /// Whether a launch applied the default of *Launch at login*: see
+    /// `LaunchAtLoginDefault`.
+    static let launchAtLoginDefaulted = "launchAtLoginDefaulted"
     /// Comma-separated ids of the managers whose switch differs from the
     /// default policy.
     static let managerExceptions = "managerExceptions"
@@ -94,6 +98,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Accessory even when launched bare via `swift run` (no Info.plist).
         NSApp.setActivationPolicy(.accessory)
+        applyLaunchAtLoginDefault()
+    }
+
+    /// Registers the app as a login item at its first launch from an
+    /// Applications folder: see `LaunchAtLoginDefault`.
+    private func applyLaunchAtLoginDefault() {
+        let defaults = UserDefaults.standard
+        guard LaunchAtLoginDefault.shouldApply(
+            applied: defaults.bool(forKey: PrefKey.launchAtLoginDefaulted),
+            bundlePath: Bundle.main.bundlePath,
+            home: NSHomeDirectory()
+        ) else {
+            return
+        }
+        // A login item that the user already turned on, or that waits for
+        // their approval in System Settings, stays as it is.
+        if SMAppService.mainApp.status == .notRegistered {
+            try? SMAppService.mainApp.register()
+        }
+        defaults.set(true, forKey: PrefKey.launchAtLoginDefaulted)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

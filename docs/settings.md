@@ -58,7 +58,7 @@ To run one upgrade the other way, hold Option while you click it.
 
 ## System
 
-*Launch at login* starts the app when you log in.
+*Launch at login* starts the app when you log in. It is on by default: the app turns it on at its first launch from the Applications folder.
 
 ## Updates
 
