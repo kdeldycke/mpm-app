@@ -1,0 +1,19 @@
+{
+  "npm": {
+    "id": "npm",
+    "name": "Node npm",
+    "packages": [
+      {
+        "id": "typescript",
+        "name": null,
+        "from_version": "5.9.2",
+        "to_version": "5.9.3",
+        "status": "upgraded",
+        "released": null,
+        "eligible": null
+      }
+    ],
+    "errors": []
+  }
+}
+

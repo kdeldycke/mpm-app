@@ -1,5 +1,6 @@
 // Renders the Settings of mpm.app to a PNG file for the documentation, or its
-// menu bar panel for a local look at a change of the panel.
+// menu bar panel: with the update row of the app, or during and after the
+// upgrade of a package, for the tutorial.
 //
 // tools/panel_screenshots_update.py compiles this file with the sources of the
 // app into one module, then runs it once per picture. The real panel cannot be
@@ -7,6 +8,11 @@
 // synthetic click. So this hosts the real PanelView or SettingsView of a real
 // AppStore in an offscreen window, against the stand-in `mpm` that
 // MPM_APP_BINARY names.
+//
+// An upgrade runs for real: the store calls the stand-in, which answers with a
+// recorded report. The stand-in waits for the file that FAKE_MPM_GATE names
+// before it answers, so the picture of a running upgrade is drawn while the
+// stand-in waits, and the gate opens after the draw.
 //
 // To probe how the real `MenuBarExtraWindow` behaves, like how it resizes, a
 // process can open its own panel through private AppKit API: read `_statusItem`
@@ -17,10 +23,26 @@
 // once, and the footer of the panel is re-dated before the draw (see
 // FOOTER_AGE).
 //
-// Arguments: <output PNG> <light|dark> <panel|settings> [-prefKey value ...]
+// Arguments: <output PNG> <light|dark> <view> [-prefKey value ...], where the
+// view is one of VIEWS.
 
 import AppKit
 import SwiftUI
+
+/// The views that a picture can draw.
+let VIEWS = ["panel", "panel-update", "panel-upgrade-running", "panel-upgrade-done", "settings"]
+
+/// The update that the update row of the panel offers.
+///
+/// A fixed version, so that the picture changes with the row and not with each
+/// release of the app.
+let OFFERED_UPDATE = PendingUpdate(version: "1.0.0", build: "1")
+
+/// The manager and the package that the pictures of an upgrade upgrade: the
+/// outdated fixture lists the package, and the recorded report of the stand-in
+/// `mpm` names it.
+let UPGRADED_MANAGER = "npm"
+let UPGRADED_PACKAGE = "typescript"
 
 /// Seconds the last check is made to look old before the panel is drawn.
 ///
@@ -63,11 +85,13 @@ func runLoop(for timeout: TimeInterval, until done: () -> Bool) -> Bool {
     return true
 }
 
-/// Hosts the panel in `window`, at the size the panel asks for.
+/// Hosts the panel in `window`, at the size the panel asks for. The panel shows
+/// the update row of `updater`, when it has one.
 @MainActor
-func hostPanel(store: AppStore, in window: NSWindow) -> NSViewController {
+func hostPanel(store: AppStore, updater: AppUpdater?, in window: NSWindow) -> NSViewController {
     let root = PanelView()
         .environment(store)
+        .environment(updater)
         .background(Color(nsColor: .windowBackgroundColor))
     let controller = NSHostingController(rootView: root)
     let hosting = controller.view
@@ -201,16 +225,47 @@ func writePNG(of view: NSView, to output: URL) -> Int32 {
     return 0
 }
 
+/// Upgrades UPGRADED_PACKAGE from the panel, then waits until the upgrade runs,
+/// or until it ended and the check that follows it ended too.
+///
+/// - Parameters:
+///   - gate: The file that lets the stand-in `mpm` answer.
+///   - finished: Whether to wait for the end of the upgrade. The gate opens
+///     first then, so the stand-in answers at once.
+@MainActor
+func upgrade(store: AppStore, gate: String, finished: Bool) -> Bool {
+    guard let manager = store.snapshot?.managers.first(where: { $0.id == UPGRADED_MANAGER }),
+        let package = manager.packages.first(where: { $0.id == UPGRADED_PACKAGE })
+    else {
+        print("the snapshot lists no \(UPGRADED_PACKAGE) of \(UPGRADED_MANAGER)")
+        return false
+    }
+    if finished {
+        FileManager.default.createFile(atPath: gate, contents: nil)
+    }
+    store.upgradePackage(package, manager: manager)
+    guard finished else {
+        return runLoop(for: 30) { store.activeJob?.isRunning == true }
+    }
+    // The check after the upgrade ends with a snapshot that lists the package
+    // no more.
+    return runLoop(for: 90) {
+        let listed = store.snapshot?.managers.contains { $0.packages.contains { $0.id == UPGRADED_PACKAGE } }
+        return store.activeJob?.isRunning == false && !store.isRefreshing && listed == false
+    }
+}
+
 @MainActor
 func render() -> Int32 {
     let arguments = CommandLine.arguments
     let appearances: [String: NSAppearance.Name] = ["light": .aqua, "dark": .darkAqua]
     guard arguments.count >= 4, let appearanceName = appearances[arguments[2]],
-        ["panel", "settings"].contains(arguments[3])
+        VIEWS.contains(arguments[3])
     else {
-        print("usage: panel-snapshot <output PNG> <light|dark> <panel|settings> [-prefKey value ...]")
+        print("usage: panel-snapshot <output PNG> <light|dark> <\(VIEWS.joined(separator: "|"))> [-prefKey value ...]")
         return 2
     }
+    let view = arguments[3]
     let output = URL(fileURLWithPath: arguments[1])
 
     let app = NSApplication.shared
@@ -247,17 +302,37 @@ func render() -> Int32 {
         defer: false
     )
     window.appearance = NSAppearance(named: appearanceName)
-    let controller: NSViewController?
-    if arguments[3] == "panel" {
-        store.pinSnapshotDate(Date().addingTimeInterval(-FOOTER_AGE))
-        controller = hostPanel(store: store, in: window)
-    } else {
-        controller = hostSettings(store: store, in: window)
+    if view == "settings" {
+        guard let controller = hostSettings(store: store, in: window) else {
+            return 1
+        }
+        return writePNG(of: controller.view, to: output)
     }
-    guard let controller else {
-        return 1
+
+    var updater: AppUpdater?
+    if view == "panel-update" {
+        updater = AppUpdater(store: store)
+        updater?.showPendingUpdateWithoutSparkle(OFFERED_UPDATE)
     }
-    return writePNG(of: controller.view, to: output)
+    let gate = ProcessInfo.processInfo.environment["FAKE_MPM_GATE"] ?? ""
+    if view.hasPrefix("panel-upgrade-") {
+        guard !gate.isEmpty else {
+            print("FAKE_MPM_GATE names no gate file for the stand-in mpm")
+            return 2
+        }
+        guard upgrade(store: store, gate: gate, finished: view == "panel-upgrade-done") else {
+            print("the upgrade did not reach the stage of \(view)")
+            return 1
+        }
+    }
+    store.pinSnapshotDate(Date().addingTimeInterval(-FOOTER_AGE))
+    let controller = hostPanel(store: store, updater: updater, in: window)
+    let status = writePNG(of: controller.view, to: output)
+    // Lets a stand-in that still waits answer and exit.
+    if !gate.isEmpty {
+        FileManager.default.createFile(atPath: gate, contents: nil)
+    }
+    return status
 }
 
 exit(MainActor.assumeIsolated { render() })

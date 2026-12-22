@@ -175,6 +175,16 @@ final class AppUpdater {
         automaticallyChecksForUpdates = true
         allowsAutomaticUpdates = true
     }
+
+    /// Shows the update row of the panel in a build without Sparkle, as a
+    /// release shows it while an update waits.
+    ///
+    /// The renderers of `tools/` call it to draw the panel of the tutorial.
+    /// Its *Update…* button does nothing in such a build.
+    func showPendingUpdateWithoutSparkle(_ update: PendingUpdate) {
+        isAvailable = true
+        pendingUpdate = update
+    }
     #endif
 
     /// Checks the feed now and shows the result, or brings the alert of an

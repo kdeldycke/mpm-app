@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Render the Settings of mpm.app into the pictures of the docs.
+"""Render the Settings and the panel of mpm.app into the pictures of the docs.
 
 Writes `docs/assets/settings-{light,dark}.png`, which the settings page of the
-documentation shows.
+documentation shows, and the pictures of the panel that the tutorial shows: the
+update row of the app, then the upgrade of a package while it runs and once it
+ended (see `RENDERS`).
 
 Opening a window of the app takes a real click or an accessibility press on the
 status item, since SwiftUI ignores a synthetic click:
@@ -16,10 +18,11 @@ That stand-in serves `bar-plugin/docs/outdated-sample.json`, the packages of the
 SwiftBar captures, and the managers of that machine, from
 `tools/managers-sample.json`, which the Settings list.
 
-The renderer also draws the `PanelView`, which no picture of the docs shows. To
-look at a change of the panel without a privacy prompt, set `RENDERS` to
-`(("panel", "panel", PREFERENCES),)` and `ASSETS` to a scratch folder, then call
-`main`.
+For the upgrade, the store of the app calls the stand-in, which answers with a
+recorded report and lists the package no more afterwards. To look at a change of
+the panel without a privacy prompt, set `ASSETS` to a scratch folder, then call
+`main`. For the plain panel, set `RENDERS` to `(("panel", "panel",
+PREFERENCES),)`.
 
 Locally, run it with the `SDKROOT` that the Swift build of this machine needs.
 
@@ -70,8 +73,40 @@ The app reads these as arguments, like any user default. The photographs of
 SETTINGS_STEM = "settings"
 """Name of the pictures of the Settings, which show the default values."""
 
-RENDERS = (("settings", SETTINGS_STEM, ()),)
-"""The view each picture draws, its name, and the user defaults it runs with."""
+FOLDED = ("-groupByManager", "YES", "-tableRendering", "YES", "-expandedManagers", "")
+"""Layout of the panel under the update row: every group folded, so the row
+stands out."""
+
+UPGRADING = (
+    "-groupByManager",
+    "YES",
+    "-tableRendering",
+    "YES",
+    "-expandedManagers",
+    "npm",
+)
+"""Layout of the panel during and after the upgrade: the group of the upgraded
+package unfolded, so the list shows it before the upgrade and lacks it after."""
+
+RENDERS = (
+    ("settings", SETTINGS_STEM, ()),
+    ("panel-update", "panel-update", FOLDED),
+    ("panel-upgrade-running", "panel-upgrade-running", UPGRADING),
+    ("panel-upgrade-done", "panel-upgrade-done", UPGRADING),
+)
+"""The view each picture draws, its name, and the user defaults it runs with.
+
+The panel pictures illustrate the tutorial of the docs. `tools/panel_snapshot.swift`
+lists the views.
+"""
+
+UPGRADE_REPORT = ROOT / "tools" / "upgrade-sample.json"
+"""What the stand-in `mpm` answers to the upgrade of the panel: the report of a
+real `mpm --npm upgrade typescript` from mpm `8.3.1`, with the version that
+`FIXTURE` offers in place of the newest one."""
+
+UPGRADED = ("npm", "typescript")
+"""The manager and the package that the upgrade of the pictures upgrades."""
 
 STAND_IN = Path("Applications", "mpm.app", "Contents", "Resources", "mpm-arm64.bin")
 """Where the stand-in `mpm` sits in each scratch home.
@@ -83,6 +118,8 @@ write the path from `~`, so the picture reads the same from run to run.
 STAND_IN_MPM = """#!/bin/sh
 # Stand-in mpm: answers the calls the app makes, from captured outputs.
 last=""
+upgrade=""
+json=""
 for arg in "$@"; do
   case "$arg" in
     --version) echo "mpm, version @VERSION@"; exit 0 ;;
@@ -93,12 +130,34 @@ for arg in "$@"; do
       echo "debug: Parsing $folder/config.toml with TOML" >&2
       echo "{}"
       exit 0 ;;
+    upgrade) upgrade=1 ;;
+    json) json=1 ;;
   esac
   last="$arg"
 done
+# The upgrade of the panel asks for a JSON report. The gate holds it, for the
+# picture of a running upgrade: a minute at most, so a stand-in that nobody
+# lets go still exits.
+if [ -n "$upgrade" ] && [ -n "$json" ]; then
+  if [ -n "$FAKE_MPM_GATE" ]; then
+    waited=0
+    while [ ! -e "$FAKE_MPM_GATE" ] && [ "$waited" -lt 600 ]; do
+      sleep 0.1
+      waited=$((waited + 1))
+    done
+  fi
+  if [ -n "$FAKE_MPM_UPGRADED" ]; then
+    touch "$FAKE_MPM_UPGRADED"
+  fi
+  exec cat "$FAKE_MPM_UPGRADE_REPORT"
+fi
 case "$last" in
   sync) exit 0 ;;
-  outdated) exec cat "$FAKE_MPM_OUTDATED" ;;
+  outdated)
+    if [ -n "$FAKE_MPM_UPGRADED" ] && [ -e "$FAKE_MPM_UPGRADED" ]; then
+      exec cat "$FAKE_MPM_OUTDATED_AFTER"
+    fi
+    exec cat "$FAKE_MPM_OUTDATED" ;;
   managers) exec cat "$FAKE_MPM_MANAGERS" ;;
 esac
 echo "stand-in mpm: unsupported command: $*" >&2
@@ -155,6 +214,23 @@ def build(work: Path) -> Path:
     return binary
 
 
+def write_outdated_after(path: Path) -> None:
+    """Write `FIXTURE` without the package that the upgrade upgrades.
+
+    The stand-in `mpm` lists this file once the upgrade ran.
+
+    :param path: Where to write the JSON file.
+    """
+    manager_id, package_id = UPGRADED
+    outdated = json.loads(FIXTURE.read_text(encoding="UTF-8"))
+    packages = outdated[manager_id]["packages"]
+    kept = [package for package in packages if package["id"] != package_id]
+    if len(kept) == len(packages):
+        raise SystemExit(f"{FIXTURE} lists no {package_id} of {manager_id}.")
+    outdated[manager_id]["packages"] = kept
+    path.write_text(json.dumps(outdated, indent=2), encoding="UTF-8")
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
@@ -165,21 +241,32 @@ def main() -> int:
                 stand_in = home / STAND_IN
                 stand_in.parent.mkdir(parents=True)
                 write_stand_in(stand_in)
+                outdated_after = home / "outdated-after.json"
+                write_outdated_after(outdated_after)
+                gate = home / "upgrade-gate"
                 environment = {
                     **os.environ,
                     "CFFIXED_USER_HOME": str(home),
                     "MPM_APP_BINARY": str(stand_in),
                     "FAKE_MPM_OUTDATED": str(FIXTURE),
+                    "FAKE_MPM_OUTDATED_AFTER": str(outdated_after),
                     "FAKE_MPM_MANAGERS": str(MANAGERS_FIXTURE),
+                    "FAKE_MPM_UPGRADE_REPORT": str(UPGRADE_REPORT),
+                    "FAKE_MPM_UPGRADED": str(home / "upgraded"),
+                    "FAKE_MPM_GATE": str(gate),
                     "SNAPSHOT_APP_ICON": str(APP_ICON),
                 }
                 target = ASSETS / f"{stem}-{appearance}.png"
-                subprocess.run(
-                    (str(binary), str(target), appearance, view, *preferences),
-                    env=environment,
-                    check=True,
-                    timeout=180,
-                )
+                try:
+                    subprocess.run(
+                        (str(binary), str(target), appearance, view, *preferences),
+                        env=environment,
+                        check=True,
+                        timeout=180,
+                    )
+                finally:
+                    # Lets a stand-in that still waits answer and exit.
+                    gate.touch()
     return 0
 
 

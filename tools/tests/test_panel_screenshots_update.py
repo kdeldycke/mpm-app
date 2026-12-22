@@ -1,8 +1,8 @@
 """Tests of the stand-in `mpm` that `panel_screenshots_update` writes.
 
-The renders of the Settings and the desktop capture run the app against this
-stand-in, so it must answer each call that the app makes. The tests run it under
-`sh`, from a synthetic `vendor/mpm.json`.
+The renders of the Settings and of the panel, and the desktop capture, run the
+app against this stand-in, so it must answer each call that the app makes. The
+tests run it under `sh`, from a synthetic `vendor/mpm.json`.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import json
 import os
 import stat
 import subprocess
+from pathlib import Path
 
 import pytest
 from panel_screenshots_update import write_stand_in
@@ -18,7 +19,6 @@ from panel_screenshots_update import write_stand_in
 TYPE_CHECKING = False
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
-    from pathlib import Path
 
 VERSION = "1.2.3"
 """Version of mpm in the synthetic `vendor/mpm.json`."""
@@ -47,6 +47,30 @@ def listings(tmp_path: Path) -> dict[str, Path]:
     paths["outdated"].write_text('{"apple": "1.2.3"}\n', encoding="UTF-8")
     paths["managers"].write_text('{"pear": "4.5.6"}\n', encoding="UTF-8")
     return paths
+
+
+@pytest.fixture
+def upgrade_environment(tmp_path: Path, listings: dict[str, Path]) -> dict[str, str]:
+    """Name the report, the later listing, the marker and the gate of an upgrade.
+
+    Only the report and the later listing exist.
+    """
+    report = tmp_path / "report.json"
+    report.write_text('{"orchard": {"packages": []}}\n', encoding="UTF-8")
+    after = tmp_path / "outdated-after.json"
+    after.write_text('{"apple": "1.2.4"}\n', encoding="UTF-8")
+    return {
+        "FAKE_MPM_OUTDATED": str(listings["outdated"]),
+        "FAKE_MPM_MANAGERS": str(listings["managers"]),
+        "FAKE_MPM_OUTDATED_AFTER": str(after),
+        "FAKE_MPM_UPGRADE_REPORT": str(report),
+        "FAKE_MPM_UPGRADED": str(tmp_path / "upgraded"),
+        "FAKE_MPM_GATE": str(tmp_path / "gate"),
+    }
+
+
+UPGRADE = ("--table-format", "json", "--no-color", "--npm", "upgrade", "typescript")
+"""The arguments of the upgrade of a package from the panel."""
 
 
 def run(
@@ -104,6 +128,45 @@ def test_stand_in_prints_the_listing_of_its_command(
     )
     assert result.returncode == 0
     assert result.stdout == listings[command].read_text(encoding="UTF-8")
+
+
+def test_stand_in_reports_an_upgrade_then_lists_the_packages_left(
+    stand_in: Path, upgrade_environment: dict[str, str]
+) -> None:
+    """Report an upgrade once its gate is open, then list the packages left.
+
+    The listing comes from `FAKE_MPM_OUTDATED_AFTER` in place of `FAKE_MPM_OUTDATED`.
+    """
+    before = run(stand_in, ("outdated",), upgrade_environment)
+    assert before.stdout == '{"apple": "1.2.3"}\n'
+    Path(upgrade_environment["FAKE_MPM_GATE"]).touch()
+    result = run(stand_in, UPGRADE, upgrade_environment)
+    assert (result.returncode, result.stdout) == (0, '{"orchard": {"packages": []}}\n')
+    after = run(stand_in, ("outdated",), upgrade_environment)
+    assert after.stdout == '{"apple": "1.2.4"}\n'
+
+
+def test_stand_in_holds_an_upgrade_until_its_gate_opens(
+    stand_in: Path, upgrade_environment: dict[str, str]
+) -> None:
+    """Answer an upgrade only once the file of `FAKE_MPM_GATE` exists."""
+    process = subprocess.Popen(
+        ["sh", str(stand_in), *UPGRADE],
+        stdout=subprocess.PIPE,
+        encoding="UTF-8",
+        env={**os.environ, **upgrade_environment},
+        text=True,
+    )
+    try:
+        with pytest.raises(subprocess.TimeoutExpired):
+            process.wait(timeout=1)
+        assert not Path(upgrade_environment["FAKE_MPM_UPGRADED"]).exists()
+        Path(upgrade_environment["FAKE_MPM_GATE"]).touch()
+        stdout, _ = process.communicate(timeout=10)
+    finally:
+        process.kill()
+    assert (process.returncode, stdout) == (0, '{"orchard": {"packages": []}}\n')
+    assert Path(upgrade_environment["FAKE_MPM_UPGRADED"]).exists()
 
 
 def test_stand_in_syncs(stand_in: Path) -> None:
