@@ -1,5 +1,10 @@
 # Changelog
 
+## [`0.3.2.dev0` (unreleased)](https://github.com/kdeldycke/mpm-app/compare/v0.3.1...main)
+
+> [!WARNING]
+> This version is **not released yet** and is under active development.
+
 ## [`0.3.1` (2026-12-22)](https://github.com/kdeldycke/mpm-app/compare/v0.3.0...v0.3.1)
 
 - Turn *Launch at login* on by default, at the first launch of the app from the Applications folder.
