@@ -7,6 +7,7 @@
 
 - Attach the SwiftBar and Xbar plugin to each release, as an attested `meta_package_manager.7h.py`.
 - Attest the disk image of each release, so that `gh attestation verify` proves that the release workflow built it.
+- Fix *Launch at login*, which `0.3.1` did not turn on at its first launch.
 
 ## [`0.3.1` (2026-12-22)](https://github.com/kdeldycke/mpm-app/compare/v0.3.0...v0.3.1)
 

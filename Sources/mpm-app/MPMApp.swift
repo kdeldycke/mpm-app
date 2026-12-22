@@ -1,5 +1,6 @@
 import AppKit
 import MPMKit
+import OSLog
 import ServiceManagement
 import SwiftUI
 
@@ -112,13 +113,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) else {
             return
         }
+        let service = SMAppService.mainApp
         // A login item that the user already turned on, or that waits for
-        // their approval in System Settings, stays as it is.
-        if SMAppService.mainApp.status == .notRegistered {
-            try? SMAppService.mainApp.register()
+        // their approval in System Settings, stays as it is. On macOS 27.3, an
+        // app never registered reads `.notFound`, not `.notRegistered`.
+        if service.status != .enabled, service.status != .requiresApproval {
+            do {
+                try service.register()
+            } catch {
+                Self.log.error("Cannot turn on Launch at login: \(error.localizedDescription, privacy: .public)")
+            }
         }
-        defaults.set(true, forKey: PrefKey.launchAtLoginDefaulted)
+        // The default counts as applied once the service took it: a failed
+        // registration tries again at the next launch.
+        let status = service.status
+        Self.log.info("Launch at login status after the default: \(status.rawValue, privacy: .public)")
+        if status == .enabled || status == .requiresApproval {
+            defaults.set(true, forKey: PrefKey.launchAtLoginDefaulted)
+        }
     }
+
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "mpm-app", category: "launch-at-login")
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
