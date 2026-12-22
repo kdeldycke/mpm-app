@@ -54,6 +54,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            managersSection
             Section("Refresh") {
                 Stepper(value: $refreshIntervalHours, in: 1...48, step: 1) {
                     Text("Check every \(Int(refreshIntervalHours)) hours")
@@ -103,7 +104,6 @@ struct SettingsView: View {
             if let updater, updater.isAvailable {
                 updatesSection(updater)
             }
-            managersSection
             diagnosticsSection
         }
         .formStyle(.grouped)
