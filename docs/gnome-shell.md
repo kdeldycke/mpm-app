@@ -1,5 +1,9 @@
 # {octicon}`plug` GNOME Shell extension
 
+```{sidebar}
+[![Packaging status](https://repology.org/badge/vertical-allrepos/gnome:meta-package-manager.svg)](https://repology.org/project/gnome:meta-package-manager/versions)
+```
+
 The Meta Package Manager project maintains a GNOME Shell extension.
 
 A top bar indicator lists the outdated packages reported by `mpm outdated` across every package manager on the system, and lets you upgrade them one by one or per manager. The `mpm` CLI is installed separately: see [its installation page](https://mpm.run/install/).
@@ -15,10 +19,6 @@ The extension looks for `mpm` on the session `PATH`, then in well-known location
 - For upgrades run in a terminal: any of `xdg-terminal-exec`, Ptyxis, Console (`kgx`) or GNOME Terminal, or a custom terminal command set in the extension settings.
 
 ## Installation
-
-```{sidebar}
-[![Packaging status](https://repology.org/badge/vertical-allrepos/gnome:meta-package-manager.svg)](https://repology.org/project/gnome:meta-package-manager/versions)
-```
 
 `````{tab-set}
 
