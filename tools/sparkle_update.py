@@ -26,6 +26,10 @@ import time
 import urllib.request
 from pathlib import Path
 
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from typing import NoReturn
+
 APP = Path("/Applications/mpm.app")
 """Where the previous release is installed, and where Sparkle replaces it."""
 
@@ -167,7 +171,7 @@ def osascript(script: str, *arguments: str) -> str:
     return done.stdout.strip()
 
 
-def fail(message: str) -> None:
+def fail(message: str) -> NoReturn:
     print(f"::error::{message}", flush=True)
     screenshot("failure")
     sys.exit(1)
