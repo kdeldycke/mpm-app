@@ -188,8 +188,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ matrix.commit }}
-          # git-tag pushes the tag with the credentials of the checkout. The workflow token is enough: no workflow
-          # starts on the push of a tag, and the jobs below release from this run.
+          # git-tag pushes the tag with the credentials of the checkout. GitHub refuses the workflow token's push of a
+          # tag whose commit holds other workflow files than `main`, like after a workflow change lands during the
+          # build. The PAT has the workflows permission, as for repomatic's own tags. No workflow here starts on a tag.
+          token: ${{ secrets.REPOMATIC_PAT || github.token }}
           persist-credentials: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -245,7 +247,7 @@ jobs:
           gh release create "v${VERSION}" "dist/mpm-${VERSION}.dmg" extension/mpm-gnome-shell-extension.zip \
             --verify-tag --title "v${VERSION}" --notes-file notes.md
 
-  # A tag pushed with the workflow token starts no workflow, and a dispatch is the one event that token can trigger. The
+  # No workflow starts on the push of a tag, and a dispatch is the one event that the workflow token can trigger. The
   # capture runs on the tag because the preferences frame shows the version, and only a tag carries one users install.
   dispatch-gnome-shell-screenshots:
     name: 📸 Capture the GNOME Shell extension of v${{ matrix.current_version }}
