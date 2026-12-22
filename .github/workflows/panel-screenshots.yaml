@@ -74,7 +74,11 @@ jobs:
         timeout-minutes: 10
         run: python3 tools/desktop_screenshots_update.py
 
+      # The other pictures still reach the pull request when this capture
+      # fails: the last step then fails the job.
       - name: Photograph an upgrade in Terminal
+        id: terminal
+        continue-on-error: true
         timeout-minutes: 10
         run: python3 tools/terminal_screenshots_update.py
 
@@ -108,3 +112,11 @@ jobs:
           --add-path 'docs/assets/panel-*.png'
           --add-path 'docs/assets/desktop-*.png'
           --add-path 'docs/assets/terminal-*.png'
+
+      # A degraded publish still ends red: the pull request above carries the
+      # other pictures, and this step reports the capture that failed.
+      - name: Fail on a failed capture of Terminal
+        if: steps.terminal.outcome == 'failure'
+        run: |
+          echo "::error::The capture of Terminal failed: see the step *Photograph an upgrade in Terminal*."
+          exit 1

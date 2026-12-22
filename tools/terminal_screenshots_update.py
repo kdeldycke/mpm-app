@@ -66,27 +66,46 @@ PROFILE = "Basic"
 PRESS_ROW = """
 on run argv
   set wanted to item 1 of argv
+  set report to ""
   tell application "System Events"
     tell process "mpm-app"
       repeat with w in windows
         repeat with e in (get entire contents of w)
           try
             if (role of e) is "AXButton" then
-              if ((name of e) as text) starts with wanted then
+              set theName to ""
+              set theDescription to ""
+              set theHelp to ""
+              try
+                set theName to (name of e) as text
+              end try
+              try
+                set theDescription to (description of e) as text
+              end try
+              try
+                set theHelp to (help of e) as text
+              end try
+              set matched to theName starts with wanted
+              if theDescription starts with wanted then set matched to true
+              if theHelp contains ("upgrade " & wanted) then set matched to true
+              if matched then
                 perform action "AXPress" of e
-                return "pressed " & ((name of e) as text)
+                return "pressed " & theName & " | " & theDescription
               end if
+              set report to report & theName & " | " & theDescription
+              set report to report & " | " & theHelp & linefeed
             end if
           end try
         end repeat
       end repeat
     end tell
   end tell
-  return "<not found>"
+  return "<not found> among:" & linefeed & report
 end run
 """
-"""AppleScript that presses the first button of the panel whose name starts with
-its argument: a package row reads as its name, then its versions."""
+"""AppleScript that presses the first button of the panel for the package of its
+argument: one whose name or description starts with the package, or whose help
+holds the command that upgrades it. Without a match, it lists each button."""
 
 PLACE_WINDOW = """
 on run argv
@@ -221,9 +240,17 @@ def press_row() -> str:
     :return: What the press script answered.
     :raises RuntimeError: When the panel did not open.
     """
-    if desktop.open_panel() is None:
+    bounds = desktop.open_panel()
+    width, height = desktop.display_size()
+    # Evidence: the panel before the press.
+    desktop.photograph(
+        desktop.DIAGNOSTICS / f"{PICTURE_STEM}-panel-screen.png",
+        f"0,0,{width},{height}",
+    )
+    if bounds is None:
         msg = "the panel did not open"
         raise RuntimeError(msg)
+    print(f"panel at {bounds}", flush=True)
     pressed = subprocess.run(
         ["osascript", "-e", PRESS_ROW, ROW], check=False, capture_output=True, text=True
     )
