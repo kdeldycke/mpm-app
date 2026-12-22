@@ -2,6 +2,14 @@
 
 mpm.app runs on Apple silicon Macs with macOS 14 (Sonoma) or later. It bundles its own `mpm`, so it needs no other installation.
 
+```{todo}
+Try lower deployment targets, so that mpm.app runs on Macs older than macOS 14.
+`@Observable` sets the floor today, as `Package.swift` says, and a build with `.macOS(.v13)` lists the other APIs that need macOS 14.
+macOS 13 is the first with `MenuBarExtra` and `SMAppService`, and the bundled `mpm` binary runs from macOS 11.
+Test each target on a runner or a virtual machine with that macOS.
+Then lower `.macOS(.v14)` in `Package.swift`, `LSMinimumSystemVersion` in `tools/package.sh`, `depends_on macos:` in `Casks/mpm.rb`, and each page that names macOS 14, together.
+```
+
 ## With Homebrew
 
 This repository is a Homebrew tap. Its name does not start with `homebrew-`, so the tap command needs its address. Homebrew then loads the cask only once you trust it:
