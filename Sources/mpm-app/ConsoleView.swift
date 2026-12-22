@@ -72,7 +72,15 @@ struct ConsoleView: View {
             .font(.caption)
         }
         .padding(10)
+        // Like a terminal, in both appearances. The dark scheme keeps the
+        // secondary text, the report and the errors readable on it.
+        .background(Self.background)
+        .environment(\.colorScheme, .dark)
     }
+
+    /// The black of a terminal, opaque so the console looks the same in the
+    /// light and the dark panel. A lighter shade blends into the dark panel.
+    static let background = Color.black
 
     /// Open on demand, or by itself once the job ended with no report to show.
     private var logExpanded: Binding<Bool> {
@@ -99,7 +107,8 @@ struct ConsoleView: View {
                     .textSelection(.enabled)
                 }
             }
-            .background(Color(nsColor: .textBackgroundColor))
+            // A shade lighter than the console, whatever the appearance.
+            .background(Color.white.opacity(0.06))
             .overlay(alignment: .topTrailing) {
                 copyButton
             }

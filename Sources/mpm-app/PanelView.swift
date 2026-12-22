@@ -39,6 +39,9 @@ struct PanelView: View {
                 Divider()
                 updateReminder(update.version)
                     .padding(10)
+                    // The accent color of its icon: yellow marks the errors of
+                    // a manager, and green the outcome of an upgrade.
+                    .background(.tint.opacity(0.12))
             }
             Divider()
             content
