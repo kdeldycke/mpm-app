@@ -46,8 +46,13 @@ The token `mpm` clashes with no formula: the formula of the CLI is `meta-package
 
 The app is signed with a Developer ID certificate and notarized by Apple, so macOS opens a downloaded copy once you confirm it at the first launch.
 
+The provenance of the disk image is attested, so you can verify that the release workflow of this repository built it:
+
+```shell-session
+$ gh attestation verify mpm-*.dmg --repo kdeldycke/mpm-app
+```
+
 ```{todo}
-Attest the disk image, like `.github/workflows/release-app.yaml` attests the GNOME Shell extension.
 The bundled mpm is a Nuitka onefile binary, which unpacks a payload when it starts.
 Check that the notarized app runs it from a quarantined download, on a Mac that never ran it.
 If it does not, build a Nuitka `--standalone` folder from the pinned mpm tag in CI, and sign each Mach-O file in it.
