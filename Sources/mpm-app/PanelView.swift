@@ -246,30 +246,36 @@ struct PanelView: View {
                 }
             }
             Spacer()
+            // Icons, like the gear: the icon of the "Upgrade all" rows of the
+            // managers, and the power symbol. Their names stay in the tooltips.
             Button {
                 store.upgradeEverything()
             } label: {
-                HStack(spacing: 6) {
-                    if store.isUpgrading(.everything) {
-                        UpgradeSpinner()
-                    }
-                    Text("Upgrade everything")
+                if store.isUpgrading(.everything) {
+                    UpgradeSpinner()
+                } else {
+                    Image(systemName: "arrow.up.square.fill")
                 }
             }
             .disabled(jobRunning || (store.snapshot?.totalOutdated ?? 0) == 0)
             .help(
-                store.upgradeEverythingCommandLine + "\n"
+                "Upgrade everything\n" + store.upgradeEverythingCommandLine + "\n"
                     + (upgradeInTerminal ? "Option-click runs it in the panel." : "Option-click runs it in Terminal.")
             )
+            .accessibilityLabel("Upgrade everything")
             Button {
                 SettingsWindow.present(openSettings)
             } label: {
                 Image(systemName: "gearshape")
             }
             .help("Settings")
-            Button("Quit") {
+            Button {
                 NSApp.terminate(nil)
+            } label: {
+                Image(systemName: "power")
             }
+            .help("Quit mpm.app")
+            .accessibilityLabel("Quit")
         }
     }
 
