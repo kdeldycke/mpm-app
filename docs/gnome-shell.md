@@ -16,9 +16,12 @@ The extension looks for `mpm` on the session `PATH`, then in well-known location
 
 ## Installation
 
-### From extensions.gnome.org
+`````{tab-set}
 
-The extension is published at [extensions.gnome.org/extension/10714/meta-package-manager](https://extensions.gnome.org/extension/10714/meta-package-manager/), for GNOME Shell `46` to `50`.
+````{tab-item} extensions.gnome.org
+:sync: ego
+
+The stable channel. The extension is published at [extensions.gnome.org/extension/10714/meta-package-manager](https://extensions.gnome.org/extension/10714/meta-package-manager/), for GNOME Shell `46` to `50`.
 
 The Install button on that page needs GNOME Shell integration on the host. The site describes it as "two parts: browser extension and native host messaging application". Most distributions package the second part as [`gnome-browser-connector`](https://gitlab.gnome.org/GNOME/gnome-browser-connector). Without both, the button reports the integration as missing.
 
@@ -27,8 +30,10 @@ Two other routes reach the same catalog and need neither part. [Extension Manage
 ```shell-session
 $ gext install mpm@kdeldycke.github.io
 ```
+````
 
-### From a release zip
+````{tab-item} Release zip
+:sync: zip
 
 Each [GitHub release of mpm.app](https://github.com/kdeldycke/mpm-app/releases) that ships a new version of the extension carries it as a `mpm-gnome-shell-extension-<version>.zip` asset, named after the version of the extension. Download it from the newest of those releases. Its provenance is attested, so you can verify that the release workflow of this repository built it before installing:
 
@@ -36,11 +41,33 @@ Each [GitHub release of mpm.app](https://github.com/kdeldycke/mpm-app/releases) 
 $ gh attestation verify mpm-gnome-shell-extension-*.zip --repo kdeldycke/mpm-app
 ```
 
-Then install it:
+Then install it, and [enable it](#enable-the-extension):
 
 ```shell-session
 $ gnome-extensions install --force mpm-gnome-shell-extension-*.zip
 ```
+
+Between releases, the bleeding-edge equivalent is produced on each extension change as a workflow artifact of [`tests-gnome-extension.yaml`](https://github.com/kdeldycke/mpm-app/actions/workflows/tests-gnome-extension.yaml).
+````
+
+````{tab-item} Source checkout
+:sync: source
+
+The latest state of the `main` branch. Link the extension folder of a checkout into the extensions of GNOME Shell, then [enable it](#enable-the-extension):
+
+```shell-session
+$ git clone https://github.com/kdeldycke/mpm-app.git
+$ cd ./mpm-app
+$ glib-compile-schemas "gnome-shell/mpm@kdeldycke.github.io/schemas/"
+$ ln -snf "$(pwd)/gnome-shell/mpm@kdeldycke.github.io" ~/.local/share/gnome-shell/extensions/
+```
+````
+
+`````
+
+### Enable the extension
+
+A release zip or a source checkout only puts the extension on disk, so enable it with these steps.
 
 ```{important}
 A running GNOME Shell does not pick up a freshly installed extension, and `gnome-extensions enable` asks the shell rather than the disk. Run it too early and it answers `Extension "mpm@kdeldycke.github.io" does not exist`, however successful the install was. Restart the session first.
@@ -69,23 +96,6 @@ mpm@kdeldycke.github.io
   (...)
   Enabled: Yes
   State: ACTIVE
-```
-
-Between releases, the bleeding-edge equivalent is produced on each extension change as a workflow artifact of [`tests-gnome-extension.yaml`](https://github.com/kdeldycke/mpm-app/actions/workflows/tests-gnome-extension.yaml).
-
-### From a source checkout
-
-```shell-session
-$ git clone https://github.com/kdeldycke/mpm-app.git
-$ cd ./mpm-app
-$ glib-compile-schemas "gnome-shell/mpm@kdeldycke.github.io/schemas/"
-$ ln -snf "$(pwd)/gnome-shell/mpm@kdeldycke.github.io" ~/.local/share/gnome-shell/extensions/
-```
-
-Restart the session as above, then enable it:
-
-```shell-session
-$ gnome-extensions enable mpm@kdeldycke.github.io
 ```
 
 ## Configuration

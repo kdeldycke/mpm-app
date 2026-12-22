@@ -11,8 +11,8 @@ hide-toc: true
 :hidden:
 install
 settings
-bar-plugin
 gnome-shell
+bar-plugin
 ```
 
 ```{toctree}
