@@ -39,7 +39,10 @@ APP_DIR="${ROOT}/dist/mpm.app"
 # `Autoupdate` is not signed with the identity of the new app. It installs an
 # update with another bundle ID too, in place of the old app: it finds the new
 # app in the image by its file name. The settings of the old ID stay in their
-# own domain, which the new ID does not read.
+# own domain, which the new ID does not read. Between two Developer ID builds,
+# Sparkle logs no mismatch of code signatures, and does the swap and the scan.
+# After each release, update-test.yaml replays the update from the release
+# before, through the live feed.
 # Sparkle's `generate_keys --account mpm-app -p` prints the key from the
 # keychain that holds its private half.
 SPARKLE_FEED_URL="https://mpm.run/app/appcast.xml"
