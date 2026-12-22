@@ -72,15 +72,14 @@ struct ConsoleView: View {
             .font(.caption)
         }
         .padding(10)
-        // Like a terminal, in both appearances. The dark scheme keeps the
-        // secondary text, the report and the errors readable on it.
         .background(Self.background)
-        .environment(\.colorScheme, .dark)
     }
 
-    /// The black of a terminal, opaque so the console looks the same in the
-    /// light and the dark panel. A lighter shade blends into the dark panel.
-    static let background = Color.black
+    /// Like a terminal: the light gray of a code block in a light panel, and
+    /// black in a dark one, where a gray blends into the panel.
+    static let background = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .black : NSColor(white: 0.95, alpha: 1)
+    })
 
     /// Open on demand, or by itself once the job ended with no report to show.
     private var logExpanded: Binding<Bool> {
@@ -107,8 +106,8 @@ struct ConsoleView: View {
                     .textSelection(.enabled)
                 }
             }
-            // A shade lighter than the console, whatever the appearance.
-            .background(Color.white.opacity(0.06))
+            // A shade apart from the console, in either appearance.
+            .background(Color.primary.opacity(0.05))
             .overlay(alignment: .topTrailing) {
                 copyButton
             }
@@ -176,30 +175,38 @@ struct FitHeightLayout: Layout {
 
 /// The packages an upgrade touched, each with its versions and its outcome,
 /// then the errors the managers reported.
+///
+/// A row reads like the row of an outdated package in the list: the name, then
+/// the versions around the arrow in the same colors, in the same font, and
+/// aligned the same way in a table. The outcome takes the place of the upgrade
+/// icon.
 struct ChangeReportView: View {
+    @AppStorage(PrefKey.tableRendering) private var tableRendering = true
+
     let report: ChangeReport
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let columns = tableRendering ? ColumnWidths(Self.packages(report)) : nil
+        VStack(alignment: .leading, spacing: OutdatedList.spacing) {
             if report.changes.isEmpty, report.errors.isEmpty {
                 Label("Nothing changed.", systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)
             }
             ForEach(report.changes) { change in
                 let outcome = Outcome(change.status)
-                HStack(spacing: 6) {
-                    Image(systemName: outcome.symbol)
-                        .foregroundStyle(outcome.color)
-                    Text(change.displayName)
-                        .fontWeight(.medium)
-                    Text(Self.versions(change))
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    Text(Self.line(change, columns: columns))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                     Spacer(minLength: 8)
                     Text(outcome.label)
                         .font(.caption)
                         .foregroundStyle(outcome.color)
+                    Image(systemName: outcome.symbol)
+                        .font(.body)
+                        .foregroundStyle(outcome.color)
                 }
+                .padding(.vertical, 2)
                 .help("\(change.managerID): \(change.packageID)")
             }
             ForEach(report.errors, id: \.self) { error in
@@ -209,20 +216,31 @@ struct ChangeReportView: View {
                     .textSelection(.enabled)
             }
         }
-        .font(.callout)
+        .font(tableRendering ? OutdatedList.monospaced : .body)
     }
 
-    private static func versions(_ change: ChangeReport.Change) -> String {
-        switch (change.fromVersion, change.toVersion) {
-        case let (from?, to?) where from != to:
-            return "\(from) → \(to)"
-        case let (_, to?):
-            return to
-        case let (from?, nil):
-            return from
-        default:
-            return ""
+    /// The changes as outdated packages, for the widths of the table columns.
+    private static func packages(_ report: ChangeReport) -> [OutdatedPackage] {
+        report.changes.map {
+            OutdatedPackage(
+                id: $0.packageID, name: $0.name, installedVersion: $0.fromVersion, latestVersion: $0.toVersion ?? ""
+            )
         }
+    }
+
+    /// The name, then both versions with the colors of the list, or the one
+    /// version of an installed or a removed package.
+    private static func line(_ change: ChangeReport.Change, columns: ColumnWidths?) -> AttributedString {
+        guard let from = change.fromVersion, let to = change.toVersion, from != to else {
+            var version = AttributedString(change.toVersion ?? change.fromVersion ?? "")
+            version.swiftUI.foregroundColor = .secondary
+            return AttributedString(change.displayName + "  ") + version
+        }
+        let versions = VersionPair(
+            OutdatedPackage(id: change.packageID, name: change.name, installedVersion: from, latestVersion: to)
+        )
+        return columns.map { versions.alignedLine(name: change.displayName, columns: $0) }
+            ?? versions.line(name: change.displayName)
     }
 
     /// How a row shows one outcome word of mpm.

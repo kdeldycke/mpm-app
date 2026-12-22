@@ -77,7 +77,7 @@ Only a bundle that reads the update feed, like a release, shows this section.
 
 *Check for updates automatically* lets the app look for a new version on its own, once a day. *Check for Updates…* looks now.
 
-When a check finds a new version, the app opens an alert if the alert can open in front of your windows. Until you install or skip the new version, the panel also shows it with an *Update…* button, after *Remind Me Later* and after a relaunch too. The app waits for a running upgrade to end before it restarts for an update.
+When a check finds a new version, the app opens an alert if the alert can open in front of your windows. Until you install or skip the new version, the panel also shows it at the top, like an outdated package: a click on its row opens the alert. The row stays after *Remind Me Later*, and after a relaunch too. The app waits for a running upgrade to end before it restarts for an update.
 
 *Download and install updates automatically* downloads a new version in the background, and installs it when the app quits. It is off by default, and applies only while the app checks for updates automatically. If the app runs for a week without quitting, it shows the new version that waits, like a check that finds it.
 

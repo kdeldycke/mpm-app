@@ -11,6 +11,7 @@ struct PanelView: View {
     @Environment(AppUpdater.self) private var updater: AppUpdater?
     @Environment(\.openSettings) private var openSettings
     @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
+    @AppStorage(PrefKey.tableRendering) private var tableRendering = true
     /// The text of the search field, which filters the package list.
     @State private var query = ""
     /// Size of the package list before the search, which the list keeps
@@ -37,10 +38,12 @@ struct PanelView: View {
                 .padding(10)
             if let update = updater?.pendingUpdate {
                 Divider()
-                updateReminder(update.version)
-                    .padding(10)
-                    // The accent color of its icon: yellow marks the errors of
-                    // a manager, and green the outcome of an upgrade.
+                appUpdateRow(update)
+                    // The insets of the rows of the list, so the two align.
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    // The accent color: yellow marks the errors of a manager,
+                    // and green the outcome of an upgrade.
                     .background(.tint.opacity(0.12))
             }
             Divider()
@@ -91,22 +94,31 @@ struct PanelView: View {
         }
     }
 
-    /// The update of mpm.app that waits for the user: see `PendingUpdate`. The
-    /// button brings the alert of Sparkle to the front.
-    private func updateReminder(_ version: String) -> some View {
-        HStack(spacing: 8) {
-            Label {
-                Text(verbatim: "mpm.app \(version) is available")
-            } icon: {
-                Image(systemName: "arrow.down.circle.fill")
-                    .foregroundStyle(.tint)
-            }
-            .font(.callout)
-            Spacer()
-            Button("Update…") {
-                updater?.checkForUpdates()
+    /// The update of mpm.app that waits for the user, drawn like the row of an
+    /// outdated package: see `PendingUpdate`. A click brings the alert of
+    /// Sparkle to the front.
+    private func appUpdateRow(_ update: PendingUpdate) -> some View {
+        let versions = VersionPair(OutdatedPackage(
+            id: "mpm.app", name: nil, installedVersion: updater?.installedVersion, latestVersion: update.version
+        ))
+        return Button {
+            updater?.checkForUpdates()
+        } label: {
+            HStack(spacing: 8) {
+                Text(versions.line(name: "mpm.app"))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 8)
+                Image(systemName: "arrow.up.circle")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
             }
         }
+        .buttonStyle(MenuRowButtonStyle())
+        .font(tableRendering ? OutdatedList.monospaced : .body)
+        .help([versions.tooltip, "Install the new version of mpm.app"].compactMap { $0 }.joined(separator: "\n"))
+        // The name that tools/sparkle_update.py presses.
+        .accessibilityLabel("Update mpm.app")
     }
 
     @ViewBuilder

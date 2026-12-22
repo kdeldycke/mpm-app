@@ -38,6 +38,10 @@ final class AppUpdater {
     /// gentle reminder.
     fileprivate(set) var pendingUpdate: PendingUpdate?
 
+    /// The version of the running app, which the update row of the panel shows
+    /// before the new one.
+    fileprivate(set) var installedVersion = AppVersion.current
+
     @ObservationIgnored fileprivate let store: AppStore
 
     #if canImport(Sparkle)
@@ -179,11 +183,13 @@ final class AppUpdater {
     /// Shows the update row of the panel in a build without Sparkle, as a
     /// release shows it while an update waits.
     ///
-    /// The renderers of `tools/` call it to draw the panel of the tutorial.
-    /// Its *Update…* button does nothing in such a build.
-    func showPendingUpdateWithoutSparkle(_ update: PendingUpdate) {
+    /// The renderers of `tools/` call it to draw the panel of the tutorial,
+    /// with a fixed installed version, so the picture does not change with
+    /// each release. A click on the row does nothing in such a build.
+    func showPendingUpdateWithoutSparkle(_ update: PendingUpdate, installedVersion: String) {
         isAvailable = true
         pendingUpdate = update
+        self.installedVersion = installedVersion
     }
     #endif
 

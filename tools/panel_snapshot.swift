@@ -32,11 +32,13 @@ import SwiftUI
 /// The views that a picture can draw.
 let VIEWS = ["panel", "panel-update", "panel-upgrade-running", "panel-upgrade-done", "settings"]
 
-/// The update that the update row of the panel offers.
+/// The update that the update row of the panel offers, and the version of the
+/// app it replaces.
 ///
-/// A fixed version, so that the picture changes with the row and not with each
+/// Fixed versions, so that the picture changes with the row and not with each
 /// release of the app.
 let OFFERED_UPDATE = PendingUpdate(version: "1.0.0", build: "1")
+let INSTALLED_VERSION = "0.9.2"
 
 /// The manager and the package that the pictures of an upgrade upgrade: the
 /// outdated fixture lists the package, and the recorded report of the stand-in
@@ -312,7 +314,7 @@ func render() -> Int32 {
     var updater: AppUpdater?
     if view == "panel-update" {
         updater = AppUpdater(store: store)
-        updater?.showPendingUpdateWithoutSparkle(OFFERED_UPDATE)
+        updater?.showPendingUpdateWithoutSparkle(OFFERED_UPDATE, installedVersion: INSTALLED_VERSION)
     }
     let gate = ProcessInfo.processInfo.environment["FAKE_MPM_GATE"] ?? ""
     if view.hasPrefix("panel-upgrade-") {

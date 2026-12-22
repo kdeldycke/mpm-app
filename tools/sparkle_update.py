@@ -117,6 +117,14 @@ end run
 A synthetic click does not open it.
 """
 
+UPDATE_ROW_NAMES = ("Update mpm.app", "Update…")
+"""Names of the update row of the panel, newest first.
+
+From `0.4.0`, the update draws like the row of an outdated package, with the
+accessibility name `Update mpm.app`. Older releases show an `Update…` button.
+The release under test is the release before, so both names occur.
+"""
+
 SHOTS = itertools.count(1)
 
 
@@ -299,8 +307,8 @@ def main() -> int:
         fail(f"{previous} did not start.")
 
     # Sparkle opens its own alert when it finds the update right after the
-    # launch. Past that, the panel of the app shows the update, and its
-    # Update… button brings the alert.
+    # launch. Past that, the panel of the app shows the update, and a press on
+    # its update row brings the alert.
     route = None
     checked_at = None
     seen = None
@@ -328,10 +336,14 @@ def main() -> int:
         print(f"Status item: {osascript(STATUS_ITEM, bundle_id)}", flush=True)
         time.sleep(2)
         screenshot("panel")
-        if (pressed := osascript(PRESS, bundle_id, "Update…")) != "pressed":
-            fail(f"Update… of the panel: {pressed}")
+        pressed = "<no name>"
+        for name in UPDATE_ROW_NAMES:
+            if (pressed := osascript(PRESS, bundle_id, name)) == "pressed":
+                break
+        if pressed != "pressed":
+            fail(f"The update row of the panel: {pressed}")
         if not wait_for(lambda: has_button(bundle_id, "Install Update"), 30):
-            fail("Update… of the panel brought no alert of Sparkle.")
+            fail("The update row of the panel brought no alert of Sparkle.")
 
     screenshot("alert")
     if (pressed := osascript(PRESS, bundle_id, "Install Update")) != "pressed":
