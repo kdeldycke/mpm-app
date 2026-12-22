@@ -4,6 +4,19 @@
   <channel>
     <title>mpm</title>
     <item>
+      <title>0.3.2</title>
+      <pubDate>Tue, 22 Dec 2026 10:24:09 +0000</pubDate>
+      <sparkle:version>117</sparkle:version>
+      <sparkle:shortVersionString>0.3.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown">- Attach the SwiftBar and Xbar plugin to each release, as an attested `meta_package_manager.7h.py`.
+- Attest the disk image of each release, so that `gh attestation verify` proves that the release workflow built it.
+- Fix *Launch at login*, which `0.3.1` did not turn on at its first launch.
+
+**Full changelog**: [`v0.3.1...v0.3.2`](https://github.com/kdeldycke/mpm-app/compare/v0.3.1...v0.3.2)</description>
+      <enclosure url="https://github.com/kdeldycke/mpm-app/releases/download/v0.3.2/mpm-0.3.2.dmg" length="24830431" type="application/octet-stream" sparkle:edSignature="j0frFGCj30SLlk4n9AZy7RNNHKeAZo/+Z9Fb99zXz605K86kNfiYvUYie6wGuSn+I8p+6nK3YSvP06JmCB/NAQ==" />
+    </item>
+    <item>
       <title>0.3.1</title>
       <pubDate>Tue, 22 Dec 2026 06:19:24 +0000</pubDate>
       <sparkle:version>110</sparkle:version>
