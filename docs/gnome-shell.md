@@ -16,6 +16,10 @@ The extension looks for `mpm` on the session `PATH`, then in well-known location
 
 ## Installation
 
+```{sidebar}
+[![Packaging status](https://repology.org/badge/vertical-allrepos/gnome:meta-package-manager.svg)](https://repology.org/project/gnome:meta-package-manager/versions)
+```
+
 `````{tab-set}
 
 ````{tab-item} extensions.gnome.org
