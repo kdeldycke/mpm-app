@@ -7,6 +7,7 @@
 
 - Turn *Launch at login* on by default, at the first launch of the app from the Applications folder.
 - Raise the GNOME Shell extension to `8.4.1`: its only change is the `AGPL-3.0-or-later` license.
+- Name the GNOME Shell extension zip after its version, `mpm-gnome-shell-extension-<version>.zip`, and attach it only to the release that ships each version.
 
 ## [`0.3.0` (2026-12-21)](https://github.com/kdeldycke/mpm-app/compare/v0.2.0...v0.3.0)
 

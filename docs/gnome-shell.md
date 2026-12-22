@@ -30,16 +30,16 @@ $ gext install mpm@kdeldycke.github.io
 
 ### From a release zip
 
-The [latest GitHub release of mpm.app](https://github.com/kdeldycke/mpm-app/releases/latest) carries the packed extension as a `mpm-gnome-shell-extension.zip` asset, next to the disk image of the app. Its provenance is attested, so you can verify that the release workflow of this repository built it before installing:
+Each [GitHub release of mpm.app](https://github.com/kdeldycke/mpm-app/releases) that ships a new version of the extension carries it as a `mpm-gnome-shell-extension-<version>.zip` asset, named after the version of the extension. Download it from the newest of those releases. Its provenance is attested, so you can verify that the release workflow of this repository built it before installing:
 
 ```shell-session
-$ gh attestation verify mpm-gnome-shell-extension.zip --repo kdeldycke/mpm-app
+$ gh attestation verify mpm-gnome-shell-extension-*.zip --repo kdeldycke/mpm-app
 ```
 
 Then install it:
 
 ```shell-session
-$ gnome-extensions install --force mpm-gnome-shell-extension.zip
+$ gnome-extensions install --force mpm-gnome-shell-extension-*.zip
 ```
 
 ```{important}
@@ -279,6 +279,6 @@ $ journalctl --follow --output=cat /usr/bin/gnome-shell
 
 ## Release process
 
-The extension has a version of its own, in the `version-name` field of `metadata.json`, apart from the version of mpm.app. It continues the `8.x` line of the releases it shipped with in Meta Package Manager. Raise it by hand in the change that modifies the extension: each release of mpm.app attaches the packed zip as it stands.
+The extension has a version of its own, in the `version-name` field of `metadata.json`, apart from the version of mpm.app. It continues the `8.x` line of the releases it shipped with in Meta Package Manager. Raise it by hand in the change that modifies the extension. The first release of mpm.app that ships a version attaches the packed zip, as `mpm-gnome-shell-extension-<version>.zip`, and later releases leave it out until the version changes. A release fails when the extension changed under a version that an earlier release already shipped.
 
 If the extension changed between releases, a fresh zip is uploaded to [extensions.gnome.org](https://extensions.gnome.org) for review. Reviews there are manual and can take a while.
