@@ -35,9 +35,9 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
                 .padding(10)
-            if let version = updater?.pendingVersion {
+            if let update = updater?.pendingUpdate {
                 Divider()
-                updateReminder(version)
+                updateReminder(update.version)
                     .padding(10)
             }
             Divider()
@@ -88,8 +88,8 @@ struct PanelView: View {
         }
     }
 
-    /// The update of mpm.app that a scheduled check found. The button brings
-    /// the alert of Sparkle to the front.
+    /// The update of mpm.app that waits for the user: see `PendingUpdate`. The
+    /// button brings the alert of Sparkle to the front.
     private func updateReminder(_ version: String) -> some View {
         HStack(spacing: 8) {
             Label {

@@ -183,6 +183,18 @@ struct SettingsView: View {
                     }
                 )
             )
+            Toggle(
+                "Download and install updates automatically",
+                isOn: Binding(
+                    get: {
+                        updater.automaticallyDownloadsUpdates
+                    },
+                    set: { enabled in
+                        updater.automaticallyDownloadsUpdates = enabled
+                    }
+                )
+            )
+            .disabled(!updater.allowsAutomaticUpdates)
             Button("Check for Updates…") {
                 updater.checkForUpdates()
             }

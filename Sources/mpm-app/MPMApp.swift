@@ -19,6 +19,9 @@ enum PrefKey {
     static let managerExceptions = "managerExceptions"
     /// A `ManagerPolicy` raw value.
     static let managerPolicy = "managerPolicy"
+    /// The update that the panel offers, in the form of
+    /// `PendingUpdate.dictionary`.
+    static let pendingUpdate = "pendingUpdate"
     static let refreshIntervalHours = "refreshIntervalHours"
     static let tableRendering = "tableRendering"
     /// Whether an upgrade runs in Terminal by default, rather than in the panel.

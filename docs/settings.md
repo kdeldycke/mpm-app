@@ -64,9 +64,11 @@ To run one upgrade the other way, hold Option while you click it.
 
 Only a bundle that reads the update feed, like a release, shows this section.
 
-*Check for updates automatically* lets the app look for a new version on its own. *Check for Updates…* looks now.
+*Check for updates automatically* lets the app look for a new version on its own, once a day. *Check for Updates…* looks now.
 
-When a check on its own finds a new version, the app opens an alert. If that alert cannot open in front of your windows, the panel shows the new version with an *Update…* button instead. The app waits for a running upgrade to end before it restarts for an update.
+When a check finds a new version, the app opens an alert if the alert can open in front of your windows. Until you install or skip the new version, the panel also shows it with an *Update…* button, after *Remind Me Later* and after a relaunch too. The app waits for a running upgrade to end before it restarts for an update.
+
+*Download and install updates automatically* downloads a new version in the background, and installs it when the app quits. It is off by default, and applies only while the app checks for updates automatically. If the app runs for a week without quitting, it shows the new version that waits, like a check that finds it.
 
 ## Managers
 
@@ -91,13 +93,14 @@ The app keeps the settings in the `run.mpm.app` defaults domain. A key appears t
 $ defaults read run.mpm.app
 ```
 
-| Setting                           | Key                       | Values                                                                            | Default       |
-| :-------------------------------- | :------------------------ | :-------------------------------------------------------------------------------- | :------------ |
-| *Check every 7 hours*             | `refreshIntervalHours`    | 1 to 48                                                                           | `7`           |
-| *Group packages by manager*       | `groupByManager`          | Boolean                                                                           | `false`       |
-| *Align versions in a table*       | `tableRendering`          | Boolean                                                                           | `true`        |
-| *Run an upgrade*                  | `upgradeInTerminal`       | `false` in the panel, `true` in Terminal                                          | `false`       |
-| *Cooldown policy*                 | `cooldownPolicy`          | `best-effort`, `enforce`, `off` or `configuration`                                | `best-effort` |
-| *Default policy*                  | `managerPolicy`           | `acceptAll` or `blockAll`                                                         | `acceptAll`   |
-| The switch of each manager        | `managerExceptions`       | The IDs of the managers whose switch differs from the default policy, with commas | Empty         |
-| *Check for updates automatically* | `SUEnableAutomaticChecks` | Boolean                                                                           | `true`        |
+| Setting                                      | Key                       | Values                                                                            | Default       |
+| :------------------------------------------- | :------------------------ | :-------------------------------------------------------------------------------- | :------------ |
+| *Check every 7 hours*                        | `refreshIntervalHours`    | 1 to 48                                                                           | `7`           |
+| *Group packages by manager*                  | `groupByManager`          | Boolean                                                                           | `false`       |
+| *Align versions in a table*                  | `tableRendering`          | Boolean                                                                           | `true`        |
+| *Run an upgrade*                             | `upgradeInTerminal`       | `false` in the panel, `true` in Terminal                                          | `false`       |
+| *Cooldown policy*                            | `cooldownPolicy`          | `best-effort`, `enforce`, `off` or `configuration`                                | `best-effort` |
+| *Default policy*                             | `managerPolicy`           | `acceptAll` or `blockAll`                                                         | `acceptAll`   |
+| The switch of each manager                   | `managerExceptions`       | The IDs of the managers whose switch differs from the default policy, with commas | Empty         |
+| *Check for updates automatically*            | `SUEnableAutomaticChecks` | Boolean                                                                           | `true`        |
+| *Download and install updates automatically* | `SUAutomaticallyUpdate`   | Boolean                                                                           | `false`       |

@@ -5,6 +5,9 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- Add a *Download and install updates automatically* setting, off by default, which installs a new version of the app when it quits.
+- Show a new version of the app in the panel until you install or skip it, after *Remind Me Later* and after a relaunch too.
+
 ## [`0.3.2` (2026-12-22)](https://github.com/kdeldycke/mpm-app/compare/v0.3.1...v0.3.2)
 
 > [!NOTE]

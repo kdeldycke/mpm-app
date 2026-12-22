@@ -1,4 +1,5 @@
 import AppKit
+import MPMKit
 import Observation
 #if canImport(Sparkle)
 import Sparkle
@@ -24,13 +25,18 @@ final class AppUpdater {
     /// Whether a check can start now: Sparkle runs one check at a time.
     fileprivate(set) var canCheckForUpdates = false
 
-    /// The version that a scheduled check found, until the user looks at it.
+    /// Whether the switch of automatic downloads applies: Sparkle downloads
+    /// updates on its own only while it checks for them on its own.
+    fileprivate(set) var allowsAutomaticUpdates = false
+
+    /// The update that the panel offers, until the user installs or skips it:
+    /// see `PendingUpdate`.
     ///
     /// mpm.app has no Dock icon, so an alert that Sparkle opens behind the
     /// windows of other apps can go unseen. When Sparkle cannot open its alert
-    /// in focus, the panel shows this version instead, which Sparkle calls a
+    /// in focus, the panel shows the update instead, which Sparkle calls a
     /// gentle reminder.
-    fileprivate(set) var pendingVersion: String?
+    fileprivate(set) var pendingUpdate: PendingUpdate?
 
     @ObservationIgnored fileprivate let store: AppStore
 
@@ -39,9 +45,13 @@ final class AppUpdater {
     /// Sparkle holds its delegates weakly.
     @ObservationIgnored private var delegate: SparkleDelegate?
     @ObservationIgnored private var canCheckObservation: NSKeyValueObservation?
+    @ObservationIgnored private var allowsAutomaticObservation: NSKeyValueObservation?
     #else
     /// What the switch of the automatic checks holds in a build without Sparkle.
     @ObservationIgnored private var automaticChecksWithoutSparkle = false
+    /// What the switch of the automatic downloads holds in a build without
+    /// Sparkle.
+    @ObservationIgnored private var automaticDownloadsWithoutSparkle = false
     #endif
 
     init(store: AppStore) {
@@ -65,10 +75,45 @@ final class AppUpdater {
                 self?.canCheckForUpdates = updater.canCheckForUpdates
             }
         }
+        allowsAutomaticObservation = controller.updater.observe(
+            \.allowsAutomaticUpdates,
+            options: [.initial, .new]
+        ) { [weak self] updater, _ in
+            MainActor.assumeIsolated {
+                self?.allowsAutomaticUpdates = updater.allowsAutomaticUpdates
+            }
+        }
         self.delegate = delegate
         self.controller = controller
         isAvailable = true
+        restorePendingUpdate(runningBuild: info["CFBundleVersion"] as? String ?? "")
         #endif
+    }
+
+    #if canImport(Sparkle)
+    /// Offers again the update that an earlier launch saved, while it is
+    /// newer than the running app.
+    private func restorePendingUpdate(runningBuild: String) {
+        let saved = UserDefaults.standard.dictionary(forKey: PrefKey.pendingUpdate)
+            .flatMap(PendingUpdate.init(dictionary:))
+        pendingUpdate = PendingUpdate.restored(saved, runningBuild: runningBuild) { build, other in
+            SUStandardVersionComparator.default.compareVersion(build, toVersion: other) == .orderedDescending
+        }
+        if pendingUpdate == nil {
+            UserDefaults.standard.removeObject(forKey: PrefKey.pendingUpdate)
+        }
+    }
+    #endif
+
+    /// Updates the offer of the panel after what Sparkle reports, and saves it
+    /// for the next launch.
+    fileprivate func record(_ event: PendingUpdate.Event) {
+        pendingUpdate = PendingUpdate.offered(after: event)
+        if let pendingUpdate {
+            UserDefaults.standard.set(pendingUpdate.dictionary, forKey: PrefKey.pendingUpdate)
+        } else {
+            UserDefaults.standard.removeObject(forKey: PrefKey.pendingUpdate)
+        }
     }
 
     /// Whether Sparkle checks the feed on its own schedule. Sparkle keeps the
@@ -93,17 +138,42 @@ final class AppUpdater {
         }
     }
 
+    /// Whether Sparkle downloads an update in the background, and installs it
+    /// when the app quits. Sparkle keeps the choice in the defaults of the app,
+    /// and keeps it off by default.
+    var automaticallyDownloadsUpdates: Bool {
+        get {
+            access(keyPath: \.automaticallyDownloadsUpdates)
+            #if canImport(Sparkle)
+            return controller?.updater.automaticallyDownloadsUpdates ?? false
+            #else
+            return automaticDownloadsWithoutSparkle
+            #endif
+        }
+        set {
+            withMutation(keyPath: \.automaticallyDownloadsUpdates) {
+                #if canImport(Sparkle)
+                controller?.updater.automaticallyDownloadsUpdates = newValue
+                #else
+                automaticDownloadsWithoutSparkle = newValue
+                #endif
+            }
+        }
+    }
+
     #if !canImport(Sparkle)
     /// Shows the update controls in a build without Sparkle, as a release
     /// shows them: automatic checks on, as the `Info.plist` of
-    /// `tools/package.sh` sets them, and the button ready.
+    /// `tools/package.sh` sets them, automatic downloads off, and the button
+    /// ready.
     ///
     /// The renderers of `tools/` call it to draw the Settings of a release.
-    /// Neither control does anything in such a build.
+    /// No control does anything in such a build.
     func showControlsWithoutSparkle() {
         isAvailable = true
         canCheckForUpdates = true
         automaticallyChecksForUpdates = true
+        allowsAutomaticUpdates = true
     }
     #endif
 
@@ -157,6 +227,50 @@ extension SparkleDelegate: SPUUpdaterDelegate {
         owner.whenIdle(installHandler)
         return true
     }
+
+    /// Sparkle calls this for each check that finds an update, scheduled or
+    /// started by the user.
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        let update = PendingUpdate(item)
+        let automaticDownloads = updater.automaticallyDownloadsUpdates
+        MainActor.assumeIsolated {
+            owner?.record(.found(update, automaticDownloads: automaticDownloads))
+        }
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) {
+        MainActor.assumeIsolated {
+            owner?.record(.notFound)
+        }
+    }
+
+    func updater(
+        _ updater: SPUUpdater,
+        userDidMake choice: SPUUserUpdateChoice,
+        forUpdate updateItem: SUAppcastItem,
+        state: SPUUserUpdateState
+    ) {
+        let event: PendingUpdate.Event
+        switch choice {
+        case .install:
+            event = .installing
+        case .skip:
+            event = .skipped
+        case .dismiss:
+            event = .dismissed(PendingUpdate(updateItem))
+        @unknown default:
+            return
+        }
+        MainActor.assumeIsolated {
+            owner?.record(event)
+        }
+    }
+}
+
+extension PendingUpdate {
+    init(_ item: SUAppcastItem) {
+        self.init(version: item.displayVersionString, build: item.versionString)
+    }
 }
 
 extension SparkleDelegate: SPUStandardUserDriverDelegate {
@@ -173,6 +287,10 @@ extension SparkleDelegate: SPUStandardUserDriverDelegate {
         immediateFocus
     }
 
+    /// Sparkle shows an update to the user, and the panel offers it when the
+    /// alert cannot open in focus. With automatic downloads on, this is how
+    /// Sparkle reminds the user of an update that waits too long for the app
+    /// to quit.
     func standardUserDriverWillHandleShowingUpdate(
         _ handleShowingUpdate: Bool,
         forUpdate update: SUAppcastItem,
@@ -181,21 +299,9 @@ extension SparkleDelegate: SPUStandardUserDriverDelegate {
         guard !handleShowingUpdate else {
             return
         }
-        let version = update.displayVersionString
+        let reminded = PendingUpdate(update)
         MainActor.assumeIsolated {
-            owner?.pendingVersion = version
-        }
-    }
-
-    func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
-        MainActor.assumeIsolated {
-            owner?.pendingVersion = nil
-        }
-    }
-
-    func standardUserDriverWillFinishUpdateSession() {
-        MainActor.assumeIsolated {
-            owner?.pendingVersion = nil
+            owner?.record(.reminded(reminded))
         }
     }
 }
