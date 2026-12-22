@@ -24,7 +24,8 @@ concurrency:
 # pull request of changelog.yaml freezes the changelog and the versions in a `[changelog] Release vX.Y.Z` commit. Once
 # that commit lands on `main`, this workflow builds the app of that commit, tags it, publishes the GitHub release with
 # `mpm-<version>.dmg`, the packed GNOME Shell extension and the notes of its changelog section, then opens the pull
-# request that points the cask and the update feed at the release, checks the release against it, and merges it.
+# request that points the cask and the update feed at the release, checks the release against it, and merges it. Last,
+# it installs the release before and lets it update itself to the new one through the live feed.
 # repomatic's own release.yaml builds a wheel and publishes to PyPI instead, which an app has no use for.
 
 # Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
@@ -445,3 +446,17 @@ jobs:
             exit 1
           fi
           gh pr merge "${number}" --repo "${GITHUB_REPOSITORY}" --rebase --delete-branch
+
+  # Each installed copy updates itself from the feed that the merge above publishes. This job does the same from the
+  # release before, once mpm.run serves that feed.
+  test-update:
+    name: 🔄 Update to v${{ matrix.current_version }} from the release before
+    needs: [metadata, land-cask]
+    strategy:
+      matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
+    permissions:
+      contents: read
+    # Like `build` above: the pinned actionlint rejects the `$/` syntax that zizmor asks for.
+    uses: ./.github/workflows/update-test.yaml # zizmor: ignore[self-repository]
+    with:
+      version: ${{ matrix.current_version }}
