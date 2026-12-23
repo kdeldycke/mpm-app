@@ -33,8 +33,10 @@ $ brew uninstall --cask --zap mpm
 ```
 
 ```{todo}
-Once the app is notarized, submit `Casks/mpm.rb` to homebrew/cask, so that `brew install --cask mpm` works without the tap.
-Homebrew accepts only apps that pass its Gatekeeper checks ([Acceptable Casks](https://docs.brew.sh/Acceptable-Casks)), and an app that is not notarized fails them.
+Once the repository meets the notability thresholds of Homebrew, submit `Casks/mpm.rb` to homebrew/cask, so that `brew install --cask mpm` works without the tap.
+A cask that the owner of its repository submits needs at least 225 stars, 90 forks or 90 watchers there ([Package Acceptance Policy](https://docs.brew.sh/Package-Acceptance-Policy#notability)).
+A local `brew audit --new --cask mpm` has no pull request to read the author from, so it checks only the lower thresholds: 75 stars, 30 forks or 30 watchers.
+The app already passes the Gatekeeper checks of [Acceptable Casks](https://docs.brew.sh/Acceptable-Casks), as it is notarized.
 The token `mpm` clashes with no formula: the formula of the CLI is `meta-package-manager`.
 ```
 
