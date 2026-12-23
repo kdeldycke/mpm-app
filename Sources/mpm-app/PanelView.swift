@@ -530,8 +530,10 @@ struct OutdatedList: View {
                 if upgrading {
                     UpgradeSpinner()
                 } else {
+                    // Gray like the up arrow of a package row: blue marks
+                    // the *About* pane. See AGENTS.md.
                     Image(systemName: "arrow.up.square.fill")
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(.secondary)
                 }
             }
         }

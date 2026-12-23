@@ -530,7 +530,8 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                     HStack(spacing: TouchTarget.spacing) {
                         iconLink(
-                            "doc.text", to: AppVersion.changelogURL, help: "Changelog of mpm.app \(AppVersion.current)"
+                            Self.changelogSymbol, to: AppVersion.changelogURL,
+                            help: "Changelog of mpm.app \(AppVersion.current)"
                         )
                         iconLink(
                             "tag", to: AppVersion.releaseURL,
@@ -585,7 +586,9 @@ struct SettingsView: View {
                 Text(store.mpmVersion ?? "unknown")
                 if let version = store.mpmVersion {
                     HStack(spacing: TouchTarget.spacing) {
-                        iconLink("doc.text", to: Self.changelogURL(version), help: "Changelog of mpm \(version)")
+                        iconLink(
+                            Self.changelogSymbol, to: Self.changelogURL(version), help: "Changelog of mpm \(version)"
+                        )
                         iconLink("tag", to: Self.releaseURL(version), help: "GitHub release of mpm \(version)")
                     }
                 }
@@ -639,6 +642,10 @@ struct SettingsView: View {
     }
 
     // MARK: Links.
+
+    /// The symbol of a link to a changelog: a list of changes. `doc.text`
+    /// opens a file, like the configuration of mpm: see AGENTS.md.
+    private static let changelogSymbol = "list.bullet.rectangle"
 
     /// The entry of a release in the changelog of the mpm documentation, which
     /// anchors each release on its version: `#v8-3-1` for `8.3.1`.

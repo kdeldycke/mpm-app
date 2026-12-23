@@ -23,6 +23,7 @@
 - Start the Terminal window of an upgrade on its command, without the login banner and the path of its script.
 - End the Terminal window of an upgrade on a ✓ or ✘ exit line, a gray link to report a wrong output, and a bold invitation to press a key.
 - Run an upgrade in Terminal with the light or dark palette of mpm that matches the appearance of the Mac, so its output reads on a white window.
+- Draw the up arrow of each *Upgrade all* row in gray, the *Installed* outcome in teal, and each changelog link as a list.
 - Disable *Upgrade everything* while an upgrade of everything runs in Terminal, where a click started a second one.
 - Tell VoiceOver that a check failed when the menu bar item shows the triangle of an error.
 - Let a key press close the Terminal window of a failed upgrade, like the window of an upgrade that succeeds.

@@ -304,7 +304,7 @@ struct ChangeReportView: View {
             case "downgraded":
                 (symbol, color, label) = ("arrow.down.circle.fill", .orange, "Downgraded")
             case "installed":
-                (symbol, color, label) = ("plus.circle.fill", .blue, "Installed")
+                (symbol, color, label) = ("plus.circle.fill", .teal, "Installed")
             case "removed":
                 (symbol, color, label) = ("minus.circle.fill", .secondary, "Removed")
             case "cooldown":
