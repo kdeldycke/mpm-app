@@ -28,8 +28,10 @@ struct MenuBarLabel: View {
     }
 
     private var symbolName: String {
+        // An up arrow marks a control that upgrades, never a state: see
+        // AGENTS.md.
         if isUpgrading {
-            return "arrow.up.circle"
+            return "hourglass"
         }
         if isRefreshing {
             return "shippingbox.circle"

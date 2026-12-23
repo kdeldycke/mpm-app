@@ -1,6 +1,6 @@
 # {octicon}`gear` Settings
 
-To open the Settings, click the gear button at the bottom of the panel.
+To open the Settings, click the gear button at the bottom of the panel. They open on the screen of the panel. Once closed, they open again at their default size and place, scrolled to the top.
 
 ``````{tab-set}
 `````{tab-item} Light

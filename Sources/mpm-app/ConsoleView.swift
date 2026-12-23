@@ -21,7 +21,7 @@ struct ConsoleView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                statusDot
+                statusIndicator
                 Text(job.title)
                     .font(.subheadline.weight(.medium))
                 Spacer()
@@ -48,15 +48,12 @@ struct ConsoleView: View {
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
             if job.isRunning {
-                HStack(spacing: 6) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(job.progressLine ?? "Starting…")
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
+                // The spinner of the title says the job runs.
+                Text(job.progressLine ?? "Starting…")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             } else if let report = job.report {
                 ChangeReportView(report: report)
             }
@@ -146,10 +143,17 @@ struct ConsoleView: View {
         .padding(.trailing, 16)
     }
 
-    private var statusDot: some View {
-        Circle()
-            .fill(job.isRunning ? Color.orange : (job.succeeded ? Color.green : Color.red))
-            .frame(width: 8, height: 8)
+    /// The spinner of a package row while the job runs, then a green or a red
+    /// dot.
+    @ViewBuilder
+    private var statusIndicator: some View {
+        if job.isRunning {
+            UpgradeSpinner()
+        } else {
+            Circle()
+                .fill(job.succeeded ? Color.green : Color.red)
+                .frame(width: 8, height: 8)
+        }
     }
 }
 
@@ -252,7 +256,9 @@ struct ChangeReportView: View {
         init(_ status: String) {
             switch status {
             case "upgraded":
-                (symbol, color, label) = ("arrow.up.circle.fill", .green, "Upgraded")
+                // An up arrow marks a control that upgrades, never an outcome:
+                // see AGENTS.md.
+                (symbol, color, label) = ("checkmark.circle.fill", .green, "Upgraded")
             case "downgraded":
                 (symbol, color, label) = ("arrow.down.circle.fill", .orange, "Downgraded")
             case "installed":

@@ -3,31 +3,99 @@ import MPMKit
 import ServiceManagement
 import SwiftUI
 
-/// Opens the Settings window in front of the windows of other apps, and lets
-/// the user resize it.
+/// Opens the Settings window in front of the windows of other apps, on the
+/// screen the user works on, and lets the user resize it.
 ///
 /// mpm is an accessory app, with no Dock icon: `SettingsLink` opens its window
 /// without making the app active, so the window lands behind the app the user
 /// was in. The app activates itself first, then lifts the window once SwiftUI
 /// has created it.
+///
+/// Settings that the user closed open fresh: at their ideal size, in the
+/// middle of the screen under the pointer, scrolled to the top. The window
+/// saves no frame for that. Settings still open on another screen move to the
+/// screen under the pointer, at the size they have.
 @MainActor
 enum SettingsWindow {
+    /// The identifier of the Settings window of SwiftUI, and the name under
+    /// which AppKit would save its frame.
+    static let identifier = "com_apple_SwiftUI_Settings_window"
+
     static func present(_ openSettings: OpenSettingsAction) {
+        let wasOpen = window?.isVisible == true
+        // The user just clicked the gear of the panel, so the pointer is on
+        // the screen they work on.
+        let pointer = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
         NSApp.activate()
         openSettings()
         // The action creates the window on its way out, so the window is there
         // on the next turn of the run loop.
         DispatchQueue.main.async {
-            let window = NSApp.windows.first { window in
-                window.identifier?.rawValue == "com_apple_SwiftUI_Settings_window"
-                    || window.title.hasSuffix("Settings")
+            guard let window else {
+                return
             }
             // SwiftUI creates the window without the resizable style, whatever
             // the `windowResizability` of the scene allows.
-            window?.styleMask.insert(.resizable)
-            window?.makeKeyAndOrderFront(nil)
-            window?.orderFrontRegardless()
+            window.styleMask.insert(.resizable)
+            window.setFrameAutosaveName("")
+            UserDefaults.standard.removeObject(forKey: "NSWindow Frame \(identifier)")
+            if !wasOpen {
+                window.setContentSize(SettingsView.idealSize)
+                center(window, on: screen)
+                scrollToTop(window)
+            } else if let screen, window.screen != screen {
+                center(window, on: screen)
+            }
+            window.makeKeyAndOrderFront(nil)
+            window.orderFrontRegardless()
         }
+    }
+
+    private static var window: NSWindow? {
+        NSApp.windows.first { window in
+            window.identifier?.rawValue == identifier || window.title.hasSuffix("Settings")
+        }
+    }
+
+    /// Centers `window` in the visible part of `screen`, shrunk to fit it.
+    private static func center(_ window: NSWindow, on screen: NSScreen?) {
+        guard let visible = (screen ?? NSScreen.main)?.visibleFrame else {
+            return
+        }
+        var frame = window.frame
+        frame.size.width = min(frame.width, visible.width)
+        frame.size.height = min(frame.height, visible.height)
+        frame.origin.x = visible.midX - frame.width / 2
+        frame.origin.y = visible.midY - frame.height / 2
+        window.setFrame(frame, display: true)
+    }
+
+    /// Scrolls the form of the Settings, which a scroll view of AppKit backs,
+    /// to its first section.
+    private static func scrollToTop(_ window: NSWindow) {
+        guard let content = window.contentView,
+            let scrollView = firstScrollView(in: content),
+            let document = scrollView.documentView
+        else {
+            return
+        }
+        let top = document.isFlipped
+            ? 0
+            : max(0, document.bounds.height - scrollView.contentView.bounds.height)
+        document.scroll(NSPoint(x: 0, y: top))
+    }
+
+    private static func firstScrollView(in view: NSView) -> NSScrollView? {
+        if let scrollView = view as? NSScrollView {
+            return scrollView
+        }
+        for subview in view.subviews {
+            if let scrollView = firstScrollView(in: subview) {
+                return scrollView
+            }
+        }
+        return nil
     }
 }
 

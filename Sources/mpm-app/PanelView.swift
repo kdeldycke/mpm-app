@@ -246,23 +246,26 @@ struct PanelView: View {
                 }
             }
             Spacer()
-            // Icons, like the gear: the icon of the "Upgrade all" rows of the
-            // managers, and the power symbol. Their names stay in the tooltips.
+            // The biggest action of the panel spells itself out, beside the
+            // icon of the "Upgrade all" rows: see AGENTS.md. The gear and the
+            // power symbol need no label.
             Button {
                 store.upgradeEverything()
             } label: {
-                if store.isUpgrading(.everything) {
-                    UpgradeSpinner()
-                } else {
-                    Image(systemName: "arrow.up.square.fill")
+                HStack(spacing: 6) {
+                    if store.isUpgrading(.everything) {
+                        UpgradeSpinner()
+                    } else {
+                        Image(systemName: "arrow.up.square.fill")
+                    }
+                    Text("Upgrade everything")
                 }
             }
             .disabled(jobRunning || (store.snapshot?.totalOutdated ?? 0) == 0)
             .help(
-                "Upgrade everything\n" + store.upgradeEverythingCommandLine + "\n"
+                store.upgradeEverythingCommandLine + "\n"
                     + (upgradeInTerminal ? "Option-click runs it in the panel." : "Option-click runs it in Terminal.")
             )
-            .accessibilityLabel("Upgrade everything")
             Button {
                 SettingsWindow.present(openSettings)
             } label: {
@@ -406,16 +409,23 @@ struct OutdatedList: View {
                 headerLabel(manager, foldable: true)
             }
             .buttonStyle(MenuRowButtonStyle())
+            .background(Self.headerBand)
         } else {
             plainHeader(manager)
         }
     }
+
+    /// The light band behind a section header, which sets it apart from the
+    /// package rows it heads.
+    static let headerBand = RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.06))
 
     /// The header of a section that does not fold.
     private func plainHeader(_ manager: ManagerOutdated) -> some View {
         headerLabel(manager, foldable: false)
             .foregroundStyle(.secondary)
             .padding(.horizontal, Self.inset)
+            .padding(.vertical, 2)
+            .background(Self.headerBand)
     }
 
     private func headerLabel(_ manager: ManagerOutdated, foldable: Bool) -> some View {
@@ -426,9 +436,10 @@ struct OutdatedList: View {
                     .help("\(manager.errors.count) error\(manager.errors.count > 1 ? "s" : "")")
             }
             // SwiftBar's header: the manager id in table mode, its name
-            // otherwise. The badge carries the count.
+            // otherwise. The badge carries the count. The semibold system font
+            // sets it apart from the package rows, in the font of the table.
             Text(tableRendering ? manager.id : manager.name)
-                .font(tableRendering ? Self.monospaced : .body)
+                .font(.body.weight(.semibold))
             Spacer(minLength: 8)
             if !manager.packages.isEmpty {
                 CountBadge(count: manager.packages.count)
