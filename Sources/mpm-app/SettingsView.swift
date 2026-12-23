@@ -370,6 +370,7 @@ struct SettingsView: View {
             Button("Check for Updates…") {
                 updater.checkForUpdates()
             }
+            .touchTarget { updater.checkForUpdates() }
             .disabled(!updater.canCheckForUpdates)
         }
     }
@@ -407,14 +408,10 @@ struct SettingsView: View {
                 HStack {
                     // Each button sets the default policy with no exception,
                     // so it covers the managers found later too.
-                    Button("Select All") {
-                        policy = .acceptAll
-                        exceptions = ""
-                    }
-                    Button("Select None") {
-                        policy = .blockAll
-                        exceptions = ""
-                    }
+                    Button("Select All", action: selectAll)
+                        .touchTarget(perform: selectAll)
+                    Button("Select None", action: selectNone)
+                        .touchTarget(perform: selectNone)
                 }
                 ForEach(inventory) { manager in
                     managerRow(manager)
@@ -443,6 +440,16 @@ struct SettingsView: View {
                 )
             }
         }
+    }
+
+    private func selectAll() {
+        policy = .acceptAll
+        exceptions = ""
+    }
+
+    private func selectNone() {
+        policy = .blockAll
+        exceptions = ""
     }
 
     private var exceptionSet: Set<String> {
@@ -515,26 +522,30 @@ struct SettingsView: View {
             Text(verbatim: "mpm.app")
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(.primary)
-            HStack(spacing: 8) {
-                Text("Version \(AppVersion.current)")
-                    .foregroundStyle(.secondary)
-                HStack(spacing: TouchTarget.spacing) {
-                    iconLink(
-                        "doc.text", to: AppVersion.changelogURL, help: "Changelog of mpm.app \(AppVersion.current)"
-                    )
-                    iconLink(
-                        "tag", to: AppVersion.releaseURL,
-                        help: AppVersion.isRelease
-                            ? "GitHub release of mpm.app \(AppVersion.current)"
-                            : "GitHub releases of mpm.app"
-                    )
+            // Lines of links, apart enough for the touch areas of one line to
+            // stay off the links of the other.
+            VStack(spacing: TouchTarget.spacing) {
+                HStack(spacing: 8) {
+                    Text("Version \(AppVersion.current)")
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: TouchTarget.spacing) {
+                        iconLink(
+                            "doc.text", to: AppVersion.changelogURL, help: "Changelog of mpm.app \(AppVersion.current)"
+                        )
+                        iconLink(
+                            "tag", to: AppVersion.releaseURL,
+                            help: AppVersion.isRelease
+                                ? "GitHub release of mpm.app \(AppVersion.current)"
+                                : "GitHub releases of mpm.app"
+                        )
+                    }
                 }
-            }
-            HStack(spacing: 16) {
-                Link("Website", destination: Self.website)
-                Link("Documentation", destination: Self.documentation)
-                Link("Source code", destination: AppVersion.sourceURL)
-                Link("License", destination: AppVersion.licenseURL)
+                HStack(spacing: 16) {
+                    textLink("Website", to: Self.website)
+                    textLink("Documentation", to: Self.documentation)
+                    textLink("Source code", to: AppVersion.sourceURL)
+                    textLink("License", to: AppVersion.licenseURL)
+                }
             }
         }
         .font(.body)
@@ -607,6 +618,12 @@ struct SettingsView: View {
         }
         .touchTarget { openURL(url) }
         .help(help)
+    }
+
+    /// A link drawn as its title, with the touch area of the guidelines.
+    private func textLink(_ title: String, to url: URL) -> some View {
+        Link(title, destination: url)
+            .touchTarget { openURL(url) }
     }
 
     /// A button drawn as a symbol, with the touch area of the guidelines.

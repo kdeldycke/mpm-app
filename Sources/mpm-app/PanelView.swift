@@ -183,11 +183,8 @@ struct PanelView: View {
             VStack(spacing: 8) {
                 Text("No data yet.")
                     .foregroundStyle(.secondary)
-                Button("Check now") {
-                    Task {
-                        await store.refresh()
-                    }
-                }
+                Button("Check now", action: refresh)
+                    .touchTarget(perform: refresh)
             }
             .frame(maxWidth: .infinity)
             .padding(24)
