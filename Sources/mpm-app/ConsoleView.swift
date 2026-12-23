@@ -15,6 +15,8 @@ struct ConsoleView: View {
     let job: UpgradeJob
 
     @State private var showsLog = false
+    /// Shows *Copied* after the command line for a moment after a copy.
+    @State private var copiedCommand = false
     /// Shows a checkmark on the copy button for a moment after a copy.
     @State private var copied = false
 
@@ -43,10 +45,7 @@ struct ConsoleView: View {
                     .help("Close")
                 }
             }
-            Text(job.command)
-                .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
+            commandLine
             if job.isRunning {
                 // The spinner of the title says the job runs.
                 Text(job.progressLine ?? "Starting…")
@@ -141,6 +140,35 @@ struct ConsoleView: View {
         // Clear of the scroller, on the right edge.
         .padding(.top, 6)
         .padding(.trailing, 16)
+    }
+
+    /// The command of the job behind a `$` prompt, as a line to paste into a
+    /// terminal. A double click copies the command without the prompt: a text
+    /// selection would take one word at a double click, and the prompt too.
+    private var commandLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(verbatim: "$ ")
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+            Text(job.command)
+                .foregroundStyle(.secondary)
+                .onTapGesture(count: 2) {
+                    let pasteboard = NSPasteboard.general
+                    pasteboard.clearContents()
+                    pasteboard.setString(job.command, forType: .string)
+                    copiedCommand = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        copiedCommand = false
+                    }
+                }
+                .help("Double-click to copy the command.")
+            if copiedCommand {
+                Text("  Copied")
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .font(.caption.monospaced())
     }
 
     /// The spinner of a package row while the job runs, then a green or a red

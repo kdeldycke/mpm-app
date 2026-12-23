@@ -221,7 +221,9 @@ struct PanelView: View {
     }
 
     private var footer: some View {
-        HStack(alignment: .firstTextBaseline) {
+        // The tops line up: on first baselines, the text of the buttons pulls
+        // the first line of the status below their top edge.
+        HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 // Redrawn every minute, so the relative times stay true while
                 // the panel stays open.

@@ -16,6 +16,8 @@
 - Group the Settings in a sidebar of five panes, like System Settings: *Managers*, *General*, *Upgrades*, *Updates* and *About*.
 - Open the Settings on the screen of the panel, and open closed Settings at their default size and place, on their first pane.
 - End the Terminal window of an upgrade on a ✓ or ✘ exit line, a gray link to report a wrong output, and a bold invitation to press a key.
+- Show the command of an upgrade behind a `$` prompt in the console, and copy it without the prompt at a double click.
+- Align the check times at the bottom of the panel with the top of its buttons.
 
 ## [`0.3.2` (2026-12-22)](https://github.com/kdeldycke/mpm-app/compare/v0.3.1...v0.3.2)
 
