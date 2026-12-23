@@ -2,6 +2,8 @@
 
 mpm.app runs on Apple silicon Macs with macOS 14 (Sonoma) or later. It bundles its own `mpm`, so it needs no other installation.
 
+To run mpm.app on an Intel Mac or on an older macOS, [ask for support in an issue](https://github.com/kdeldycke/mpm-app/issues/new). Give the model of your Mac and its macOS version.
+
 ```{todo}
 Try lower deployment targets, so that mpm.app runs on Macs older than macOS 14.
 `@Observable` sets the floor today, as `Package.swift` says, and a build with `.macOS(.v13)` lists the other APIs that need macOS 14.
