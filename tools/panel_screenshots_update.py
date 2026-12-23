@@ -24,20 +24,33 @@ the panel without a privacy prompt, set `ASSETS` to a scratch folder, then call
 `main`. For the plain panel, set `RENDERS` to `(("panel", "panel",
 PREFERENCES),)`.
 
+Off screen, the sidebar of the Settings comes out blank on macOS 26: AppKit
+draws no glass there. With `--on-screen`, which the workflow passes, each
+window of the Settings goes on a 2x display, and `screencapture` photographs it.
+That takes the Screen Recording grant, which a runner holds and a terminal of a
+Mac does not: a local run would open a privacy prompt. A photograph replaces the
+committed picture only when it differs from it by more than the noise of a
+capture.
+
 Locally, run it with the `SDKROOT` that the Swift build of this machine needs.
 
-Usage: ``tools/panel_screenshots_update.py``
+Usage: ``tools/panel_screenshots_update.py [--on-screen]``
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path
+
+import desktop_screenshots_update as desktop
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -265,11 +278,25 @@ def write_outdated_after(path: Path) -> None:
     path.write_text(json.dumps(outdated, indent=2), encoding="UTF-8")
 
 
-def main() -> int:
-    with tempfile.TemporaryDirectory() as temp:
+def main(on_screen: bool = False) -> int:
+    """Render each picture of `RENDERS`, in both appearances.
+
+    A failed picture leaves the committed one in place, and the others go on.
+
+    :param on_screen: Whether to photograph the Settings on screen, under a 2x
+        display, rather than draw them off screen.
+    :return: Process exit code: 1 when a picture failed.
+    """
+    failed = []
+    with tempfile.TemporaryDirectory() as temp, ExitStack() as stack:
         work = Path(temp)
         binary = build(work)
+        if on_screen:
+            # The photographs stay there, for the workflow to upload.
+            desktop.DIAGNOSTICS.mkdir(parents=True, exist_ok=True)
+            stack.enter_context(desktop.display_helper().virtual_display())
         for view, stem, preferences in RENDERS:
+            photographed = on_screen and view.startswith("settings-")
             for appearance in ("light", "dark"):
                 home = work / f"home-{view}-{appearance}"
                 stand_in = home / STAND_IN
@@ -289,20 +316,43 @@ def main() -> int:
                     "FAKE_MPM_UPGRADED": str(home / "upgraded"),
                     "FAKE_MPM_GATE": str(gate),
                     "SNAPSHOT_APP_ICON": str(APP_ICON),
+                    "SNAPSHOT_ON_SCREEN": "1" if photographed else "0",
                 }
                 target = ASSETS / f"{stem}-{appearance}.png"
+                frame = (
+                    desktop.DIAGNOSTICS / target.name if photographed else target
+                )
                 try:
                     subprocess.run(
-                        (str(binary), str(target), appearance, view, *preferences),
+                        (str(binary), str(frame), appearance, view, *preferences),
                         env=environment,
                         check=True,
                         timeout=180,
                     )
+                except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                    failed.append(target.name)
+                    continue
                 finally:
                     # Lets a stand-in that still waits answer and exit.
                     gate.touch()
+                if not photographed:
+                    continue
+                if desktop.differs(frame, target, None):
+                    shutil.copyfile(frame, target)
+                    print(f"{target.name}: updated")
+                else:
+                    print(f"{target.name}: kept, the photograph differs by noise only")
+    if failed:
+        print(f"failed: {', '.join(failed)}")
+        return 1
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--on-screen",
+        action="store_true",
+        help="photograph the Settings on screen, which takes the Screen Recording grant",
+    )
+    sys.exit(main(on_screen=parser.parse_args().on_screen))

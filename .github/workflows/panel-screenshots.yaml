@@ -26,8 +26,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Renders the Settings and the panel of mpm.app on a hosted macOS runner, from the sources of the app, against a
-# stand-in `mpm` that serves `bar-plugin/docs/outdated-sample.json`, `tools/managers-sample.json` and
+# Photographs the Settings and renders the panel of mpm.app on a hosted macOS runner, from the sources of the app,
+# against a stand-in `mpm` that serves `bar-plugin/docs/outdated-sample.json`, `tools/managers-sample.json` and
 # `tools/upgrade-sample.json`, for the settings page and the tutorial of the docs. See tools/panel_screenshots_update.py
 # for the rationale. The job then builds the app and photographs its panel open on the desktop, for the landing page of
 # https://mpm.run/: see tools/desktop_screenshots_update.py. Last, it photographs Terminal running an upgrade that the
@@ -59,9 +59,14 @@ jobs:
 
       # Each step carries its own cap: a job that dies on its own timeout reports
       # no step, and nothing says which one hung.
+      #
+      # The other pictures still reach the pull request when a picture of this
+      # step fails: the last step then fails the job.
       - name: Render the Settings and the panel
+        id: render
+        continue-on-error: true
         timeout-minutes: 20
-        run: python3 tools/panel_screenshots_update.py
+        run: python3 tools/panel_screenshots_update.py --on-screen
 
       # The capture launches the app itself, against the stand-in `mpm` that
       # serves the recorded packages: a runner has no package manager, and the
@@ -114,9 +119,17 @@ jobs:
           --add-path 'docs/assets/terminal-*.png'
 
       # A degraded publish still ends red: the pull request above carries the
-      # other pictures, and this step reports the capture that failed.
-      - name: Fail on a failed capture of Terminal
-        if: steps.terminal.outcome == 'failure'
+      # other pictures, and this step reports the captures that failed.
+      - name: Fail on a failed capture
+        if: steps.render.outcome == 'failure' || steps.terminal.outcome == 'failure'
+        env:
+          RENDER: ${{ steps.render.outcome }}
+          TERMINAL: ${{ steps.terminal.outcome }}
         run: |
-          echo "::error::The capture of Terminal failed: see the step *Photograph an upgrade in Terminal*."
+          if [ "${RENDER}" = failure ]; then
+            echo "::error::A picture failed: see the step *Render the Settings and the panel*."
+          fi
+          if [ "${TERMINAL}" = failure ]; then
+            echo "::error::The capture of Terminal failed: see the step *Photograph an upgrade in Terminal*."
+          fi
           exit 1

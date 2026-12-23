@@ -23,6 +23,13 @@
 // once, and the footer of the panel is re-dated before the draw (see
 // FOOTER_AGE).
 //
+// Off screen, AppKit draws no glass: on macOS 26 the sidebar of the Settings
+// comes out as a blank pane, without its rows. With SNAPSHOT_ON_SCREEN set to
+// 1, the Settings window goes on screen instead, and `screencapture` takes it
+// as the window server composites it (see `photograph`). That takes the Screen
+// Recording grant, which a hosted runner holds: a terminal of a Mac would open
+// a privacy prompt instead.
+//
 // Arguments: <output PNG> <light|dark> <view> [-prefKey value ...], where the
 // view is one of VIEWS.
 
@@ -60,6 +67,21 @@ let FOOTER_AGE: TimeInterval = 75
 /// its window opens at.
 let SETTINGS_WIDTH = SettingsView.idealSize.width
 
+/// Whether to photograph the Settings on screen: see the top of this file.
+let ON_SCREEN = ProcessInfo.processInfo.environment["SNAPSHOT_ON_SCREEN"] == "1"
+
+/// Smallest number of saturated pixels in the sidebar of a photograph whose
+/// rows were drawn.
+///
+/// The tiles of the indigo, green and blue icons and the accent color of the
+/// selected row each give over a thousand pixels at 2x. A sidebar drawn
+/// without its rows is gray glass, with none.
+let SIDEBAR_SATURATED_PIXELS = 1000
+
+/// Gap between the brightest and the darkest channel of a saturated pixel,
+/// out of 255. The brown tile is under it, the gray one far under it.
+let SATURATION = 80
+
 /// A window that draws its controls like the key window.
 ///
 /// This process cannot become active, so its window draws every switch and
@@ -70,6 +92,12 @@ let SETTINGS_WIDTH = SettingsView.idealSize.width
 final class KeyLookWindow: NSWindow {
     @objc(hasKeyAppearance)
     func drawsLikeKeyWindow() -> Bool {
+        true
+    }
+
+    /// A borderless window never becomes key, and a window on screen that is
+    /// not key draws its selected sidebar row in gray.
+    override var canBecomeKey: Bool {
         true
     }
 }
@@ -114,10 +142,10 @@ func hostPanel(store: AppStore, updater: AppUpdater?, in window: NSWindow) -> NS
     return controller
 }
 
-/// The scroll view of the form of a pane: the widest one, as the list of the
-/// sidebar has its own.
+/// The scroll views of the Settings, narrowest first: the list of the sidebar,
+/// then the form of the pane.
 @MainActor
-func formScrollView(in view: NSView) -> NSScrollView? {
+func scrollViews(in view: NSView) -> [NSScrollView] {
     var found: [NSScrollView] = []
     func collect(_ view: NSView) {
         if let scrollView = view as? NSScrollView {
@@ -126,7 +154,13 @@ func formScrollView(in view: NSView) -> NSScrollView? {
         view.subviews.forEach(collect)
     }
     collect(view)
-    return found.max { $0.frame.width < $1.frame.width }
+    return found.sorted { $0.frame.width < $1.frame.width }
+}
+
+/// The scroll view of the form of a pane: the widest one.
+@MainActor
+func formScrollView(in view: NSView) -> NSScrollView? {
+    scrollViews(in: view).last
 }
 
 /// Hosts the Settings on `pane` in `window`, as tall as the form of the pane.
@@ -230,6 +264,79 @@ func writePNG(of view: NSView, to output: URL) -> Int32 {
     return 0
 }
 
+/// Photographs `window` on screen into a PNG file with `screencapture`, then
+/// checks that the photograph is at 2x and that its sidebar drew its rows.
+///
+/// The screen of a runner is 1x: the caller raises a 2x display first.
+///
+/// - Parameter sidebar: The scroll view of the list of the sidebar, which takes
+///   the focus, like after a click on a row: a list without the focus draws its
+///   selected row in gray.
+@MainActor
+func photograph(_ window: NSWindow, sidebar: NSScrollView, to output: URL) -> Int32 {
+    guard let screen = NSScreen.screens.first else {
+        print("no screen to put the Settings on")
+        return 1
+    }
+    let visible = screen.visibleFrame
+    window.setFrameTopLeftPoint(NSPoint(x: visible.minX + 40, y: visible.maxY - 40))
+    NSApp.activate()
+    window.makeKeyAndOrderFront(nil)
+    window.orderFrontRegardless()
+    window.makeFirstResponder(sidebar.documentView)
+    // The window server composites the glass of the window over a few frames.
+    RunLoop.main.run(until: Date().addingTimeInterval(2))
+    let capture = Process()
+    capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+    // No sound, no shadow, and this window alone.
+    capture.arguments = ["-x", "-o", "-l\(window.windowNumber)", output.path]
+    do {
+        try capture.run()
+    } catch {
+        print("cannot run screencapture: \(error)")
+        return 1
+    }
+    capture.waitUntilExit()
+    guard capture.terminationStatus == 0,
+        let bitmap = NSImageRep(contentsOf: output) as? NSBitmapImageRep
+    else {
+        print("screencapture took no picture of window \(window.windowNumber): exit \(capture.terminationStatus)")
+        return 1
+    }
+    let size = window.frame.size
+    let scale = CGFloat(bitmap.pixelsWide) / size.width
+    let shown = String(format: "%.2f", scale)
+    print("photographed \(output.path) (\(Int(size.width))x\(Int(size.height)) pt at \(shown)x)")
+    guard scale.rounded() >= 2 else {
+        print("the window came back at \(shown)x, not 2x")
+        return 1
+    }
+    // The sidebar in the pixels of the photograph, whose rows count from the
+    // top.
+    let frame = sidebar.convert(sidebar.bounds, to: nil)
+    let columns = max(0, Int(frame.minX * scale))..<min(bitmap.pixelsWide, Int(frame.maxX * scale))
+    let rows = max(0, Int((size.height - frame.maxY) * scale))..<min(bitmap.pixelsHigh, Int((size.height - frame.minY) * scale))
+    let first = bitmap.bitmapFormat.contains(.alphaFirst) ? 1 : 0
+    let threshold = SATURATION * ((1 << bitmap.bitsPerSample) - 1) / 255
+    var pixel = [Int](repeating: 0, count: max(4, bitmap.samplesPerPixel))
+    var saturated = 0
+    for y in rows {
+        for x in columns {
+            bitmap.getPixel(&pixel, atX: x, y: y)
+            let color = pixel[first..<first + 3]
+            if let brightest = color.max(), let darkest = color.min(), brightest - darkest > threshold {
+                saturated += 1
+            }
+        }
+    }
+    print("sidebar: \(saturated) saturated pixels")
+    guard saturated >= SIDEBAR_SATURATED_PIXELS else {
+        print("the sidebar drew no rows: \(saturated) saturated pixels, under \(SIDEBAR_SATURATED_PIXELS)")
+        return 1
+    }
+    return 0
+}
+
 /// Upgrades UPGRADED_PACKAGE from the panel, then waits until the upgrade runs,
 /// or until it ended and the check that follows it ended too.
 ///
@@ -272,9 +379,14 @@ func render() -> Int32 {
     }
     let view = arguments[3]
     let output = URL(fileURLWithPath: arguments[1])
+    let onScreen = ON_SCREEN && view.hasPrefix("settings-")
 
     let app = NSApplication.shared
-    app.setActivationPolicy(.prohibited)
+    // An app that may not show windows cannot put the Settings on screen.
+    app.setActivationPolicy(onScreen ? .accessory : .prohibited)
+    if onScreen {
+        app.finishLaunching()
+    }
     // This program runs outside a bundle, with the generic icon of macOS: give
     // it the icon of the app, which the Settings show.
     guard let iconPath = ProcessInfo.processInfo.environment["SNAPSHOT_APP_ICON"],
@@ -313,7 +425,15 @@ func render() -> Int32 {
         else {
             return 1
         }
-        return writePNG(of: controller.view, to: output)
+        guard onScreen else {
+            return writePNG(of: controller.view, to: output)
+        }
+        let found = scrollViews(in: controller.view)
+        guard found.count > 1, let sidebar = found.first else {
+            print("no list in the sidebar of the Settings")
+            return 1
+        }
+        return photograph(window, sidebar: sidebar, to: output)
     }
 
     var updater: AppUpdater?
