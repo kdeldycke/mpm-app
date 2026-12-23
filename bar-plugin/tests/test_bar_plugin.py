@@ -618,8 +618,9 @@ def test_render_section_header(
     if not outdated:
         data["fakemanager"]["packages"] = []
 
-    # The menu bar line and the section separator precede the header.
-    assert MPMPlugin().render(data).splitlines()[2] == expected
+    # The menu bar line, a separator, the invitation and the section separator
+    # precede the header.
+    assert MPMPlugin().render(data).splitlines()[4] == expected
 
 
 @pytest.mark.parametrize(
@@ -900,8 +901,40 @@ def test_plugin_about_footer(monkeypatch, capsys, swiftbar, host):
     assert "--mpm 9.9.9.dev0+abc1234" in out
     assert "--/somewhere/mpm" in out
     assert f"href={bar_plugin.PLUGIN_DOCS_URL}" in out
-    invite = "Switch to mpm.app, the app that replaces this plugin"
-    assert f"{invite} | href={bar_plugin.APP_INSTALL_URL}" in out
+
+
+@pytest.mark.parametrize(
+    ("swiftbar_version", "runnable", "stdout"),
+    (
+        pytest.param("2.1.0", True, json.dumps(_outdated_fixture()), id="packages"),
+        pytest.param("2.1.0", True, "not JSON", id="mpm-fails"),
+        pytest.param("2.1.0", False, "{}", id="mpm-missing"),
+        pytest.param("2.0.0", True, "{}", id="host-too-old"),
+    ),
+)
+def test_plugin_invitation_opens_every_menu(
+    monkeypatch, capsys, swiftbar_version, runnable, stdout
+):
+    """The first row of each menu invites to switch to mpm.app, error menus too."""
+    _pin_plugin_env(monkeypatch, align_columns=True)
+    monkeypatch.setenv("SWIFTBAR", "true")
+    monkeypatch.setenv("SWIFTBAR_VERSION", swiftbar_version)
+    monkeypatch.setenv("VAR_ALWAYS_VISIBLE", "true")
+    monkeypatch.setattr(bar_plugin, "run", _fake_run(stdout))
+    plugin = _plugin_with_mpm()
+    if not runnable:
+        plugin.__dict__["best_mpm"] = bar_plugin.Candidate(
+            ("/somewhere/mpm",), False, False, None, "mpm not found", ""
+        )
+
+    plugin.print_menu()
+
+    lines = capsys.readouterr().out.splitlines()
+    first_row = lines[lines.index("---") + 1]
+    assert first_row.startswith(
+        f"{bar_plugin.APP_INVITATION} | href={bar_plugin.APP_URL}"
+    )
+    assert sum(bar_plugin.APP_INVITATION in line for line in lines) == 1
 
 
 def _capture_driver():
@@ -1079,12 +1112,11 @@ class TestBarPlugin:
             ),
             False,
         ),
+        # Invitation to switch to mpm.app. Required: it opens any menu that
+        # renders at all, and these runs all render one.
+        (rf"{re.escape(bar_plugin.APP_INVITATION)} \| href=\S+( .+)?$", True),
         # About footer. Every one of its rows is required: the footer closes
-        # any menu that renders at all, and these runs all render one.
-        (
-            r"Switch to mpm\.app, the app that replaces this plugin \| href=\S+( .+)?$",
-            True,
-        ),
+        # any menu that renders at all.
         (r"About \|( .+)?$", True),
         (r"--Meta Package Manager \((SwiftBar|Xbar) plugin\) \S+ \|( .+)?$", True),
         (r"--mpm (\S+|not found) \|( .+)?$", True),

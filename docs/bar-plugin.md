@@ -1,7 +1,7 @@
 # {octicon}`plug` SwiftBar & Xbar plugin
 
 ```{tip}
-[mpm.app](index.md) replaces this plugin on macOS: a native menu bar app that bundles its own `mpm`. See [its installation](install.md). The footer of the plugin menu links there too.
+[mpm.app](index.md) replaces this plugin on macOS: a native menu bar app that bundles its own `mpm`. See [its installation](install.md). The first row of the plugin menu, *🆕 Switch to mpm.app*, links to the app too.
 ```
 
 The Meta Package Manager project is actively maintaining a plugin that is both compatible with [SwiftBar](https://github.com/swiftbar/SwiftBar) and [Xbar](https://github.com/matryer/xbar).

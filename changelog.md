@@ -22,6 +22,7 @@
 - Align the check times at the bottom of the panel with the top of its buttons.
 - Give each small control of the panel and the Settings a touch area of at least 36 points, for a Mac with a touchscreen.
 - Add a shortcut menu to each upgrade, which runs it in the panel or in Terminal and copies its command.
+- Open each menu of the SwiftBar and Xbar plugin on a 🆕 invitation to switch to mpm.app, which links to its repository.
 - Add a tutorial to the docs, a picture of each pane of the Settings, and a *Touchscreen* tab beside each picture of the app.
 
 ## [`0.3.2` (2026-12-22)](https://github.com/kdeldycke/mpm-app/compare/v0.3.1...v0.3.2)

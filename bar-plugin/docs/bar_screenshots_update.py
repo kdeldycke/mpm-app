@@ -514,11 +514,21 @@ beside it. Xbar names its items not at all, ignores the write, and the capture
 finds the item wherever it landed.
 """
 
-FIRST_ROW = (40, 15)
-"""Offset from a menu's top-left corner into its first row.
+FIRST_SECTION = (40, 50)
+"""Offset from a menu's top-left corner into the row of its first section.
 
 Reckoned rather than asked for, on the one host whose accessibility tree answers
-nothing. A menu's first row is at its top, and this only has to land inside it.
+nothing, and it only has to land inside that row. The first row of the menu
+invites to switch to mpm.app, and a separator follows it: the Xbar captures
+measure 24 points for a row and 11 for a separator, and 15 points from the top
+land inside the first row.
+"""
+
+FIRST_SECTION_ITEM = 3
+"""Index of the first section among the `menu item` of an open SwiftBar menu.
+
+System Events counts a separator as a menu item, so the invitation to switch to
+mpm.app is item 1 and its separator item 2.
 """
 
 CLOCK_PINNED = False
@@ -1876,17 +1886,17 @@ def expand_first_section(host: Host, bounds: dict[str, float]) -> None:
     accordions a click expands in place; Xbar builds real submenus, which open
     on hover.
 
-    SwiftBar's row is asked for by name; Xbar's is reckoned from the top-left of
-    its menu, that being where a first row is and its accessibility tree
-    answering nothing.
+    SwiftBar's row is asked for by its index, {data}`FIRST_SECTION_ITEM`; Xbar's
+    is reckoned from the top-left of its menu, {data}`FIRST_SECTION`, its
+    accessibility tree answering nothing.
     """
     if host is SWIFTBAR:
-        row = menu_row(host, "1")
+        row = menu_row(host, str(FIRST_SECTION_ITEM))
         if row is None:
             return
         mouse("click", *row)
     else:
-        mouse("move", bounds["x"] + FIRST_ROW[0], bounds["y"] + FIRST_ROW[1])
+        mouse("move", bounds["x"] + FIRST_SECTION[0], bounds["y"] + FIRST_SECTION[1])
     time.sleep(3)
 
 

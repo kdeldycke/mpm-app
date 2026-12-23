@@ -152,8 +152,22 @@ INSTALL_DOCS_URL = "https://mpm.run/install/"
 package, Homebrew or a standalone binary also install `mpm`.
 """
 
-APP_INSTALL_URL = "https://mpm.run/app/install/"
-"""Installation page of mpm.app, which the footer of the menu invites to switch to."""
+APP_INVITATION = "🆕 Switch to mpm.app, the app that replaces this plugin"
+"""Label of the first row of every menu, which links to {data}`APP_URL`.
+
+The emoji shows in both hosts, like the 🆙 of the upgrade rows. A badge would
+need SwiftBar, and the badge shows only counts that ask for an action. A
+background color would need the ANSI codes of SwiftBar, which paint behind the
+letters only.
+"""
+
+APP_URL = "https://github.com/kdeldycke/mpm-app"
+"""Repository of mpm.app, which {data}`APP_INVITATION` links to.
+
+Its readme shows the app, its features and how to install it. A copy of this
+plugin keeps the link it was installed with, and the address of a repository
+outlasts the paths of a documentation site.
+"""
 
 PLUGIN_DOCS_URL = "https://mpm.run/app/bar-plugin/"
 """Documentation of this plugin, linked from the About submenu.
@@ -1015,10 +1029,20 @@ class MPMPlugin:
                 "refresh=true",
             )
 
-    @staticmethod
-    def print_error_header() -> None:
+    def print_invitation(self) -> None:
+        """Open the menu on {data}`APP_INVITATION`, its first row.
+
+        mpm.app replaces this plugin, so every menu that renders opens on the
+        invitation, error menus included: the app bundles its own `mpm`, which
+        also answers an `mpm` that is missing or too old.
+        """
+        print("---")
+        self.pp(APP_INVITATION, f"href={APP_URL}", self.default_font)
+
+    def print_error_header(self) -> None:
         """Print the menu header of a blocking error."""
-        MPMPlugin.pp("❗️", "dropdown=false")
+        self.pp("❗️", "dropdown=false")
+        self.print_invitation()
         print("---")
 
     def print_error(self, message: str | Exception, submenu: str = "") -> None:
@@ -1193,6 +1217,7 @@ class MPMPlugin:
             + (f" ⚠️{total_errors}" if total_errors else ""),
             "dropdown=false",
         )
+        self.print_invitation()
 
         submenu = "--" if self.group_by_manager else ""
 
@@ -1273,7 +1298,7 @@ class MPMPlugin:
         return capture.getvalue()
 
     def print_about(self) -> None:
-        """Print the menu footer: an invitation to switch to mpm.app, then the versions.
+        """Print the menu footer: the versions, in an *About* submenu.
 
         This script and `mpm` are installed and updated separately. A plugin
         file copied into the host's folder keeps its version while `mpm`
@@ -1281,19 +1306,12 @@ class MPMPlugin:
         line reports the release as printed, with its suffix. The ranking
         compares the numeric part only.
 
-        mpm.app replaces this plugin, so the first row of the footer links to its
-        installation. The versions share one collapsed row: three more visible
-        rows would push the package list down for a user who opened the menu to
-        read it.
+        The versions share one collapsed row: three more visible rows would push
+        the package list down for a user who opened the menu to read it.
         """
         host = "SwiftBar" if self.is_swiftbar else "Xbar"
         best = self.best_mpm
         print("---")
-        self.pp(
-            "Switch to mpm.app, the app that replaces this plugin",
-            f"href={APP_INSTALL_URL}",
-            self.default_font,
-        )
         self.pp("About", self.default_font)
         self.pp(
             f"--Meta Package Manager ({host} plugin) {self.plugin_version}",
