@@ -224,29 +224,22 @@ struct PanelView: View {
         // The tops line up: on first baselines, the text of the buttons pulls
         // the first line of the status below their top edge.
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                // Redrawn every minute, so the relative times stay true while
-                // the panel stays open.
-                TimelineView(.everyMinute) { _ in
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let generatedAt = store.snapshot?.generatedAt {
-                            Text("Last check \(generatedAt, format: .relative(presentation: .named))")
-                        }
-                        if store.isRefreshing {
-                            Text("Checking now…")
-                        } else if let nextCheck = store.nextCheck {
-                            Text("Next check \(nextCheck, format: .relative(presentation: .named))")
-                        }
+            // Redrawn every minute, so the relative times stay true while the
+            // panel stays open. The versions are in the *About* pane of the
+            // Settings, which keeps the panel to the packages.
+            TimelineView(.everyMinute) { _ in
+                VStack(alignment: .leading, spacing: 2) {
+                    if let generatedAt = store.snapshot?.generatedAt {
+                        Text("Last check \(generatedAt, format: .relative(presentation: .named))")
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    if store.isRefreshing {
+                        Text("Checking now…")
+                    } else if let nextCheck = store.nextCheck {
+                        Text("Next check \(nextCheck, format: .relative(presentation: .named))")
+                    }
                 }
-                // The two versions that a bug report needs: the app, then the
-                // mpm it runs.
-                Text(verbatim: store.mpmVersion.map { "app \(AppVersion.current) / cli \($0)" }
-                    ?? "app \(AppVersion.current)")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             Spacer()
             // The biggest action of the panel spells itself out, beside the

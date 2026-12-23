@@ -19,7 +19,6 @@
 - End the Terminal window of an upgrade on a ✓ or ✘ exit line, a gray link to report a wrong output, and a bold invitation to press a key.
 - Show the command of an upgrade behind a `$` prompt in the console, and copy it without the prompt at a double click.
 - Align the check times at the bottom of the panel with the top of its buttons.
-- Show the versions of both the app and its mpm at the bottom of the panel, as `app X / cli Y`.
 
 ## [`0.3.2` (2026-12-22)](https://github.com/kdeldycke/mpm-app/compare/v0.3.1...v0.3.2)
 
