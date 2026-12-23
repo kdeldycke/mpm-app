@@ -42,7 +42,18 @@ The [installation page](https://mpm.run/app/install/) has the other methods, and
 This repository also holds two other front ends of mpm:
 
 - The [GNOME Shell extension](https://mpm.run/app/gnome-shell/), a top bar indicator of the GNOME desktop that lists and upgrades the outdated packages.
+
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/kdeldycke/mpm-app/main/docs/assets/gnome-shell-grouped-standard-rendering-dark.png">
+    <img src="https://raw.githubusercontent.com/kdeldycke/mpm-app/main/docs/assets/gnome-shell-grouped-standard-rendering-light.png" width="430" alt="The GNOME Shell extension menu, with outdated packages grouped by manager">
+  </picture>
+
 - The [SwiftBar and Xbar plugin](https://mpm.run/app/bar-plugin/), a Python script around the `mpm` CLI and the original menu bar plugin. On macOS, mpm.app replaces it.
+
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/kdeldycke/mpm-app/main/docs/assets/swiftbar-grouped-standard-rendering-dark.png">
+    <img src="https://raw.githubusercontent.com/kdeldycke/mpm-app/main/docs/assets/swiftbar-grouped-standard-rendering-light.png" width="415" alt="The menu of the plugin in SwiftBar, with outdated packages grouped by manager">
+  </picture>
 
 ## Development
 
