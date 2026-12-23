@@ -240,7 +240,10 @@ final class AppStore {
         // before the script runs: `clear` starts the window on the command of
         // the upgrade. The script waits for a key before it ends: a Terminal
         // profile set to close the window when the shell exits cleanly would
-        // otherwise take the output away as soon as mpm succeeds.
+        // otherwise take the output away as soon as mpm succeeds. After the
+        // key, the script exits with status 0 whatever mpm returned, which
+        // the exit line shows: such a profile then also closes the window of
+        // a failed upgrade, as the last line says.
         let script = """
         #!/bin/zsh
         rm -f -- "$0"
@@ -266,7 +269,7 @@ final class AppStore {
         print
         print -P -- '%B⏎ Press any key to close this window.%b'
         read -sk1
-        exit $exit_code
+        exit 0
 
         """
         // Terminal shows the name of the script in its title: a folder of its
