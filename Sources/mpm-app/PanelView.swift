@@ -647,6 +647,10 @@ private extension NSAppearance {
 /// capped at `maxHeight`, whatever size the parent proposes. Its minimum,
 /// ideal and maximum sizes are then the same, so a window sized to the minimum
 /// of its content still shows a scroll view in full.
+///
+/// A finite width wider than that is taken too: the footer can make the panel
+/// wider than the list, and the list then spans the panel, so its lines reach
+/// both edges and its buttons line up with the ones of the footer.
 struct IdealSizeLayout: Layout {
     let minWidth: CGFloat
     let maxHeight: CGFloat
@@ -656,7 +660,8 @@ struct IdealSizeLayout: Layout {
             return .zero
         }
         let ideal = child.sizeThatFits(.unspecified)
-        return CGSize(width: max(ideal.width, minWidth), height: min(ideal.height, maxHeight))
+        let offered = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 0
+        return CGSize(width: max(ideal.width, minWidth, offered), height: min(ideal.height, maxHeight))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
