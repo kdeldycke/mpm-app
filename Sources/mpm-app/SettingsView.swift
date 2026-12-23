@@ -100,7 +100,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case managers
     case general
     case upgrades
-    case updates
     case about
 
     var id: Self {
@@ -112,7 +111,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .managers: "Managers"
         case .general: "General"
         case .upgrades: "Upgrades"
-        case .updates: "Updates"
         case .about: "About"
         }
     }
@@ -123,7 +121,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .managers: "shippingbox.fill"
         case .general: "gearshape.fill"
         case .upgrades: "slider.horizontal.3"
-        case .updates: "arrow.down.circle.fill"
         case .about: "info.circle.fill"
         }
     }
@@ -135,7 +132,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .managers: .brown
         case .general: .gray
         case .upgrades: .indigo
-        case .updates: .green
         case .about: .blue
         }
     }
@@ -182,16 +178,10 @@ struct SettingsView: View {
     /// The repository of mpm, as `vendor/mpm.json` names it.
     private static let mpmRepository = "https://github.com/kdeldycke/meta-package-manager"
 
-    /// The panes of the sidebar: *Updates* only in a bundle that reads the
-    /// update feed.
-    private var panes: [SettingsPane] {
-        SettingsPane.allCases.filter { $0 != .updates || updater?.isAvailable == true }
-    }
-
     var body: some View {
         let pane = selection ?? .managers
         NavigationSplitView {
-            List(panes, selection: $selection) { pane in
+            List(SettingsPane.allCases, selection: $selection) { pane in
                 Label {
                     Text(pane.title)
                 } icon: {
@@ -217,8 +207,9 @@ struct SettingsView: View {
         }
     }
 
-    /// The sections of one pane. A pane that holds one section gives it no
-    /// header: the title of the window names it.
+    /// The sections of one pane. Only those of *General* have a header: the
+    /// title of the window names the pane, and the icon of the app heads
+    /// *About*.
     @ViewBuilder
     private func sections(of pane: SettingsPane) -> some View {
         switch pane {
@@ -242,11 +233,15 @@ struct SettingsView: View {
             }
         case .upgrades:
             upgradesSection
-        case .updates:
+        case .about:
+            Section {
+            } header: {
+                aboutHeader
+            }
+            // Only a bundle that reads the update feed checks for updates.
             if let updater, updater.isAvailable {
                 updatesSection(updater)
             }
-        case .about:
             diagnosticsSection
         }
     }
@@ -499,53 +494,24 @@ struct SettingsView: View {
         ids.sorted().joined(separator: ",")
     }
 
-    // MARK: Diagnostics.
+    // MARK: About.
 
-    /// The versions of the app and of its mpm beside the icon that both share,
-    /// then the mpm that the app runs.
-    ///
-    /// The binary row stays out of the column beside the icon: its path needs
-    /// the full width of the section to fit on one line.
-    private var diagnosticsSection: some View {
-        Section {
-            HStack(spacing: 12) {
-                // A program outside a bundle, like a `swift run` build, gets
-                // the generic icon of macOS.
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
-                    .frame(width: Self.iconSize, height: Self.iconSize)
-                    .padding(.leading, -Self.iconSize * Self.iconMargin)
-                    .accessibilityHidden(true)
-                // The two lines share one row of the form, so they get the
-                // padding that the form puts around the separator of two rows.
-                VStack(spacing: 0) {
-                    appVersionRow
-                        .padding(.bottom, Self.rowPadding)
-                    Divider()
-                    mpmVersionRow
-                        .padding(.top, Self.rowPadding)
-                }
-            }
-            binaryRow
-        }
-    }
-
-    /// Side of the app icon in the Diagnostics section, in points.
-    private static let iconSize: CGFloat = 64
-
-    /// Share of its side that a macOS icon keeps transparent on each edge: 100
-    /// of 1024 points on the icon template. Pulling the icon left by that
-    /// margin lines its squircle up with the labels of the other rows.
-    private static let iconMargin: CGFloat = 100 / 1024
-
-    /// Space between the content of a row of the form and its separator, in
-    /// points.
-    private static let rowPadding: CGFloat = 10
-
-    private var appVersionRow: some View {
-        LabeledContent("mpm.app version") {
+    /// The head of *About*, like the About window of an app: the icon, the name
+    /// and the version of the app, then its pages.
+    private var aboutHeader: some View {
+        VStack(spacing: 8) {
+            // A program outside a bundle, like a `swift run` build, gets the
+            // generic icon of macOS.
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: Self.iconSize, height: Self.iconSize)
+                .accessibilityHidden(true)
+            Text(verbatim: "mpm.app")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.primary)
             HStack(spacing: 8) {
-                Text(AppVersion.current)
+                Text("Version \(AppVersion.current)")
+                    .foregroundStyle(.secondary)
                 Link(destination: AppVersion.changelogURL) {
                     Image(systemName: "doc.text")
                 }
@@ -559,6 +525,41 @@ struct SettingsView: View {
                         : "GitHub releases of mpm.app"
                 )
             }
+            HStack(spacing: 16) {
+                Link("Website", destination: Self.website)
+                Link("Documentation", destination: Self.documentation)
+                Link("Source code", destination: AppVersion.sourceURL)
+                Link("License", destination: AppVersion.licenseURL)
+            }
+        }
+        .font(.body)
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 8)
+    }
+
+    /// Side of the app icon at the head of *About*, in points.
+    private static let iconSize: CGFloat = 96
+
+    /// The landing page of mpm and of its apps.
+    private static let website = URL(string: "https://mpm.run/")!
+
+    /// The documentation of mpm.app: the `Documentation` URL of
+    /// `pyproject.toml`.
+    private static let documentation = URL(string: "https://mpm.run/app/")!
+
+    // MARK: Diagnostics.
+
+    /// The mpm that the app runs, with its version, then the copyright notice
+    /// of the app.
+    private var diagnosticsSection: some View {
+        Section {
+            mpmVersionRow
+            binaryRow
+        } footer: {
+            Text(AppVersion.copyright)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
         }
     }
 

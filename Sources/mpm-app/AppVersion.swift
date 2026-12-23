@@ -9,6 +9,11 @@ import Foundation
 enum AppVersion {
     static let current = "0.4.0.dev0"
 
+    /// The copyright notice of mpm.app, which the *About* pane of the Settings
+    /// shows. `tools/package.sh` reads it for the `NSHumanReadableCopyright` of
+    /// the bundle.
+    static let copyright = "© Kevin Deldycke. Licensed under AGPL-3.0-or-later."
+
     /// The repository of mpm.app.
     private static let repository = "https://github.com/kdeldycke/mpm-app"
 
@@ -17,12 +22,27 @@ enum AppVersion {
         !current.contains(".dev")
     }
 
+    /// The sources as of `current`: the tag of a release, or `main` for the
+    /// version in development, which has no tag.
+    private static var ref: String {
+        isRelease ? "v\(current)" : "main"
+    }
+
+    /// The repository of the sources of mpm.app.
+    static var sourceURL: URL {
+        URL(string: repository) ?? URL(fileURLWithPath: "/")
+    }
+
     /// The changelog as of `current`. The documentation does not publish it:
     /// the tag of a release opens it on the section of that release, and `main`
     /// on the section of the version in development.
     static var changelogURL: URL {
-        let ref = isRelease ? "v\(current)" : "main"
-        return URL(string: "\(repository)/blob/\(ref)/changelog.md") ?? URL(fileURLWithPath: "/")
+        URL(string: "\(repository)/blob/\(ref)/changelog.md") ?? URL(fileURLWithPath: "/")
+    }
+
+    /// The license of the sources as of `current`.
+    static var licenseURL: URL {
+        URL(string: "\(repository)/blob/\(ref)/license") ?? URL(fileURLWithPath: "/")
     }
 
     /// The GitHub release of `current`, or the list of releases for a

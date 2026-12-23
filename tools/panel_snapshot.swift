@@ -73,9 +73,9 @@ let ON_SCREEN = ProcessInfo.processInfo.environment["SNAPSHOT_ON_SCREEN"] == "1"
 /// Smallest number of saturated pixels in the sidebar of a photograph whose
 /// rows were drawn.
 ///
-/// The tiles of the indigo, green and blue icons and the accent color of the
-/// selected row each give over a thousand pixels at 2x. A sidebar drawn
-/// without its rows is gray glass, with none.
+/// In the photographs of a macOS 26 runner, the indigo and the blue tiles give
+/// about 1200 such pixels each, and the selected row about 12000 more, in the
+/// accent color. A sidebar drawn without its rows is gray glass, with none.
 let SIDEBAR_SATURATED_PIXELS = 1000
 
 /// Gap between the brightest and the darkest channel of a saturated pixel,

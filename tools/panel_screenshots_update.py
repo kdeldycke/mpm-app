@@ -83,7 +83,7 @@ The app reads these as arguments, like any user default. The photographs of
 `tools/desktop_screenshots_update.py` show the panel in this layout.
 """
 
-SETTINGS_PANES = ("managers", "general", "upgrades", "updates", "about")
+SETTINGS_PANES = ("managers", "general", "upgrades", "about")
 """The panes of the sidebar of the Settings, in its order: one picture each, with
 the default values. `SettingsPane` of the app lists the same."""
 

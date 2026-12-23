@@ -16,6 +16,12 @@ if [[ -z "${SOURCE_VERSION}" ]]; then
 	echo "Sources/mpm-app/AppVersion.swift holds no version." >&2
 	exit 1
 fi
+# The copyright notice that the About pane of the app shows.
+COPYRIGHT="$(sed -n 's/.*static let copyright = "\([^"]*\)".*/\1/p' "${ROOT}/Sources/mpm-app/AppVersion.swift")"
+if [[ -z "${COPYRIGHT}" ]]; then
+	echo "Sources/mpm-app/AppVersion.swift holds no copyright notice." >&2
+	exit 1
+fi
 # The release workflow passes the version of the release it builds: the sources
 # of that release must carry it.
 VERSION="${VERSION:-${SOURCE_VERSION}}"
@@ -162,7 +168,7 @@ cat >"${APP_DIR}/Contents/Info.plist" <<PLIST
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>© Kevin Deldycke. Licensed under AGPL-3.0-or-later.</string>
+	<string>${COPYRIGHT}</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>
