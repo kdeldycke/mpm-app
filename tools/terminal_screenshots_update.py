@@ -7,8 +7,9 @@ The app runs as `tools/desktop_screenshots_update.py` runs it, against the
 stand-in `mpm`, with `-upgradeInTerminal YES`: a click on a package row then
 opens Terminal on the `.command` script of the app, and the stand-in prints the
 transcript of a real upgrade there. The script presses the row of `ROW` with
-`AXPress`, waits for the Terminal window, sizes it, then photographs that window
-alone with `screencapture -l`, on the 2x display of the desktop capture.
+`AXPress`, waits for the Terminal window, then photographs that window alone
+with `screencapture -l`, at the size of its profile, on the 2x display of the
+desktop capture. A resize after the output left the window empty.
 
 Terminal takes its *Basic* profile, whose colors follow the system appearance:
 the default profile of a runner stays dark in both. A local run gives the
@@ -26,6 +27,7 @@ Usage: ``tools/terminal_screenshots_update.py``
 from __future__ import annotations
 
 import json
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -52,10 +54,6 @@ PREFERENCES = (
 
 ROW = "typescript"
 """The package whose row the script presses: `tools/upgrade-sample.json` names it."""
-
-WINDOW = (80, 120, 600, 260)
-"""Where the Terminal window goes, as `x, y, width, height` in points: wide enough
-for the table of the upgrade, tall enough for its lines."""
 
 PROFILE_KEYS = ("Default Window Settings", "Startup Window Settings")
 """The keys of `com.apple.Terminal` that name the profile of a new window."""
@@ -106,22 +104,6 @@ end run
 """AppleScript that presses the first button of the panel for the package of its
 argument: one whose name or description starts with the package, or whose help
 holds the command that upgrades it. Without a match, it lists each button."""
-
-PLACE_WINDOW = """
-on run argv
-  set x to (item 1 of argv) as integer
-  set y to (item 2 of argv) as integer
-  set w to (item 3 of argv) as integer
-  set h to (item 4 of argv) as integer
-  tell application "System Events"
-    tell process "Terminal"
-      set position of window 1 to {x, y}
-      set size of window 1 to {w, h}
-    end tell
-  end tell
-end run
-"""
-"""AppleScript that moves and sizes the front window of Terminal."""
 
 WINDOWS_SOURCE = """
 import CoreGraphics
@@ -196,6 +178,32 @@ def write_profiles(profiles: dict[str, str | None]) -> None:
             )
 
 
+def report_settings(label: str) -> None:
+    """Print the profiles of Terminal, and which of them set their own colors.
+
+    :param label: What the report follows, for the log.
+    """
+    exported = subprocess.run(
+        ["defaults", "export", "com.apple.Terminal", "-"],
+        check=False,
+        capture_output=True,
+    )
+    if exported.returncode != 0:
+        print(f"{label}: no com.apple.Terminal domain", flush=True)
+        return
+    settings = plistlib.loads(exported.stdout)
+    profiles = settings.get("Window Settings", {})
+    colored = sorted(
+        name for name, profile in profiles.items() if "BackgroundColor" in profile
+    )
+    print(
+        f"{label}: default {settings.get('Default Window Settings')!r}, "
+        f"startup {settings.get('Startup Window Settings')!r}, "
+        f"profiles {sorted(profiles)}, with a background color {colored}",
+        flush=True,
+    )
+
+
 def build_lister(folder: Path) -> Path:
     """Compile the window lister of `WINDOWS_SOURCE`.
 
@@ -268,11 +276,12 @@ def brightness(path: Path, region: tuple[int, int, int, int]) -> float:
     return desktop.block_mean(path, rows, desktop.png_channels(path), region)
 
 
-def capture(lister: Path) -> dict[str, Path]:
+def capture(lister: Path) -> tuple[dict[str, Path], float]:
     """Start the upgrade in Terminal, then photograph its window in both looks.
 
     :param lister: The program of `build_lister`.
-    :return: The new frame of each appearance.
+    :return: The new frame of each appearance, and the width of the window in
+        points.
     :raises RuntimeError: When a step of the capture fails.
     """
     before = {window["id"] for window in terminal_windows(lister)}
@@ -288,13 +297,9 @@ def capture(lister: Path) -> dict[str, Path]:
             window for window in terminal_windows(lister) if window["id"] not in before
         ]
     window_id = new[0]["id"]
+    points = float(new[0]["bounds"]["Width"])
     # The stand-in prints at once: the wait lets the script reach its last line.
     time.sleep(3.0)
-    subprocess.run(
-        ["osascript", "-e", PLACE_WINDOW, *(str(value) for value in WINDOW)],
-        check=False,
-    )
-    time.sleep(1.0)
     frames = {}
     for dark, appearance in ((False, "light"), (True, "dark")):
         desktop.set_appearance(dark)
@@ -310,7 +315,7 @@ def capture(lister: Path) -> dict[str, Path]:
         )
         bounds = [w["bounds"] for w in terminal_windows(lister) if w["id"] == window_id]
         print(f"{appearance}: window {window_id} at {bounds}", flush=True)
-    return frames
+    return frames, points
 
 
 def main() -> int:
@@ -320,14 +325,17 @@ def main() -> int:
     """
     was_running = terminal_running()
     profiles = read_profiles()
+    report_settings("before")
     write_profiles(dict.fromkeys(PROFILE_KEYS, PROFILE))
+    report_settings("after the write")
     desktop.DIAGNOSTICS.mkdir(parents=True, exist_ok=True)
     try:
         restart_app()
         with tempfile.TemporaryDirectory(prefix="mpm-terminal-") as name:
             lister = build_lister(Path(name))
             with desktop.display_helper().virtual_display():
-                frames = capture(lister)
+                frames, points = capture(lister)
+        report_settings("after the capture")
     except RuntimeError as exc:
         print(exc)
         return 1
@@ -337,10 +345,9 @@ def main() -> int:
         if not was_running:
             subprocess.run(["killall", "Terminal"], check=False)
 
-    # Every other picture of the docs is at 2x. Terminal snaps the window to
-    # whole character cells, so the frame can come back a little narrower.
+    # Every other picture of the docs is at 2x.
     width, height = desktop.png_size(frames["light"])
-    scale = width / WINDOW[2]
+    scale = width / points
     if round(scale) < 2:
         print(f"the window came back at {scale:.2f}x, not 2x")
         return 1
