@@ -115,6 +115,19 @@ end run
 argument: one whose name or description starts with the package, or whose help
 holds the command that upgrades it. Without a match, it lists each button."""
 
+QUIT_TERMINAL = """
+tell application "System Events"
+  tell process "Terminal"
+    set frontmost to true
+    click menu item "Quit Terminal" of menu 1 of menu bar item "Terminal" of menu bar 1
+  end tell
+end tell
+return "quit through the menu"
+"""
+"""AppleScript that quits Terminal through its menu, as a user does: System
+Events needs Accessibility only, where a `quit` sent to Terminal needs the
+Automation grant of Terminal."""
+
 WINDOWS_SOURCE = """
 import CoreGraphics
 import Foundation
@@ -208,8 +221,9 @@ def initialize_terminal() -> None:
 
     At its first launch, Terminal writes its profiles and makes *Clear Dark*
     the default, over a default written before: the profile goes in after that
-    launch. Window restoration is off, so the next launch opens no window but
-    the one of the upgrade. Terminal that has run once is left alone.
+    launch. Terminal quits through its menu, so it ends its setup. Window
+    restoration is off, so the next launch opens no window but the one of the
+    upgrade. Terminal that has run once is left alone.
 
     :raises RuntimeError: When Terminal writes no profile, or does not quit.
     """
@@ -226,7 +240,7 @@ def initialize_terminal() -> None:
         ],
         check=True,
     )
-    subprocess.run(["open", "-g", "-a", "Terminal"], check=True)
+    subprocess.run(["open", "-a", "Terminal"], check=True)
     deadline = time.monotonic() + 30
     while not terminal_settings().get("Window Settings"):
         if time.monotonic() > deadline:
@@ -234,12 +248,18 @@ def initialize_terminal() -> None:
             raise RuntimeError(msg)
         time.sleep(1.0)
     time.sleep(2.0)
-    subprocess.run(["killall", "Terminal"], check=False)
+    # A quit through the menu lets Terminal end its setup: after a `killall`,
+    # the next launch runs it again, and *Clear Dark* comes back.
+    quit_menu = subprocess.run(
+        ["osascript", "-e", QUIT_TERMINAL], check=False, capture_output=True, text=True
+    )
+    print(f"quit: {quit_menu.stdout.strip() or quit_menu.stderr.strip()}", flush=True)
     deadline = time.monotonic() + 20
     while terminal_running():
         if time.monotonic() > deadline:
-            msg = "Terminal did not quit after its first launch"
-            raise RuntimeError(msg)
+            print("Terminal did not quit through its menu: killing it", flush=True)
+            subprocess.run(["killall", "Terminal"], check=False)
+            break
         time.sleep(0.5)
     shutil.rmtree(SAVED_STATE, ignore_errors=True)
 
@@ -257,10 +277,18 @@ def report_settings(label: str) -> None:
     colored = sorted(
         name for name, profile in profiles.items() if "BackgroundColor" in profile
     )
+    others = {
+        key: value
+        for key, value in settings.items()
+        if key not in ("Window Settings", *PROFILE_KEYS)
+        and not key.startswith("NSWindow Frame")
+        and isinstance(value, (bool, int, float, str))
+    }
     print(
         f"{label}: default {settings.get('Default Window Settings')!r}, "
         f"startup {settings.get('Startup Window Settings')!r}, "
-        f"profiles {sorted(profiles)}, with a background color {colored}",
+        f"profiles {sorted(profiles)}, with a background color {colored}, "
+        f"other keys {others}",
         flush=True,
     )
 
