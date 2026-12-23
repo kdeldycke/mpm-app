@@ -251,7 +251,7 @@ struct PanelView: View {
                 }
             }
             .touchTarget(perform: upgradeEverything)
-            .disabled(jobRunning || (store.snapshot?.totalOutdated ?? 0) == 0)
+            .disabled(upgradeEverythingBlocked)
             .help(
                 store.upgradeEverythingCommandLine + "\n"
                     + (upgradeInTerminal ? "Option-click runs it in the panel." : "Option-click runs it in Terminal.")
@@ -259,7 +259,7 @@ struct PanelView: View {
             .contextMenu {
                 UpgradeMenu(
                     command: store.upgradeEverythingCommandLine,
-                    blocked: jobRunning || store.isUpgrading(.everything) || (store.snapshot?.totalOutdated ?? 0) == 0
+                    blocked: upgradeEverythingBlocked
                 ) { inTerminal in
                     store.upgradeEverything(inTerminal: inTerminal)
                 }
@@ -292,6 +292,14 @@ struct PanelView: View {
 
     private var jobRunning: Bool {
         store.activeJob?.isRunning == true
+    }
+
+    /// Whether *Upgrade everything* and its shortcut menu wait: an upgrade
+    /// runs in the panel, an upgrade of everything runs in Terminal, or no
+    /// package is outdated. Unlike the rows of the packages, the button has
+    /// no guard of its own: a click would start a second upgrade.
+    private var upgradeEverythingBlocked: Bool {
+        jobRunning || store.isUpgrading(.everything) || (store.snapshot?.totalOutdated ?? 0) == 0
     }
 }
 
