@@ -24,6 +24,8 @@ enum PrefKey {
     static let pendingUpdate = "pendingUpdate"
     static let refreshIntervalHours = "refreshIntervalHours"
     static let tableRendering = "tableRendering"
+    /// An `UpgradeIndicator` raw value.
+    static let upgradeIndicator = "upgradeIndicator"
     /// Whether an upgrade runs in Terminal by default, rather than in the panel.
     static let upgradeInTerminal = "upgradeInTerminal"
 }

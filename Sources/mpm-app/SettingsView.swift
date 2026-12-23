@@ -160,6 +160,7 @@ struct SettingsView: View {
     @AppStorage(PrefKey.groupByManager) private var groupByManager = false
     @AppStorage(PrefKey.tableRendering) private var tableRendering = true
     @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
+    @AppStorage(PrefKey.upgradeIndicator) private var upgradeIndicator = UpgradeIndicator.appDefault
     @AppStorage(PrefKey.cooldownPolicy) private var cooldownPolicy = CooldownPolicy.appDefault
     @AppStorage(PrefKey.managerPolicy) private var policy = ManagerPolicy.acceptAll
     @AppStorage(PrefKey.managerExceptions) private var exceptions = ""
@@ -258,6 +259,10 @@ struct SettingsView: View {
             } label: {
                 Text("Run an upgrade")
                 Text("Hold Option while you click an upgrade to run it the other way.")
+            }
+            Picker("Menu bar icon during an upgrade", selection: $upgradeIndicator) {
+                Text("Spinner").tag(UpgradeIndicator.spinner)
+                Text("Hourglass").tag(UpgradeIndicator.hourglass)
             }
             Picker(selection: $cooldownPolicy) {
                 Text("Best effort").tag(CooldownPolicy.bestEffort)

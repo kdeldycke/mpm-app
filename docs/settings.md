@@ -58,6 +58,8 @@ The footer of the panel shows when the last check ran and when the next one runs
 
 To run one upgrade the other way, hold Option while you click it.
 
+*Menu bar icon during an upgrade* sets what the menu bar shows while an upgrade runs: a spinner, by default, or an hourglass.
+
 *Cooldown policy* tells mpm what to do with a manager that cannot hold back the releases younger than the [cooldown](https://mpm.run/cooldown/) period:
 
 - *Best effort* upgrades such a manager anyway.
@@ -101,6 +103,7 @@ $ defaults read run.mpm.app
 | *Group packages by manager*                  | `groupByManager`          | Boolean                                                                           | `false`       |
 | *Align versions in a table*                  | `tableRendering`          | Boolean                                                                           | `true`        |
 | *Run an upgrade*                             | `upgradeInTerminal`       | `false` in the panel, `true` in Terminal                                          | `false`       |
+| *Menu bar icon during an upgrade*            | `upgradeIndicator`        | `spinner` or `hourglass`                                                          | `spinner`     |
 | *Cooldown policy*                            | `cooldownPolicy`          | `best-effort`, `enforce`, `off` or `configuration`                                | `best-effort` |
 | *Check for updates automatically*            | `SUEnableAutomaticChecks` | Boolean                                                                           | `true`        |
 | *Download and install updates automatically* | `SUAutomaticallyUpdate`   | Boolean                                                                           | `false`       |

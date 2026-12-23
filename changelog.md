@@ -11,7 +11,8 @@
 - Start the Terminal window of an upgrade on its command, without the login banner and the path of its script.
 - Show the upgrade icon beside the label of *Upgrade everything*, and the power icon in place of *Quit*, at the bottom of the panel.
 - Show a spinner in place of the orange dot of a running upgrade, in the console of the panel.
-- Keep the up arrow for the controls that upgrade: the menu bar shows an hourglass during an upgrade, and the report a check mark.
+- Keep the up arrow for the controls that upgrade: the menu bar shows a spinner during an upgrade, and the report a check mark.
+- Add *Menu bar icon during an upgrade* to the *Upgrades* pane of the Settings, to show an hourglass in place of the spinner.
 - Set the group headers of the panel apart from its package rows, in a semibold font, between lines across the whole panel.
 - Group the Settings in a sidebar of four panes, like System Settings: *Managers*, *General*, *Upgrades* and *About*, which holds the updates of the app under its icon, version, links and copyright.
 - Open the Settings on the screen of the panel, and open closed Settings at their default size and place, on their first pane.
