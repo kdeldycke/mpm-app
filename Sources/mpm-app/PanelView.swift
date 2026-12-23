@@ -241,11 +241,12 @@ struct PanelView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 }
-                if let version = store.mpmVersion {
-                    Text(verbatim: "mpm \(version)")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
+                // The two versions that a bug report needs: the app, then the
+                // mpm it runs.
+                Text(verbatim: store.mpmVersion.map { "app \(AppVersion.current) / cli \($0)" }
+                    ?? "app \(AppVersion.current)")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
             }
             Spacer()
             // The biggest action of the panel spells itself out, beside the
