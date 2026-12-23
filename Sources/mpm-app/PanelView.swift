@@ -70,27 +70,34 @@ struct PanelView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            Text("mpm")
-                .font(.headline)
-            SearchField(text: $query, prompt: "Search")
-                // Nothing to search before the first check, or once every
-                // package is up to date.
-                .disabled((store.snapshot?.totalOutdated ?? 0) == 0)
+        // The touch area of the refresh button stops at the search field: see
+        // `TouchTarget`.
+        HStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Text("mpm")
+                    .font(.headline)
+                SearchField(text: $query, prompt: "Search")
+                    // Nothing to search before the first check, or once every
+                    // package is up to date.
+                    .disabled((store.snapshot?.totalOutdated ?? 0) == 0)
+            }
             if store.isRefreshing {
                 ProgressView()
                     .controlSize(.small)
             } else {
-                Button {
-                    Task {
-                        await store.refresh()
-                    }
-                } label: {
+                Button(action: refresh) {
                     Image(systemName: "arrow.clockwise")
                 }
                 .buttonStyle(.borderless)
+                .touchTarget(perform: refresh)
                 .help("Check for outdated packages now")
             }
+        }
+    }
+
+    private func refresh() {
+        Task {
+            await store.refresh()
         }
     }
 
@@ -257,25 +264,40 @@ struct PanelView: View {
                     Text("Upgrade everything")
                 }
             }
+            .touchTarget { store.upgradeEverything() }
             .disabled(jobRunning || (store.snapshot?.totalOutdated ?? 0) == 0)
             .help(
                 store.upgradeEverythingCommandLine + "\n"
                     + (upgradeInTerminal ? "Option-click runs it in the panel." : "Option-click runs it in Terminal.")
             )
-            Button {
-                SettingsWindow.present(openSettings)
-            } label: {
+            .contextMenu {
+                UpgradeMenu(
+                    command: store.upgradeEverythingCommandLine,
+                    blocked: jobRunning || store.isUpgrading(.everything) || (store.snapshot?.totalOutdated ?? 0) == 0
+                ) { inTerminal in
+                    store.upgradeEverything(inTerminal: inTerminal)
+                }
+            }
+            Button(action: showSettings) {
                 Image(systemName: "gearshape")
             }
+            .touchTarget(perform: showSettings)
             .help("Settings")
-            Button {
-                NSApp.terminate(nil)
-            } label: {
+            Button(action: quit) {
                 Image(systemName: "power")
             }
+            .touchTarget(perform: quit)
             .help("Quit mpm.app")
             .accessibilityLabel("Quit")
         }
+    }
+
+    private func showSettings() {
+        SettingsWindow.present(openSettings)
+    }
+
+    private func quit() {
+        NSApp.terminate(nil)
     }
 
     private var jobRunning: Bool {
@@ -492,6 +514,15 @@ struct OutdatedList: View {
         // The full versions when the cut removed some, the command a click
         // runs, and where an Option-click runs it instead.
         .help([versions.tooltip, command, optionClickHint].compactMap { $0 }.joined(separator: "\n"))
+        .contextMenu {
+            UpgradeMenu(
+                command: command,
+                versions: versions.tooltip,
+                blocked: store.activeJob?.isRunning == true || upgrading
+            ) { inTerminal in
+                store.upgradePackage(package, manager: manager, inTerminal: inTerminal)
+            }
+        }
     }
 
     private var optionClickHint: String {
@@ -500,6 +531,7 @@ struct OutdatedList: View {
 
     private func upgradeAllRow(_ manager: ManagerOutdated) -> some View {
         let upgrading = store.isUpgrading(.manager(manager.id))
+        let command = store.commandLine(MPMService.upgradeManagerArguments(managerID: manager.id))
         return Button {
             guard !upgrading else {
                 return
@@ -520,7 +552,12 @@ struct OutdatedList: View {
         .buttonStyle(MenuRowButtonStyle())
         .font(.body)
         .disabled(store.activeJob?.isRunning == true && !upgrading)
-        .help(store.commandLine(MPMService.upgradeManagerArguments(managerID: manager.id)))
+        .help(command)
+        .contextMenu {
+            UpgradeMenu(command: command, blocked: store.activeJob?.isRunning == true || upgrading) { inTerminal in
+                store.upgradeAll(manager: manager, inTerminal: inTerminal)
+            }
+        }
     }
 
     private func errorLine(_ error: String) -> some View {
@@ -809,5 +846,101 @@ struct MenuRowButtonStyle: ButtonStyle {
                 .contentShape(Rectangle())
                 .onHover { isHovered = $0 }
         }
+    }
+}
+
+/// The items of the context menu of an upgrade: the two places to run it, and
+/// a copy of its command. A touchscreen opens this menu with a touch and hold,
+/// in place of the Option key and the tooltip.
+struct UpgradeMenu: View {
+    /// The command line that the upgrade runs.
+    let command: String
+    /// Both full versions of a package, when its row cut some characters.
+    var versions: String?
+    /// Whether the upgrade cannot start now.
+    let blocked: Bool
+    /// Starts the upgrade, in Terminal when given `true`.
+    let upgrade: (Bool) -> Void
+
+    var body: some View {
+        if let versions {
+            Text(versions)
+            Divider()
+        }
+        Button("Upgrade in the Panel") {
+            upgrade(false)
+        }
+        .disabled(blocked)
+        Button("Upgrade in Terminal") {
+            upgrade(true)
+        }
+        .disabled(blocked)
+        Divider()
+        Button("Copy Command") {
+            Pasteboard.copy(command)
+        }
+    }
+}
+
+/// The general pasteboard.
+enum Pasteboard {
+    /// Puts `text` on the pasteboard, in place of what it holds.
+    @MainActor
+    static func copy(_ text: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+    }
+}
+
+/// The touch area of a small control: at least `side` points on each side,
+/// centered on the control, which keeps its size. On a Mac with a
+/// touchscreen, the Human Interface Guidelines ask for bigger tap targets, not
+/// bigger controls.
+///
+/// A clear view behind the control takes the taps that land around it, and
+/// runs the action of the control. A tap on the control itself still reaches
+/// the control, with its pressed look. Apply it before `.disabled`, which then
+/// turns off both.
+///
+/// The area reaches past the control by half of what it lacks of `side`,
+/// about 10 points around a symbol: no other control sits in that margin.
+/// Two small controls side by side keep `spacing` between them.
+struct TouchTarget: ViewModifier {
+    /// The smallest side of a tap target of the guidelines, in points.
+    static let side: CGFloat = 36
+
+    /// Space between two small controls side by side, in points: the touch
+    /// area of neither covers the other control.
+    static let spacing: CGFloat = 20
+
+    let action: () -> Void
+    @AppStorage(PrefKey.showsTouchTargets) private var shows = false
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                Color.clear
+                    .frame(minWidth: Self.side, minHeight: Self.side)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: action)
+            }
+            .overlay {
+                if shows {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.accentColor.opacity(0.15))
+                        .strokeBorder(Color.accentColor.opacity(0.8))
+                        .frame(minWidth: Self.side, minHeight: Self.side)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+}
+
+extension View {
+    /// Gives a small control the touch area of the guidelines: see
+    /// `TouchTarget`.
+    func touchTarget(perform action: @escaping () -> Void) -> some View {
+        modifier(TouchTarget(action: action))
     }
 }

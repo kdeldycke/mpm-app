@@ -20,6 +20,8 @@
 - Run an upgrade in Terminal with the light or dark palette of mpm that matches the appearance of the Mac, so its output reads on a white window.
 - Show the command of an upgrade behind a `$` prompt in the console, and copy it without the prompt at a double click.
 - Align the check times at the bottom of the panel with the top of its buttons.
+- Give each small control of the panel and the Settings a touch area of at least 36 points, for a Mac with a touchscreen.
+- Add a shortcut menu to each upgrade, which runs it in the panel or in Terminal and copies its command.
 
 ## [`0.3.2` (2026-12-22)](https://github.com/kdeldycke/mpm-app/compare/v0.3.1...v0.3.2)
 

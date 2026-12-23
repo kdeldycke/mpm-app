@@ -156,6 +156,7 @@ struct SettingsView: View {
     /// Optional, so that a host without an updater shows the view without its
     /// update controls.
     @Environment(AppUpdater.self) private var updater: AppUpdater?
+    @Environment(\.openURL) private var openURL
     @AppStorage(PrefKey.refreshIntervalHours) private var refreshIntervalHours = 7.0
     @AppStorage(PrefKey.groupByManager) private var groupByManager = false
     @AppStorage(PrefKey.tableRendering) private var tableRendering = true
@@ -269,7 +270,10 @@ struct SettingsView: View {
                 Text("In Terminal").tag(true)
             } label: {
                 Text("Run an upgrade")
-                Text("Hold Option while you click an upgrade to run it the other way.")
+                Text(
+                    "Hold Option while you click an upgrade to run it the other way, "
+                        + "or pick the place in its shortcut menu."
+                )
             }
             Picker(selection: $cooldownPolicy) {
                 Text("Best effort").tag(CooldownPolicy.bestEffort)
@@ -279,10 +283,7 @@ struct SettingsView: View {
             } label: {
                 HStack(spacing: 6) {
                     Text("Cooldown policy")
-                    Link(destination: Self.cooldownPage) {
-                        Image(systemName: "info.circle")
-                    }
-                    .help("The cooldown page of the mpm documentation")
+                    iconLink("info.circle", to: Self.cooldownPage, help: "The cooldown page of the mpm documentation")
                 }
                 Text(
                     "The mpm cooldown holds back releases younger than the period of its configuration. "
@@ -307,20 +308,14 @@ struct SettingsView: View {
                         Text((file.path as NSString).abbreviatingWithTildeInPath)
                             .multilineTextAlignment(.trailing)
                             .textSelection(.enabled)
-                        Button {
-                            NSWorkspace.shared.open(file)
-                        } label: {
-                            Image(systemName: "doc.text")
+                        HStack(spacing: TouchTarget.spacing) {
+                            iconButton("doc.text", help: "Open \(file.lastPathComponent)") {
+                                NSWorkspace.shared.open(file)
+                            }
+                            iconButton("folder", help: "Show in Finder") {
+                                NSWorkspace.shared.activateFileViewerSelecting([file])
+                            }
                         }
-                        .buttonStyle(.borderless)
-                        .help("Open \(file.lastPathComponent)")
-                        Button {
-                            NSWorkspace.shared.activateFileViewerSelecting([file])
-                        } label: {
-                            Image(systemName: "folder")
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Show in Finder")
                     }
                 } else if let folder = configuration.searchFolder {
                     Text("None in \((folder.path as NSString).abbreviatingWithTildeInPath)")
@@ -338,10 +333,9 @@ struct SettingsView: View {
         } label: {
             HStack(spacing: 6) {
                 Text("mpm configuration")
-                Link(destination: Self.configurationPage) {
-                    Image(systemName: "info.circle")
-                }
-                .help("The configuration page of the mpm documentation")
+                iconLink(
+                    "info.circle", to: Self.configurationPage, help: "The configuration page of the mpm documentation"
+                )
             }
         }
     }
@@ -443,10 +437,10 @@ struct SettingsView: View {
         } label: {
             HStack(spacing: 6) {
                 Text(manager.name)
-                Link(destination: Self.managerPage(manager.id)) {
-                    Image(systemName: "info.circle")
-                }
-                .help("The \(manager.name) page of the mpm documentation")
+                iconLink(
+                    "info.circle", to: Self.managerPage(manager.id),
+                    help: "The \(manager.name) page of the mpm documentation"
+                )
             }
         }
     }
@@ -524,18 +518,17 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 Text("Version \(AppVersion.current)")
                     .foregroundStyle(.secondary)
-                Link(destination: AppVersion.changelogURL) {
-                    Image(systemName: "doc.text")
+                HStack(spacing: TouchTarget.spacing) {
+                    iconLink(
+                        "doc.text", to: AppVersion.changelogURL, help: "Changelog of mpm.app \(AppVersion.current)"
+                    )
+                    iconLink(
+                        "tag", to: AppVersion.releaseURL,
+                        help: AppVersion.isRelease
+                            ? "GitHub release of mpm.app \(AppVersion.current)"
+                            : "GitHub releases of mpm.app"
+                    )
                 }
-                .help("Changelog of mpm.app \(AppVersion.current)")
-                Link(destination: AppVersion.releaseURL) {
-                    Image(systemName: "tag")
-                }
-                .help(
-                    AppVersion.isRelease
-                        ? "GitHub release of mpm.app \(AppVersion.current)"
-                        : "GitHub releases of mpm.app"
-                )
             }
             HStack(spacing: 16) {
                 Link("Website", destination: Self.website)
@@ -580,14 +573,10 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 Text(store.mpmVersion ?? "unknown")
                 if let version = store.mpmVersion {
-                    Link(destination: Self.changelogURL(version)) {
-                        Image(systemName: "doc.text")
+                    HStack(spacing: TouchTarget.spacing) {
+                        iconLink("doc.text", to: Self.changelogURL(version), help: "Changelog of mpm \(version)")
+                        iconLink("tag", to: Self.releaseURL(version), help: "GitHub release of mpm \(version)")
                     }
-                    .help("Changelog of mpm \(version)")
-                    Link(destination: Self.releaseURL(version)) {
-                        Image(systemName: "tag")
-                    }
-                    .help("GitHub release of mpm \(version)")
                 }
             }
         }
@@ -601,16 +590,33 @@ struct SettingsView: View {
                     .multilineTextAlignment(.trailing)
                     .textSelection(.enabled)
                 if let path = store.binaryPath {
-                    Button {
+                    iconButton("folder", help: "Show in Finder") {
                         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-                    } label: {
-                        Image(systemName: "folder")
                     }
-                    .buttonStyle(.borderless)
-                    .help("Show in Finder")
                 }
             }
         }
+    }
+
+    // MARK: Small controls.
+
+    /// A link drawn as a symbol, with the touch area of the guidelines.
+    private func iconLink(_ symbol: String, to url: URL, help: String) -> some View {
+        Link(destination: url) {
+            Image(systemName: symbol)
+        }
+        .touchTarget { openURL(url) }
+        .help(help)
+    }
+
+    /// A button drawn as a symbol, with the touch area of the guidelines.
+    private func iconButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+        }
+        .buttonStyle(.borderless)
+        .touchTarget(perform: action)
+        .help(help)
     }
 
     // MARK: Links.

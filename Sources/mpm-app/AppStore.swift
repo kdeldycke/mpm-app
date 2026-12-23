@@ -115,23 +115,29 @@ final class AppStore {
 
     // MARK: Upgrades.
 
-    func upgradePackage(_ package: OutdatedPackage, manager: ManagerOutdated) {
+    // Each upgrade runs where `inTerminal` says, or where
+    // `upgradesInTerminal` says when it is nil: the context menu of an upgrade
+    // names the place, and a click leaves it to the Settings and the Option key.
+
+    func upgradePackage(_ package: OutdatedPackage, manager: ManagerOutdated, inTerminal: Bool? = nil) {
         launchUpgrade(
             title: "Upgrade \(package.displayName)",
             arguments: MPMService.upgradeOneArguments(managerID: manager.id, packageID: package.id),
-            target: .package(managerID: manager.id, packageID: package.id)
+            target: .package(managerID: manager.id, packageID: package.id),
+            inTerminal: inTerminal
         )
     }
 
-    func upgradeAll(manager: ManagerOutdated) {
+    func upgradeAll(manager: ManagerOutdated, inTerminal: Bool? = nil) {
         launchUpgrade(
             title: "Upgrade all \(manager.id) packages",
             arguments: MPMService.upgradeManagerArguments(managerID: manager.id),
-            target: .manager(manager.id)
+            target: .manager(manager.id),
+            inTerminal: inTerminal
         )
     }
 
-    func upgradeEverything() {
+    func upgradeEverything(inTerminal: Bool? = nil) {
         let selection = managerSelection()
         guard !selection.coversNothing else {
             return
@@ -139,7 +145,8 @@ final class AppStore {
         launchUpgrade(
             title: "Upgrade everything",
             arguments: MPMService.upgradeEverythingArguments(selection: selection),
-            target: .everything
+            target: .everything,
+            inTerminal: inTerminal
         )
     }
 
@@ -186,9 +193,9 @@ final class AppStore {
         defaults.bool(forKey: PrefKey.upgradeInTerminal) != NSEvent.modifierFlags.contains(.option)
     }
 
-    private func launchUpgrade(title: String, arguments: [String], target: UpgradeTarget) {
+    private func launchUpgrade(title: String, arguments: [String], target: UpgradeTarget, inTerminal: Bool?) {
         let arguments = cooldownFlags() + arguments
-        if upgradesInTerminal {
+        if inTerminal ?? upgradesInTerminal {
             openInTerminal(arguments: arguments, target: target)
         } else {
             startJob(title: title, arguments: arguments, target: target)

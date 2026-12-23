@@ -28,20 +28,18 @@ struct ConsoleView: View {
                     .font(.subheadline.weight(.medium))
                 Spacer()
                 if job.isRunning {
-                    Button {
-                        store.cancelActiveJob()
-                    } label: {
+                    Button(action: stop) {
                         Image(systemName: "stop.circle")
                     }
                     .buttonStyle(.borderless)
+                    .touchTarget(perform: stop)
                     .help("Stop the upgrade")
                 } else {
-                    Button {
-                        store.dismissJob()
-                    } label: {
+                    Button(action: close) {
                         Image(systemName: "xmark.circle")
                     }
                     .buttonStyle(.borderless)
+                    .touchTarget(perform: close)
                     .help("Close")
                 }
             }
@@ -76,6 +74,14 @@ struct ConsoleView: View {
     static let background = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .black : NSColor(white: 0.95, alpha: 1)
     })
+
+    private func stop() {
+        store.cancelActiveJob()
+    }
+
+    private func close() {
+        store.dismissJob()
+    }
 
     /// Open on demand, or by itself once the job ended with no report to show.
     private var logExpanded: Binding<Bool> {
@@ -118,16 +124,7 @@ struct ConsoleView: View {
     /// Copies the whole log, from the top right corner of the log, like the
     /// copy button Sphinx puts on a code block.
     private var copyButton: some View {
-        Button {
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            pasteboard.setString(job.fullText, forType: .string)
-            copied = true
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(1.5))
-                copied = false
-            }
-        } label: {
+        Button(action: copyLog) {
             Image(systemName: copied ? "checkmark" : "doc.on.doc")
                 .frame(width: 14, height: 14)
                 .padding(5)
@@ -135,6 +132,7 @@ struct ConsoleView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(copied ? Color.green : Color.secondary)
+        .touchTarget(perform: copyLog)
         .help(copied ? "Copied" : "Copy the log")
         .disabled(job.lines.isEmpty)
         // Clear of the scroller, on the right edge.
@@ -142,9 +140,20 @@ struct ConsoleView: View {
         .padding(.trailing, 16)
     }
 
+    private func copyLog() {
+        Pasteboard.copy(job.fullText)
+        copied = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.5))
+            copied = false
+        }
+    }
+
     /// The command of the job behind a `$` prompt, as a line to paste into a
     /// terminal. A double click copies the command without the prompt: a text
     /// selection would take one word at a double click, and the prompt too.
+    /// The context menu copies it too, for a touchscreen, which shows no
+    /// tooltip to tell about the double click.
     private var commandLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(verbatim: "$ ")
@@ -152,23 +161,26 @@ struct ConsoleView: View {
                 .accessibilityHidden(true)
             Text(job.command)
                 .foregroundStyle(.secondary)
-                .onTapGesture(count: 2) {
-                    let pasteboard = NSPasteboard.general
-                    pasteboard.clearContents()
-                    pasteboard.setString(job.command, forType: .string)
-                    copiedCommand = true
-                    Task {
-                        try? await Task.sleep(for: .seconds(1.5))
-                        copiedCommand = false
-                    }
-                }
+                .onTapGesture(count: 2, perform: copyCommand)
                 .help("Double-click to copy the command.")
+                .contextMenu {
+                    Button("Copy Command", action: copyCommand)
+                }
             if copiedCommand {
                 Text("  Copied")
                     .foregroundStyle(.tertiary)
             }
         }
         .font(.caption.monospaced())
+    }
+
+    private func copyCommand() {
+        Pasteboard.copy(job.command)
+        copiedCommand = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            copiedCommand = false
+        }
     }
 
     /// The spinner of a package row while the job runs, then a green or a red

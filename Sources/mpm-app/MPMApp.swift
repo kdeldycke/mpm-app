@@ -25,6 +25,10 @@ enum PrefKey {
     /// `PendingUpdate.dictionary`.
     static let pendingUpdate = "pendingUpdate"
     static let refreshIntervalHours = "refreshIntervalHours"
+    /// Whether the touch area of each small control shows over the control:
+    /// see `TouchTarget`. No setting turns it on: the renderer of `tools/`
+    /// does, for the touchscreen pictures of the docs.
+    static let showsTouchTargets = "showsTouchTargets"
     static let tableRendering = "tableRendering"
     /// An `UpgradeIndicator` raw value.
     static let upgradeIndicator = "upgradeIndicator"
