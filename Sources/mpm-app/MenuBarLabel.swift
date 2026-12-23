@@ -109,6 +109,11 @@ struct MenuBarLabel: View {
         if isRefreshing {
             return "mpm, checking for outdated packages"
         }
+        // In the order of `symbolName`. The triangle of an error takes the
+        // place of the box, and the count stays beside it.
+        if hasError {
+            return badgeCount.map { "mpm, a check failed, \($0) outdated packages" } ?? "mpm, a check failed"
+        }
         if let count = badgeCount {
             return "mpm, \(count) outdated packages"
         }

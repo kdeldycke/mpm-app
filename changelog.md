@@ -24,6 +24,7 @@
 - End the Terminal window of an upgrade on a ✓ or ✘ exit line, a gray link to report a wrong output, and a bold invitation to press a key.
 - Run an upgrade in Terminal with the light or dark palette of mpm that matches the appearance of the Mac, so its output reads on a white window.
 - Disable *Upgrade everything* while an upgrade of everything runs in Terminal, where a click started a second one.
+- Tell VoiceOver that a check failed when the menu bar item shows the triangle of an error.
 - Add a tutorial to the docs, a picture of each pane of the Settings, and a *Touchscreen* tab beside each picture of the app.
 - Offer two channels to install the SwiftBar and Xbar plugin: *Stable*, the copy of the newest release, and *Latest*, the file of `main`.
 - Rework the readme around a picture of the panel, the features and the Homebrew tap, and show the GNOME Shell extension and the bar plugin.
