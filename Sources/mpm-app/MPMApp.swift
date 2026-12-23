@@ -86,7 +86,7 @@ struct MPMApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView()
+            SettingsRoot()
                 .environment(store)
                 .environment(updater)
         }

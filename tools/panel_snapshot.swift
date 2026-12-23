@@ -29,8 +29,10 @@
 import AppKit
 import SwiftUI
 
-/// The views that a picture can draw.
-let VIEWS = ["panel", "panel-update", "panel-upgrade-running", "panel-upgrade-done", "settings"]
+/// The views that a picture can draw: the panel in four states, then each pane
+/// of the Settings.
+let VIEWS = ["panel", "panel-update", "panel-upgrade-running", "panel-upgrade-done"]
+    + SettingsPane.allCases.map { "settings-\($0.rawValue)" }
 
 /// The update that the update row of the panel offers, and the version of the
 /// app it replaces.
@@ -112,30 +114,31 @@ func hostPanel(store: AppStore, updater: AppUpdater?, in window: NSWindow) -> NS
     return controller
 }
 
-/// The first scroll view in `view` and its subviews.
+/// The scroll view of the form of a pane: the widest one, as the list of the
+/// sidebar has its own.
 @MainActor
-func firstScrollView(in view: NSView) -> NSScrollView? {
-    if let scrollView = view as? NSScrollView {
-        return scrollView
-    }
-    for subview in view.subviews {
-        if let scrollView = firstScrollView(in: subview) {
-            return scrollView
+func formScrollView(in view: NSView) -> NSScrollView? {
+    var found: [NSScrollView] = []
+    func collect(_ view: NSView) {
+        if let scrollView = view as? NSScrollView {
+            found.append(scrollView)
         }
+        view.subviews.forEach(collect)
     }
-    return nil
+    collect(view)
+    return found.max { $0.frame.width < $1.frame.width }
 }
 
-/// Hosts the Settings in `window`, as tall as their content.
+/// Hosts the Settings on `pane` in `window`, as tall as the form of the pane.
 ///
 /// The window of the app opens shorter than the form and scrolls. The picture
 /// holds every row instead, so the window grows to the height of the scroll
 /// view that backs the grouped form.
 @MainActor
-func hostSettings(store: AppStore, in window: NSWindow) -> NSViewController? {
+func hostSettings(store: AppStore, pane: SettingsPane, in window: NSWindow) -> NSViewController? {
     let updater = AppUpdater(store: store)
     updater.showControlsWithoutSparkle()
-    let root = SettingsView()
+    let root = SettingsView(pane: pane)
         .environment(store)
         .environment(updater)
     let controller = NSHostingController(rootView: root)
@@ -159,7 +162,7 @@ func hostSettings(store: AppStore, in window: NSWindow) -> NSViewController? {
         print("the Settings show the stand-in mpm out of the home folder: \(shown)")
         return nil
     }
-    guard let scrollView = firstScrollView(in: hosting), let document = scrollView.documentView else {
+    guard let scrollView = formScrollView(in: hosting), let document = scrollView.documentView else {
         print("no scroll view in the Settings")
         return nil
     }
@@ -304,8 +307,10 @@ func render() -> Int32 {
         defer: false
     )
     window.appearance = NSAppearance(named: appearanceName)
-    if view == "settings" {
-        guard let controller = hostSettings(store: store, in: window) else {
+    if view.hasPrefix("settings-") {
+        guard let pane = SettingsPane(rawValue: String(view.dropFirst("settings-".count))),
+            let controller = hostSettings(store: store, pane: pane, in: window)
+        else {
             return 1
         }
         return writePNG(of: controller.view, to: output)

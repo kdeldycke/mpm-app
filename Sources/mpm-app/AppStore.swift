@@ -204,6 +204,12 @@ final class AppStore {
     /// the script deletes it once mpm exits, or when its window closes. The
     /// app polls it to show the upgrade as running, then checks again for
     /// outdated packages.
+    /// The bug report form of mpm, which the Terminal window of an upgrade
+    /// points to, in gray, once mpm exits. mpm prints its own pre-filled link
+    /// only for a problem it detects, like a version it cannot read.
+    private static let bugReportURL =
+        "https://github.com/kdeldycke/meta-package-manager/issues/new?template=bug-report.yml"
+
     private func openInTerminal(arguments: [String], target: UpgradeTarget) {
         guard let binaryPath else {
             return
@@ -231,7 +237,14 @@ final class AppStore {
         exit_code=$?
         \(removeMarker)
         print
-        print -r -- "mpm exited with code $exit_code. Press any key to close this window."
+        if (( exit_code == 0 )); then
+          print -P -- "%F{green}✓%f mpm exited with code 0."
+        else
+          print -P -- "%F{red}✘%f mpm exited with code $exit_code."
+        fi
+        print -P -- '%F{8}If the output looks wrong, copy it into a bug report: \(Self.bugReportURL)%f'
+        print
+        print -P -- '%B⏎ Press any key to close this window.%b'
         read -sk1
         exit $exit_code
 

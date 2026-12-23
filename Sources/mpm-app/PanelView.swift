@@ -138,7 +138,7 @@ struct PanelView: View {
                 IdealSizeLayout(minWidth: Self.minimumWidth, maxHeight: Self.maxListHeight) {
                     ScrollView {
                         OutdatedList(snapshot: snapshot, search: search)
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, OutdatedList.margin)
                             .padding(.vertical, OutdatedList.spacing)
                     }
                     // A search keeps the list at its size from before the
@@ -314,6 +314,9 @@ struct OutdatedList: View {
     /// highlight.
     static let inset: CGFloat = 6
 
+    /// Space between the edges of the panel and the list.
+    static let margin: CGFloat = 10
+
     /// The plugin's default `font=Menlo size=12`, in the system monospaced
     /// design.
     static let monospaced = Font.system(size: 12, design: .monospaced)
@@ -339,7 +342,7 @@ struct OutdatedList: View {
         let columns = tableRendering ? ColumnWidths(shown) : nil
         return ForEach(Array(snapshot.activeManagers.enumerated()), id: \.element.id) { index, manager in
             if index > 0 {
-                Divider()
+                sectionDivider
             }
             sectionHeader(manager)
             if isExpanded(manager) {
@@ -384,7 +387,7 @@ struct OutdatedList: View {
             let columns = tableRendering ? ColumnWidths(snapshot.activeManagers.flatMap(\.packages)) : nil
             ForEach(Array(managers.enumerated()), id: \.element.id) { index, manager in
                 if index > 0 {
-                    Divider()
+                    sectionDivider
                 }
                 plainHeader(manager)
                 // Complete when the search hides none of the packages of the
@@ -409,23 +412,23 @@ struct OutdatedList: View {
                 headerLabel(manager, foldable: true)
             }
             .buttonStyle(MenuRowButtonStyle())
-            .background(Self.headerBand)
         } else {
             plainHeader(manager)
         }
     }
 
-    /// The light band behind a section header, which sets it apart from the
-    /// package rows it heads.
-    static let headerBand = RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.06))
+    /// The line between two sections, across the whole panel like the lines
+    /// above and below the list.
+    private var sectionDivider: some View {
+        Divider()
+            .padding(.horizontal, -Self.margin)
+    }
 
     /// The header of a section that does not fold.
     private func plainHeader(_ manager: ManagerOutdated) -> some View {
         headerLabel(manager, foldable: false)
             .foregroundStyle(.secondary)
             .padding(.horizontal, Self.inset)
-            .padding(.vertical, 2)
-            .background(Self.headerBand)
     }
 
     private func headerLabel(_ manager: ManagerOutdated, foldable: Bool) -> some View {

@@ -12,9 +12,10 @@
 - Show the upgrade icon beside the label of *Upgrade everything*, and the power icon in place of *Quit*, at the bottom of the panel.
 - Show a spinner in place of the orange dot of a running upgrade, in the console of the panel.
 - Keep the up arrow for the controls that upgrade: the menu bar shows an hourglass during an upgrade, and the report a check mark.
-- Set the group headers of the panel apart from its package rows, in a semibold font on a light band.
-- Move the *Managers* section to the top of the Settings, and *Updates* just above *Diagnostics*.
-- Open the Settings on the screen of the panel, and open closed Settings at their default size and place, scrolled to the top.
+- Set the group headers of the panel apart from its package rows, in a semibold font, between lines across the whole panel.
+- Group the Settings in a sidebar of five panes, like System Settings: *Managers*, *General*, *Upgrades*, *Updates* and *About*.
+- Open the Settings on the screen of the panel, and open closed Settings at their default size and place, on their first pane.
+- End the Terminal window of an upgrade on a ✓ or ✘ exit line, a gray link to report a wrong output, and a bold invitation to press a key.
 
 ## [`0.3.2` (2026-12-22)](https://github.com/kdeldycke/mpm-app/compare/v0.3.1...v0.3.2)
 

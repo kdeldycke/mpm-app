@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Render the Settings and the panel of mpm.app into the pictures of the docs.
 
-Writes `docs/assets/settings-{light,dark}.png`, which the settings page of the
-documentation shows, and the pictures of the panel that the tutorial shows: the
-update row of the app, then the upgrade of a package while it runs and once it
-ended (see `RENDERS`).
+Writes `docs/assets/settings-{pane}-{light,dark}.png`, one pair per pane of the
+Settings, which the settings page of the documentation shows, and the pictures
+of the panel that the tutorial shows: the update row of the app, then the
+upgrade of a package while it runs and once it ended (see `RENDERS`).
 
 Opening a window of the app takes a real click or an accessibility press on the
 status item, since SwiftUI ignores a synthetic click:
@@ -70,8 +70,9 @@ The app reads these as arguments, like any user default. The photographs of
 `tools/desktop_screenshots_update.py` show the panel in this layout.
 """
 
-SETTINGS_STEM = "settings"
-"""Name of the pictures of the Settings, which show the default values."""
+SETTINGS_PANES = ("managers", "general", "upgrades", "updates", "about")
+"""The panes of the sidebar of the Settings, in its order: one picture each, with
+the default values. `SettingsPane` of the app lists the same."""
 
 FOLDED = ("-groupByManager", "YES", "-tableRendering", "YES", "-expandedManagers", "")
 """Layout of the panel under the update row: every group folded, so the row
@@ -89,7 +90,7 @@ UPGRADING = (
 package unfolded, so the list shows it before the upgrade and lacks it after."""
 
 RENDERS = (
-    ("settings", SETTINGS_STEM, ()),
+    *((f"settings-{pane}", f"settings-{pane}", ()) for pane in SETTINGS_PANES),
     ("panel-update", "panel-update", FOLDED),
     ("panel-upgrade-running", "panel-upgrade-running", UPGRADING),
     ("panel-upgrade-done", "panel-upgrade-done", UPGRADING),

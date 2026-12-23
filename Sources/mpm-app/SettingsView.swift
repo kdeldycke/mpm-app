@@ -12,9 +12,10 @@ import SwiftUI
 /// has created it.
 ///
 /// Settings that the user closed open fresh: at their ideal size, in the
-/// middle of the screen under the pointer, scrolled to the top. The window
-/// saves no frame for that. Settings still open on another screen move to the
-/// screen under the pointer, at the size they have.
+/// middle of the screen under the pointer, on their first pane, scrolled to
+/// the top. The window saves no frame for that, and `SettingsSession` rebuilds
+/// the view. Settings still open on another screen move to the screen under
+/// the pointer, at the size they have.
 @MainActor
 enum SettingsWindow {
     /// The identifier of the Settings window of SwiftUI, and the name under
@@ -27,6 +28,9 @@ enum SettingsWindow {
         // the screen they work on.
         let pointer = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
+        if !wasOpen {
+            SettingsSession.shared.generation += 1
+        }
         NSApp.activate()
         openSettings()
         // The action creates the window on its way out, so the window is there
@@ -43,7 +47,6 @@ enum SettingsWindow {
             if !wasOpen {
                 window.setContentSize(SettingsView.idealSize)
                 center(window, on: screen)
-                scrollToTop(window)
             } else if let screen, window.screen != screen {
                 center(window, on: screen)
             }
@@ -71,31 +74,84 @@ enum SettingsWindow {
         window.setFrame(frame, display: true)
     }
 
-    /// Scrolls the form of the Settings, which a scroll view of AppKit backs,
-    /// to its first section.
-    private static func scrollToTop(_ window: NSWindow) {
-        guard let content = window.contentView,
-            let scrollView = firstScrollView(in: content),
-            let document = scrollView.documentView
-        else {
-            return
-        }
-        let top = document.isFlipped
-            ? 0
-            : max(0, document.bounds.height - scrollView.contentView.bounds.height)
-        document.scroll(NSPoint(x: 0, y: top))
+}
+
+/// The identity of the Settings view, which grows at each fresh open of the
+/// window: SwiftUI then builds the view anew, on its first pane and scrolled to
+/// the top.
+@MainActor
+@Observable
+final class SettingsSession {
+    static let shared = SettingsSession()
+
+    var generation = 0
+}
+
+/// The Settings, built anew at each fresh open: see `SettingsWindow`.
+struct SettingsRoot: View {
+    var body: some View {
+        SettingsView()
+            .id(SettingsSession.shared.generation)
+    }
+}
+
+/// The panes of the sidebar of the Settings, in its order.
+enum SettingsPane: String, CaseIterable, Identifiable {
+    case managers
+    case general
+    case upgrades
+    case updates
+    case about
+
+    var id: Self {
+        self
     }
 
-    private static func firstScrollView(in view: NSView) -> NSScrollView? {
-        if let scrollView = view as? NSScrollView {
-            return scrollView
+    var title: String {
+        switch self {
+        case .managers: "Managers"
+        case .general: "General"
+        case .upgrades: "Upgrades"
+        case .updates: "Updates"
+        case .about: "About"
         }
-        for subview in view.subviews {
-            if let scrollView = firstScrollView(in: subview) {
-                return scrollView
-            }
+    }
+
+    /// No up arrow: it marks a click that upgrades, see AGENTS.md.
+    var symbol: String {
+        switch self {
+        case .managers: "shippingbox.fill"
+        case .general: "gearshape.fill"
+        case .upgrades: "slider.horizontal.3"
+        case .updates: "arrow.down.circle.fill"
+        case .about: "info.circle.fill"
         }
-        return nil
+    }
+
+    /// The color of the tile under the symbol, as System Settings gives each
+    /// pane its own.
+    var tint: Color {
+        switch self {
+        case .managers: .brown
+        case .general: .gray
+        case .upgrades: .indigo
+        case .updates: .green
+        case .about: .blue
+        }
+    }
+}
+
+/// The symbol of a pane, white on a tile of its color, like the sidebar of
+/// System Settings.
+private struct PaneIcon: View {
+    let pane: SettingsPane
+
+    var body: some View {
+        Image(systemName: pane.symbol)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 20, height: 20)
+            .background(pane.tint.gradient, in: RoundedRectangle(cornerRadius: 5))
     }
 }
 
@@ -113,16 +169,62 @@ struct SettingsView: View {
     @AppStorage(PrefKey.managerExceptions) private var exceptions = ""
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var inventory: [ManagerInfo] = []
+    @State private var selection: SettingsPane?
 
-    /// Size the Settings window opens at.
-    nonisolated static let idealSize = CGSize(width: 520, height: 640)
+    /// - Parameter pane: The pane the Settings open on.
+    init(pane: SettingsPane = .managers) {
+        _selection = State(initialValue: pane)
+    }
+
+    /// Size the Settings window opens at: the sidebar, and the form of a pane.
+    nonisolated static let idealSize = CGSize(width: 720, height: 640)
 
     /// The repository of mpm, as `vendor/mpm.json` names it.
     private static let mpmRepository = "https://github.com/kdeldycke/meta-package-manager"
 
+    /// The panes of the sidebar: *Updates* only in a bundle that reads the
+    /// update feed.
+    private var panes: [SettingsPane] {
+        SettingsPane.allCases.filter { $0 != .updates || updater?.isAvailable == true }
+    }
+
     var body: some View {
-        Form {
+        let pane = selection ?? .managers
+        NavigationSplitView {
+            List(panes, selection: $selection) { pane in
+                Label {
+                    Text(pane.title)
+                } icon: {
+                    PaneIcon(pane: pane)
+                }
+                .tag(pane)
+            }
+            .navigationSplitViewColumnWidth(min: 160, ideal: 190, max: 240)
+            .toolbar(removing: .sidebarToggle)
+        } detail: {
+            Form {
+                sections(of: pane)
+            }
+            .formStyle(.grouped)
+            .navigationTitle(pane.title)
+        }
+        .frame(minWidth: 640, idealWidth: Self.idealSize.width, minHeight: 420, idealHeight: Self.idealSize.height)
+        .task {
+            await store.loadConfiguration()
+        }
+        .task {
+            inventory = await store.loadManagersInventory()
+        }
+    }
+
+    /// The sections of one pane. A pane that holds one section gives it no
+    /// header: the title of the window names it.
+    @ViewBuilder
+    private func sections(of pane: SettingsPane) -> some View {
+        switch pane {
+        case .managers:
             managersSection
+        case .general:
             Section("Refresh") {
                 Stepper(value: $refreshIntervalHours, in: 1...48, step: 1) {
                     Text("Check every \(Int(refreshIntervalHours)) hours")
@@ -132,55 +234,56 @@ struct SettingsView: View {
                 Toggle("Group packages by manager", isOn: $groupByManager)
                 Toggle("Align versions in a table", isOn: $tableRendering)
             }
-            // A second text in a label shows as the description of its option,
-            // in the row of that option.
-            Section("Upgrades") {
-                Picker(selection: $upgradeInTerminal) {
-                    Text("In the panel").tag(false)
-                    Text("In Terminal").tag(true)
-                } label: {
-                    Text("Run an upgrade")
-                    Text("Hold Option while you click an upgrade to run it the other way.")
-                }
-                Picker(selection: $cooldownPolicy) {
-                    Text("Best effort").tag(CooldownPolicy.bestEffort)
-                    Text("Enforce").tag(CooldownPolicy.enforce)
-                    Text("Off").tag(CooldownPolicy.off)
-                    Text("From the mpm configuration").tag(CooldownPolicy.configuration)
-                } label: {
-                    HStack(spacing: 6) {
-                        Text("Cooldown policy")
-                        Link(destination: Self.cooldownPage) {
-                            Image(systemName: "info.circle")
-                        }
-                        .help("The cooldown page of the mpm documentation")
-                    }
-                    Text(
-                        "The mpm cooldown holds back releases younger than the period of its configuration. "
-                            + "Some managers cannot enforce it: Best effort upgrades them anyway, and Enforce skips them. "
-                            + "Off ignores the period."
-                    )
-                }
-                configurationRow
-            }
             Section("System") {
                 Toggle("Launch at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) {
                         applyLaunchAtLogin()
                     }
             }
+        case .upgrades:
+            upgradesSection
+        case .updates:
             if let updater, updater.isAvailable {
                 updatesSection(updater)
             }
+        case .about:
             diagnosticsSection
         }
-        .formStyle(.grouped)
-        .frame(minWidth: 480, idealWidth: Self.idealSize.width, minHeight: 420, idealHeight: Self.idealSize.height)
-        .task {
-            await store.loadConfiguration()
-        }
-        .task {
-            inventory = await store.loadManagersInventory()
+    }
+
+    // MARK: Upgrades.
+
+    // A second text in a label shows as the description of its option, in the
+    // row of that option.
+    private var upgradesSection: some View {
+        Section {
+            Picker(selection: $upgradeInTerminal) {
+                Text("In the panel").tag(false)
+                Text("In Terminal").tag(true)
+            } label: {
+                Text("Run an upgrade")
+                Text("Hold Option while you click an upgrade to run it the other way.")
+            }
+            Picker(selection: $cooldownPolicy) {
+                Text("Best effort").tag(CooldownPolicy.bestEffort)
+                Text("Enforce").tag(CooldownPolicy.enforce)
+                Text("Off").tag(CooldownPolicy.off)
+                Text("From the mpm configuration").tag(CooldownPolicy.configuration)
+            } label: {
+                HStack(spacing: 6) {
+                    Text("Cooldown policy")
+                    Link(destination: Self.cooldownPage) {
+                        Image(systemName: "info.circle")
+                    }
+                    .help("The cooldown page of the mpm documentation")
+                }
+                Text(
+                    "The mpm cooldown holds back releases younger than the period of its configuration. "
+                        + "Some managers cannot enforce it: Best effort upgrades them anyway, and Enforce skips them. "
+                        + "Off ignores the period."
+                )
+            }
+            configurationRow
         }
     }
 
@@ -239,7 +342,7 @@ struct SettingsView: View {
     // MARK: Updates of the app.
 
     private func updatesSection(_ updater: AppUpdater) -> some View {
-        Section("Updates") {
+        Section {
             Toggle(
                 "Check for updates automatically",
                 isOn: Binding(
@@ -316,8 +419,6 @@ struct SettingsView: View {
                     managerRow(manager)
                 }
             }
-        } header: {
-            Text("Managers")
         }
     }
 
@@ -406,7 +507,7 @@ struct SettingsView: View {
     /// The binary row stays out of the column beside the icon: its path needs
     /// the full width of the section to fit on one line.
     private var diagnosticsSection: some View {
-        Section("Diagnostics") {
+        Section {
             HStack(spacing: 12) {
                 // A program outside a bundle, like a `swift run` build, gets
                 // the generic icon of macOS.
