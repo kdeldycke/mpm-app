@@ -1,0 +1,279 @@
+# {octicon}`mortar-board` Tutorial
+
+This page shows a first upgrade with mpm.app, from the panel and from Terminal, then the update of mpm.app itself and the use of a touchscreen.
+
+## Open the panel
+
+Click the box icon in the menu bar. The panel lists the outdated packages of each package manager, with the installed version and the new one.
+
+````````{tab-set}
+```````{tab-item} Default
+:sync: default
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/desktop-light.png
+:alt: The panel of mpm.app open below its icon in the menu bar, with the outdated packages of four managers
+:align: center
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/desktop-dark.png
+:alt: The panel of mpm.app open below its icon in the menu bar, with the outdated packages of four managers
+:align: center
+```
+`````
+``````
+```````
+
+```````{tab-item} Touchscreen
+:sync: touchscreen
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/desktop-touch-light.png
+:alt: The panel of mpm.app open below its icon in the menu bar, with the outdated packages of four managers, and the touch area of each small control drawn over it
+:align: center
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/desktop-touch-dark.png
+:alt: The panel of mpm.app open below its icon in the menu bar, with the outdated packages of four managers, and the touch area of each small control drawn over it
+:align: center
+```
+`````
+``````
+```````
+````````
+
+## Upgrade a package in the panel
+
+Click the row of a package to upgrade it. A console opens at the bottom of the panel. It shows the command that runs, and a spinner until mpm exits:
+
+````````{tab-set}
+```````{tab-item} Default
+:sync: default
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/panel-upgrade-running-light.png
+:alt: The panel during the upgrade of typescript, with a spinner on its row and in the console
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/panel-upgrade-running-dark.png
+:alt: The panel during the upgrade of typescript, with a spinner on its row and in the console
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+
+```````{tab-item} Touchscreen
+:sync: touchscreen
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/panel-upgrade-running-touch-light.png
+:alt: The panel during the upgrade of typescript, with a spinner on its row and in the console, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/panel-upgrade-running-touch-dark.png
+:alt: The panel during the upgrade of typescript, with a spinner on its row and in the console, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+````````
+
+Then the console lists what the upgrade changed, and the panel checks again for outdated packages. The upgraded package leaves the list:
+
+````````{tab-set}
+```````{tab-item} Default
+:sync: default
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/panel-upgrade-done-light.png
+:alt: The console of the panel after the upgrade, which reports typescript as upgraded from 5.9.2 to 5.9.3
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/panel-upgrade-done-dark.png
+:alt: The console of the panel after the upgrade, which reports typescript as upgraded from 5.9.2 to 5.9.3
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+
+```````{tab-item} Touchscreen
+:sync: touchscreen
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/panel-upgrade-done-touch-light.png
+:alt: The console of the panel after the upgrade, which reports typescript as upgraded from 5.9.2 to 5.9.3, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/panel-upgrade-done-touch-dark.png
+:alt: The console of the panel after the upgrade, which reports typescript as upgraded from 5.9.2 to 5.9.3, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+````````
+
+*Log* opens the output of mpm. The last row of an unfolded manager, like *Upgrade all npm packages*, and the *Upgrade everything* button at the bottom of the panel run the same way.
+
+## Upgrade a package in Terminal
+
+Hold Option while you click a row, or choose *Upgrade in Terminal* in its shortcut menu, and a Terminal window runs the upgrade instead, with the colors and the progress lines of mpm:
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/terminal-upgrade-light.png
+:alt: A Terminal window that runs the upgrade of typescript, then waits for a key
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/terminal-upgrade-dark.png
+:alt: A Terminal window that runs the upgrade of typescript, then waits for a key
+:align: center
+:scale: 50
+```
+`````
+``````
+
+When mpm exits, the window shows its exit code and a link to report a bug, then closes at the next key press. The panel shows the upgrade as running until mpm exits, then checks again. To make Terminal the default, set *Run an upgrade* to *In Terminal* in the [Settings](settings.md#upgrades).
+
+## Update mpm.app
+
+When a new version of mpm.app is out, the panel shows it at the top, until you install or skip it:
+
+````````{tab-set}
+```````{tab-item} Default
+:sync: default
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/panel-update-light.png
+:alt: The panel with a tinted row above the managers, which offers a new version of mpm.app
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/panel-update-dark.png
+:alt: The panel with a tinted row above the managers, which offers a new version of mpm.app
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+
+```````{tab-item} Touchscreen
+:sync: touchscreen
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/panel-update-touch-light.png
+:alt: The panel with a tinted row above the managers, which offers a new version of mpm.app, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/panel-update-touch-dark.png
+:alt: The panel with a tinted row above the managers, which offers a new version of mpm.app, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+````````
+
+A click on its row opens the update window, which shows the release notes and installs the new version. To install new versions with no click, turn on *Download and install updates automatically* in the [Settings](settings.md#updates).
+
+## Use a touchscreen
+
+On a Mac with a touchscreen, a tap acts like a click. Each small control of the panel and of the Settings takes the taps in an area of at least 36 by 36 points around it, larger than its symbol. The *Touchscreen* tab of each picture draws these areas.
+
+A touch and hold on an upgrade opens its shortcut menu, like a right-click. The menu runs the upgrade in the panel or in Terminal, and copies its command. For a package whose row cuts the versions, it also shows the full versions. On the command line of the console, the shortcut menu copies the command.
+
+To draw the touch areas in the app, set this key:
+
+```shell-session
+$ defaults write run.mpm.app showsTouchTargets -bool YES
+```
+
+To remove them, delete the key:
+
+```shell-session
+$ defaults delete run.mpm.app showsTouchTargets
+```

@@ -10,6 +10,7 @@ hide-toc: true
 :maxdepth: 2
 :hidden:
 install
+tutorial
 settings
 gnome-shell
 bar-plugin
