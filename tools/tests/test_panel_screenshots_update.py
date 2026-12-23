@@ -14,7 +14,14 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from panel_screenshots_update import UPGRADE_TRANSCRIPTS, write_stand_in
+from desktop_screenshots_update import TOUCH_TARGETS as DESKTOP_TOUCH_TARGETS
+from panel_screenshots_update import (
+    POINTER_RENDERS,
+    RENDERS,
+    TOUCH_TARGETS,
+    UPGRADE_TRANSCRIPTS,
+    write_stand_in,
+)
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -239,3 +246,20 @@ def test_stand_in_refuses_an_unknown_command(
     assert (
         result.stderr == f"stand-in mpm: unsupported command: {' '.join(arguments)}\n"
     )
+
+
+@pytest.mark.parametrize(
+    ("view", "stem", "preferences"),
+    POINTER_RENDERS,
+    ids=[render[1] for render in POINTER_RENDERS],
+)
+def test_each_picture_has_a_touch_twin(
+    view: str, stem: str, preferences: tuple[str, ...]
+) -> None:
+    """Render each picture a second time, with the touch areas drawn over it."""
+    assert (view, f"{stem}-touch", (*preferences, *TOUCH_TARGETS)) in RENDERS
+
+
+def test_touch_twins_turn_on_the_key_of_the_desktop_capture() -> None:
+    """Draw the touch areas through the user default that the desktop capture writes."""
+    assert TOUCH_TARGETS == (f"-{DESKTOP_TOUCH_TARGETS}", "YES")

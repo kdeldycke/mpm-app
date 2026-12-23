@@ -6,7 +6,9 @@ display, menu bar, status item, panel and wallpaper together, at the size the
 landing page of https://mpm.run/ draws it. Every pixel comes from the app or
 from the system: the panel is opened with `AXPress`, the accessibility action
 that reaches a SwiftUI `MenuBarExtra(.window)` where a mouse event and System
-Events' `click` do not.
+Events' `click` do not. Each frame has a touchscreen twin,
+`docs/assets/desktop-touch-{light,dark}.png`, taken from the same open panel with
+the touch area of each small control drawn over it (see `show_touch_targets`).
 
 The status item only exists while the app runs. Build the bundle with
 `tools/package.sh` first: the script launches it against the stand-in `mpm` of
@@ -54,6 +56,20 @@ ASSETS = ROOT / "docs" / "assets"
 
 PICTURE_STEM = "desktop"
 """Name of the pictures: the landing page names them the same."""
+
+TOUCH_STEM = f"{PICTURE_STEM}-touch"
+"""Name of the touchscreen twins of the pictures."""
+
+BUNDLE_ID = "run.mpm.app"
+"""Domain of the user defaults of the app: the bundle identifier that
+`tools/package.sh` gives it."""
+
+TOUCH_TARGETS = "showsTouchTargets"
+"""User default of the app that draws the touch area of each small control over
+it: `PrefKey.showsTouchTargets` of the app."""
+
+TOUCH_SETTLE = 1.0
+"""Seconds the app takes to redraw the panel after the user default changes."""
 
 CAPTURE = (480, 420)
 """Width of a frame, in points: the card draws its desktop 30rem wide. The
@@ -454,6 +470,23 @@ def close_panel() -> None:
         print("the panel did not close after the second press")
 
 
+def show_touch_targets(shown: bool) -> None:
+    """Draw the touch areas over the open panel of the running app, or remove them.
+
+    The app redraws when another process writes its user defaults, so the panel
+    stays open between the two frames, and both show one state of the app.
+
+    :param shown: Whether to draw the touch areas.
+    """
+    if shown:
+        command = ["defaults", "write", BUNDLE_ID, TOUCH_TARGETS, "-bool", "YES"]
+    else:
+        command = ["defaults", "delete", BUNDLE_ID, TOUCH_TARGETS]
+    # A delete fails on a key that is not there, which leaves the same state.
+    subprocess.run(command, check=shown)
+    time.sleep(TOUCH_SETTLE)
+
+
 def photograph(path: Path, rect: str) -> None:
     """Photograph a rectangle of the screen into a picture.
 
@@ -748,6 +781,23 @@ def differs(
     return False
 
 
+def update(
+    candidate: Path, picture: Path, ignored: tuple[int, int, int, int] | None
+) -> None:
+    """Replace a committed picture with its new frame, unless it differs by noise only.
+
+    :param candidate: The new frame.
+    :param picture: The committed picture.
+    :param ignored: A rectangle left out of the comparison: see `differs`.
+    """
+    name = picture.relative_to(ROOT)
+    if differs(candidate, picture, ignored):
+        shutil.copyfile(candidate, picture)
+        print(f"{name}: updated")
+    else:
+        print(f"{name}: kept, the new frame differs by noise only")
+
+
 def main() -> int:
     """Photograph the panel open on the desktop, in both appearances.
 
@@ -764,6 +814,8 @@ def main() -> int:
     ASSETS.mkdir(parents=True, exist_ok=True)
     pictures = {}
     candidates = {}
+    touch_pictures = {}
+    touch_candidates = {}
     ignored: dict[str, tuple[int, int, int, int] | None] = {}
     metrics: dict[str, dict[str, float]] = {}
     ages: list[float] = []
@@ -774,6 +826,8 @@ def main() -> int:
         # The new frame lands beside the evidence. It replaces the committed
         # picture once every gate passed, and only if it shows more than noise.
         candidates[appearance] = DIAGNOSTICS / f"{PICTURE_STEM}-{appearance}.png"
+        touch_pictures[appearance] = ASSETS / f"{TOUCH_STEM}-{appearance}.png"
+        touch_candidates[appearance] = DIAGNOSTICS / f"{TOUCH_STEM}-{appearance}.png"
         # A fresh display per frame: its bar is drawn after the switch, where a
         # bar already up keeps the appearance it started with. The panel opens
         # after the display, so it hangs from the item that display drew.
@@ -806,6 +860,11 @@ def main() -> int:
             rect = f"{left:.0f},{top:.0f},{right - left:.0f},{bottom - top:.0f}"
             photograph(DIAGNOSTICS / f"{appearance}.png", full)
             photograph(candidates[appearance], rect)
+            try:
+                show_touch_targets(True)
+                photograph(touch_candidates[appearance], rect)
+            finally:
+                show_touch_targets(False)
             ages.append(check_age())
             item = status_item_bounds()
             # `AXPress` toggles: the next frame starts from a closed panel.
@@ -888,13 +947,17 @@ def main() -> int:
         )
         return 1
     for appearance, candidate in candidates.items():
-        name = pictures[appearance].relative_to(ROOT)
-        if differs(candidate, pictures[appearance], ignored[appearance]):
-            shutil.copyfile(candidate, pictures[appearance])
-            print(f"{name}: updated")
-        else:
-            print(f"{name}: kept, the new frame differs by noise only")
-    return 0
+        update(candidate, pictures[appearance], ignored[appearance])
+    # A twin that reads as its frame never got the touch areas: it stays out,
+    # and the run fails once the frames are in place.
+    failed = False
+    for appearance, candidate in touch_candidates.items():
+        if not differs(candidate, candidates[appearance], ignored[appearance]):
+            print(f"the touch areas did not show in the {appearance} frame")
+            failed = True
+            continue
+        update(candidate, touch_pictures[appearance], ignored[appearance])
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

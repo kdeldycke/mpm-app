@@ -4,7 +4,9 @@
 Writes `docs/assets/settings-{pane}-{light,dark}.png`, one pair per pane of the
 Settings, which the settings page of the documentation shows, and the pictures
 of the panel that the tutorial shows: the update row of the app, then the
-upgrade of a package while it runs and once it ended (see `RENDERS`).
+upgrade of a package while it runs and once it ended (see `RENDERS`). Each
+picture has a touchscreen twin, `{name}-touch-{light,dark}.png`, that draws the
+touch area of each small control over it.
 
 Opening a window of the app takes a real click or an accessibility press on the
 status item, since SwiftUI ignores a synthetic click:
@@ -102,7 +104,7 @@ UPGRADING = (
 """Layout of the panel during and after the upgrade: the group of the upgraded
 package unfolded, so the list shows it before the upgrade and lacks it after."""
 
-RENDERS = (
+POINTER_RENDERS = (
     *((f"settings-{pane}", f"settings-{pane}", ()) for pane in SETTINGS_PANES),
     ("panel-update", "panel-update", FOLDED),
     ("panel-upgrade-running", "panel-upgrade-running", UPGRADING),
@@ -113,6 +115,19 @@ RENDERS = (
 The panel pictures illustrate the tutorial of the docs. `tools/panel_snapshot.swift`
 lists the views.
 """
+
+TOUCH_TARGETS = ("-showsTouchTargets", "YES")
+"""User default that draws the touch area of each small control over it, which
+the touchscreen twin of a picture shows."""
+
+RENDERS = (
+    *POINTER_RENDERS,
+    *(
+        (view, f"{stem}-touch", (*preferences, *TOUCH_TARGETS))
+        for view, stem, preferences in POINTER_RENDERS
+    ),
+)
+"""Each picture of `POINTER_RENDERS`, then its touchscreen twin."""
 
 UPGRADE_REPORT = ROOT / "tools" / "upgrade-sample.json"
 """What the stand-in `mpm` answers to the upgrade of the panel: the report of a
@@ -316,7 +331,7 @@ def main(on_screen: bool = False) -> int:
         for view, stem, preferences in RENDERS:
             photographed = on_screen and view.startswith("settings-")
             for appearance in ("light", "dark"):
-                home = work / f"home-{view}-{appearance}"
+                home = work / f"home-{stem}-{appearance}"
                 stand_in = home / STAND_IN
                 stand_in.parent.mkdir(parents=True)
                 write_stand_in(stand_in)

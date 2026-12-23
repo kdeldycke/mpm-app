@@ -75,7 +75,11 @@ jobs:
         timeout-minutes: 30
         run: tools/package.sh
 
+      # The other pictures still reach the pull request when a frame of this
+      # step fails: the last step then fails the job.
       - name: Photograph the panel open on the desktop
+        id: desktop
+        continue-on-error: true
         timeout-minutes: 10
         run: python3 tools/desktop_screenshots_update.py
 
@@ -121,13 +125,19 @@ jobs:
       # A degraded publish still ends red: the pull request above carries the
       # other pictures, and this step reports the captures that failed.
       - name: Fail on a failed capture
-        if: steps.render.outcome == 'failure' || steps.terminal.outcome == 'failure'
+        if: >-
+          steps.render.outcome == 'failure' || steps.desktop.outcome == 'failure'
+          || steps.terminal.outcome == 'failure'
         env:
           RENDER: ${{ steps.render.outcome }}
+          DESKTOP: ${{ steps.desktop.outcome }}
           TERMINAL: ${{ steps.terminal.outcome }}
         run: |
           if [ "${RENDER}" = failure ]; then
             echo "::error::A picture failed: see the step *Render the Settings and the panel*."
+          fi
+          if [ "${DESKTOP}" = failure ]; then
+            echo "::error::A frame of the desktop failed: see the step *Photograph the panel open on the desktop*."
           fi
           if [ "${TERMINAL}" = failure ]; then
             echo "::error::The capture of Terminal failed: see the step *Photograph an upgrade in Terminal*."

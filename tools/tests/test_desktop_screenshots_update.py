@@ -18,9 +18,12 @@ from types import SimpleNamespace
 import pytest
 from desktop_screenshots_update import (
     BAR_HEIGHT,
+    BUNDLE_ID,
     FOOTER_AGE,
     NOISE,
     REFERENCE_DATE,
+    ROOT,
+    TOUCH_TARGETS,
     block_mean,
     check_age,
     differs,
@@ -31,6 +34,7 @@ from desktop_screenshots_update import (
     png_channels,
     png_rows,
     png_size,
+    show_touch_targets,
     status_item_bounds,
     wait_for_footer_age,
 )
@@ -617,6 +621,43 @@ def test_launch_app_turns_update_checks_off(
     (arguments,) = launched
     assert "-SUEnableAutomaticChecks" in arguments
     assert arguments[arguments.index("-SUEnableAutomaticChecks") + 1] == "NO"
+
+
+@pytest.mark.parametrize(
+    ("shown", "command", "check"),
+    [
+        (True, ["defaults", "write", BUNDLE_ID, TOUCH_TARGETS, "-bool", "YES"], True),
+        (False, ["defaults", "delete", BUNDLE_ID, TOUCH_TARGETS], False),
+    ],
+    ids=["show", "remove"],
+)
+def test_show_touch_targets(
+    monkeypatch: pytest.MonkeyPatch, shown: bool, command: list[str], check: bool
+) -> None:
+    """Write the user default that draws the touch areas, then delete it.
+
+    The delete of a key that is not there fails, and leaves the state wanted.
+    """
+    calls: list[tuple[list[str], dict[str, object]]] = []
+    monkeypatch.setattr(
+        "desktop_screenshots_update.subprocess",
+        SimpleNamespace(
+            run=lambda command, **options: calls.append((command, options))
+        ),
+    )
+    monkeypatch.setattr(
+        "desktop_screenshots_update.time", SimpleNamespace(sleep=lambda _: None)
+    )
+    show_touch_targets(shown)
+    assert calls == [(command, {"check": check})]
+
+
+def test_touch_targets_name_the_key_of_the_app() -> None:
+    """Write the key that the app reads, in the domain of the bundle that it builds."""
+    keys = (ROOT / "Sources" / "mpm-app" / "MPMApp.swift").read_text(encoding="UTF-8")
+    assert f'static let showsTouchTargets = "{TOUCH_TARGETS}"' in keys
+    package = (ROOT / "tools" / "package.sh").read_text(encoding="UTF-8")
+    assert f'BUNDLE_ID="${{BUNDLE_ID:-{BUNDLE_ID}}}"' in package
 
 
 def test_check_age(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
