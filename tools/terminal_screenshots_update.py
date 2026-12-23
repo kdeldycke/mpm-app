@@ -11,9 +11,10 @@ transcript of a real upgrade there. The script presses the row of `ROW` with
 with `screencapture -l`, at the size of its profile, on the 2x display of the
 desktop capture. A resize after the output left the window empty.
 
-Terminal takes its *Basic* profile, whose colors follow the system appearance:
-the default profile of a runner stays dark in both. A local run gives the
-previous profile back, and quits Terminal only when it was not running before.
+Terminal takes its *Basic* profile, whose colors follow the system appearance,
+where *Clear Dark*, the default of its first launch, stays dark in both. A local
+run gives the previous profile back, and quits Terminal only when it was not
+running before.
 
 A new frame replaces the committed picture only when one of its color samples
 moved by more than `NOISE`, as in the desktop capture.
@@ -59,7 +60,16 @@ PROFILE_KEYS = ("Default Window Settings", "Startup Window Settings")
 """The keys of `com.apple.Terminal` that name the profile of a new window."""
 
 PROFILE = "Basic"
-"""The profile of Terminal whose colors follow the system appearance."""
+"""The profile of Terminal whose colors follow the system appearance: the only
+one that sets no background color of its own."""
+
+SAVED_STATE = (
+    Path.home()
+    / "Library"
+    / "Saved Application State"
+    / "com.apple.Terminal.savedState"
+)
+"""The windows that Terminal would restore at its next launch."""
 
 PRESS_ROW = """
 on run argv
@@ -178,10 +188,10 @@ def write_profiles(profiles: dict[str, str | None]) -> None:
             )
 
 
-def report_settings(label: str) -> None:
-    """Print the profiles of Terminal, and which of them set their own colors.
+def terminal_settings() -> dict:
+    """Read the preferences of Terminal.
 
-    :param label: What the report follows, for the log.
+    :return: The `com.apple.Terminal` domain, empty when it does not exist.
     """
     exported = subprocess.run(
         ["defaults", "export", "com.apple.Terminal", "-"],
@@ -189,9 +199,60 @@ def report_settings(label: str) -> None:
         capture_output=True,
     )
     if exported.returncode != 0:
+        return {}
+    return plistlib.loads(exported.stdout)
+
+
+def initialize_terminal() -> None:
+    """Let Terminal write the preferences of its first launch, then quit it.
+
+    At its first launch, Terminal writes its profiles and makes *Clear Dark*
+    the default, over a default written before: the profile goes in after that
+    launch. Window restoration is off, so the next launch opens no window but
+    the one of the upgrade. Terminal that has run once is left alone.
+
+    :raises RuntimeError: When Terminal writes no profile, or does not quit.
+    """
+    if terminal_settings().get("Window Settings"):
+        return
+    subprocess.run(
+        [
+            "defaults",
+            "write",
+            "com.apple.Terminal",
+            "NSQuitAlwaysKeepsWindows",
+            "-bool",
+            "false",
+        ],
+        check=True,
+    )
+    subprocess.run(["open", "-g", "-a", "Terminal"], check=True)
+    deadline = time.monotonic() + 30
+    while not terminal_settings().get("Window Settings"):
+        if time.monotonic() > deadline:
+            msg = "Terminal wrote no profile within 30 seconds of its first launch"
+            raise RuntimeError(msg)
+        time.sleep(1.0)
+    time.sleep(2.0)
+    subprocess.run(["killall", "Terminal"], check=False)
+    deadline = time.monotonic() + 20
+    while terminal_running():
+        if time.monotonic() > deadline:
+            msg = "Terminal did not quit after its first launch"
+            raise RuntimeError(msg)
+        time.sleep(0.5)
+    shutil.rmtree(SAVED_STATE, ignore_errors=True)
+
+
+def report_settings(label: str) -> None:
+    """Print the profiles of Terminal, and which of them set their own colors.
+
+    :param label: What the report follows, for the log.
+    """
+    settings = terminal_settings()
+    if not settings:
         print(f"{label}: no com.apple.Terminal domain", flush=True)
         return
-    settings = plistlib.loads(exported.stdout)
     profiles = settings.get("Window Settings", {})
     colored = sorted(
         name for name, profile in profiles.items() if "BackgroundColor" in profile
@@ -326,10 +387,13 @@ def main() -> int:
     was_running = terminal_running()
     profiles = read_profiles()
     report_settings("before")
-    write_profiles(dict.fromkeys(PROFILE_KEYS, PROFILE))
-    report_settings("after the write")
     desktop.DIAGNOSTICS.mkdir(parents=True, exist_ok=True)
     try:
+        if not was_running:
+            initialize_terminal()
+        report_settings("after the first launch")
+        write_profiles(dict.fromkeys(PROFILE_KEYS, PROFILE))
+        report_settings("after the write")
         restart_app()
         with tempfile.TemporaryDirectory(prefix="mpm-terminal-") as name:
             lister = build_lister(Path(name))
