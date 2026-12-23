@@ -1,7 +1,7 @@
 # {octicon}`plug` SwiftBar & Xbar plugin
 
 ```{tip}
-[mpm.app](index.md) replaces this plugin on macOS: a native menu bar app that bundles its own `mpm`. See [its installation](install.md). The first row of the plugin menu, *🆕 Switch to mpm.app*, links to the app too.
+[mpm.app](index.md) replaces this plugin on macOS: a native menu bar app that bundles its own `mpm`. See [its installation](install.md). The first row of the plugin menu, *🆕 Switch to mpm.app, the app that replaces this plugin*, links to the repository of the app.
 ```
 
 The Meta Package Manager project is actively maintaining a plugin that is both compatible with [SwiftBar](https://github.com/swiftbar/SwiftBar) and [Xbar](https://github.com/matryer/xbar).
@@ -101,6 +101,7 @@ The plugin has no icon files of its own: every state is an emoji, which SwiftBar
 | ⚠️N    | Menu bar title, appended | N managers reported errors during the run.                       |
 | ❗️     | Menu bar title           | No runnable `mpm`: the bootstrap pair replaces the package list. |
 | ❗️     | Menu bar title           | `mpm` failed: its error output replaces the package list.        |
+| 🆕     | First row of the menu    | Links to the repository of mpm.app, which replaces the plugin.   |
 | ⚠️     | Manager section header   | That manager reported an error, in the grouped layout.           |
 | 🆙     | *Upgrade all* row        | Upgrades every outdated package of one manager.                  |
 
@@ -414,7 +415,7 @@ When the plugin changes, a [copy of it is pushed](https://github.com/matryer/xba
 ## Release process
 
 ```{todo}
-Open a pull request on [matryer/xbar-plugins](https://github.com/matryer/xbar-plugins) that replaces `Dev/meta_package_manager.7h.py` with this plugin, as the steps below say. Do it before Meta Package Manager `8.4.0` ships: the copy there is still at `8.0.2`, and renders its menu through `mpm outdated --plugin-output`, which from that release on only prints a notice that the plugin moved.
+Open a pull request on [matryer/xbar-plugins](https://github.com/matryer/xbar-plugins) that replaces `Dev/meta_package_manager.7h.py` with this plugin, as the steps below say. The copy there is still at `8.0.2`, and renders its menu through `mpm outdated --plugin-output`, which since Meta Package Manager `8.4.0` prints only a notice that the plugin moved.
 ```
 
 1. [Fork](https://help.github.com/articles/fork-a-repo/) the official [Xbar plugin repository](https://github.com/matryer/xbar-plugins).

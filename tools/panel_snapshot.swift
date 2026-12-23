@@ -36,10 +36,14 @@
 import AppKit
 import SwiftUI
 
+/// The start of the name of a view that draws a pane of the Settings: the raw
+/// value of the pane follows it.
+let SETTINGS_VIEW_PREFIX = "settings-"
+
 /// The views that a picture can draw: the panel in four states, then each pane
 /// of the Settings.
 let VIEWS = ["panel", "panel-update", "panel-upgrade-running", "panel-upgrade-done"]
-    + SettingsPane.allCases.map { "settings-\($0.rawValue)" }
+    + SettingsPane.allCases.map { SETTINGS_VIEW_PREFIX + $0.rawValue }
 
 /// The update that the update row of the panel offers, and the version of the
 /// app it replaces.
@@ -379,7 +383,7 @@ func render() -> Int32 {
     }
     let view = arguments[3]
     let output = URL(fileURLWithPath: arguments[1])
-    let onScreen = ON_SCREEN && view.hasPrefix("settings-")
+    let onScreen = ON_SCREEN && view.hasPrefix(SETTINGS_VIEW_PREFIX)
 
     let app = NSApplication.shared
     // An app that may not show windows cannot put the Settings on screen.
@@ -419,8 +423,8 @@ func render() -> Int32 {
         defer: false
     )
     window.appearance = NSAppearance(named: appearanceName)
-    if view.hasPrefix("settings-") {
-        guard let pane = SettingsPane(rawValue: String(view.dropFirst("settings-".count))),
+    if view.hasPrefix(SETTINGS_VIEW_PREFIX) {
+        guard let pane = SettingsPane(rawValue: String(view.dropFirst(SETTINGS_VIEW_PREFIX.count))),
             let controller = hostSettings(store: store, pane: pane, in: window)
         else {
             return 1

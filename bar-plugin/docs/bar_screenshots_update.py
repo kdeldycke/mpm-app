@@ -531,8 +531,9 @@ FIRST_SECTION = (40, 50)
 Reckoned rather than asked for, on the one host whose accessibility tree answers
 nothing, and it only has to land inside that row. The first row of the menu
 invites to switch to mpm.app, and a separator follows it: the Xbar captures
-measure 24 points for a row and 11 for a separator, and 15 points from the top
-land inside the first row.
+measure 24 points for a row and 11 for a separator. So the row of the first
+section starts 35 points below the top of the menu, and the offset lands 15
+points into it.
 """
 
 FIRST_SECTION_ITEM = 3

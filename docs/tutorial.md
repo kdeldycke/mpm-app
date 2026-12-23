@@ -4,7 +4,7 @@ This page shows a first upgrade with mpm.app, from the panel and from Terminal, 
 
 ## Open the panel
 
-Click the box icon in the menu bar. The panel lists the outdated packages of each package manager, with the installed version and the new one.
+Click the icon of mpm.app in the menu bar: a box, or a triangle after an error. The panel lists the outdated packages of each package manager, with the installed version and the new one.
 
 ````````{tab-set}
 ```````{tab-item} Default
@@ -170,7 +170,7 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 ```````
 ````````
 
-*Log* opens the output of mpm. The last row of an unfolded manager, like *Upgrade all npm packages*, and the *Upgrade everything* button at the bottom of the panel run the same way.
+*Log* opens the output of mpm. The *Upgrade all* row of each manager, like *Upgrade all npm packages*, and the *Upgrade everything* button at the bottom of the panel run the same way.
 
 ## Upgrade a package in Terminal
 
@@ -258,7 +258,7 @@ When a new version of mpm.app is out, the panel shows it at the top, until you i
 ```````
 ````````
 
-A click on its row opens the update window, which shows the release notes and installs the new version. To install new versions with no click, turn on *Download and install updates automatically* in the [Settings](settings.md#updates).
+A click on its row opens the update alert. The alert shows the release notes, and *Install Update* installs the new version. To install new versions with no click, turn on *Download and install updates automatically* in the [Settings](settings.md#updates).
 
 ## Use a touchscreen
 

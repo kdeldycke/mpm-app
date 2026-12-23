@@ -22,7 +22,7 @@ $ brew trust --cask kdeldycke/mpm-app/mpm
 $ brew install --cask mpm
 ```
 
-The app updates itself, so `brew upgrade` leaves it out. To upgrade it with Homebrew:
+The app updates itself, so `brew upgrade` leaves it out. To update it with Homebrew, name its cask:
 
 ```shell-session
 $ brew upgrade --cask mpm

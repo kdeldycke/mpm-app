@@ -95,6 +95,10 @@ the gates pass or not, since a closed panel has to be seen to be diagnosed."""
 APP = ROOT / "dist" / "mpm.app" / "Contents" / "MacOS" / "mpm-app"
 """The executable the capture launches, as `tools/package.sh` built it."""
 
+APP_PROCESS = "mpm.app/Contents/MacOS/mpm-app"
+"""What the command line of a running copy of the app holds, wherever its bundle
+sits: the pattern that `pgrep -f` and `pkill -f` match."""
+
 UPDATE_CHECKS_OFF = ("-SUEnableAutomaticChecks", "NO")
 """Launch arguments that keep Sparkle from checking for updates.
 
@@ -185,15 +189,13 @@ def display_size() -> tuple[int, int]:
 
 
 def app_running() -> bool:
-    """Tell whether the bundle of `tools/package.sh` runs.
+    """Tell whether a copy of the app runs.
 
-    :return: Whether a process of the app's executable is alive.
+    :return: Whether a process matches `APP_PROCESS`.
     """
     return (
         subprocess.run(
-            ["pgrep", "-f", "mpm.app/Contents/MacOS/mpm-app"],
-            capture_output=True,
-            check=False,
+            ["pgrep", "-f", APP_PROCESS], capture_output=True, check=False
         ).returncode
         == 0
     )

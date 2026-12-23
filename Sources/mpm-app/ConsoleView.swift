@@ -72,7 +72,7 @@ struct ConsoleView: View {
     /// Like a terminal: the light gray of a code block in a light panel, and
     /// black in a dark one, where a gray blends into the panel.
     static let background = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .black : NSColor(white: 0.95, alpha: 1)
+        appearance.isDark ? .black : NSColor(white: 0.95, alpha: 1)
     })
 
     private func stop() {
@@ -142,11 +142,7 @@ struct ConsoleView: View {
 
     private func copyLog() {
         Pasteboard.copy(job.fullText)
-        copied = true
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(1.5))
-            copied = false
-        }
+        showForAMoment($copied)
     }
 
     /// The command of the job behind a `$` prompt, as a line to paste into a
@@ -176,10 +172,16 @@ struct ConsoleView: View {
 
     private func copyCommand() {
         Pasteboard.copy(job.command)
-        copiedCommand = true
+        showForAMoment($copiedCommand)
+    }
+
+    /// Shows the sign of a copy for a moment: turns on `shown`, then turns it
+    /// off 1.5 seconds later.
+    private func showForAMoment(_ shown: Binding<Bool>) {
+        shown.wrappedValue = true
         Task {
             try? await Task.sleep(for: .seconds(1.5))
-            copiedCommand = false
+            shown.wrappedValue = false
         }
     }
 
@@ -296,8 +298,8 @@ struct ChangeReportView: View {
         init(_ status: String) {
             switch status {
             case "upgraded":
-                // An up arrow marks a control that upgrades, never an outcome:
-                // see AGENTS.md.
+                // An up arrow marks a click that installs a new version, never
+                // an outcome: see AGENTS.md.
                 (symbol, color, label) = ("checkmark.circle.fill", .green, "Upgraded")
             case "downgraded":
                 (symbol, color, label) = ("arrow.down.circle.fill", .orange, "Downgraded")

@@ -235,7 +235,7 @@ final class AppStore {
         let id = UUID().uuidString
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent("mpm-upgrade-\(id).running")
         let removeMarker = "rm -f -- \(Self.shellQuoted(marker.path))"
-        let appearance = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? "dark" : "light"
+        let appearance = NSApp.effectiveAppearance.isDark ? "dark" : "light"
         // Terminal prints its login banner, a prompt and the path of the script
         // before the script runs: `clear` starts the window on the command of
         // the upgrade. The script waits for a key before it ends: a Terminal

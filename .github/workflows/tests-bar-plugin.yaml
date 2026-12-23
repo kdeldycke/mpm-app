@@ -6,6 +6,7 @@ name: 🧩 Test bar plugin
     branches:
       - main
     paths:
+      - .github/workflows/bar-plugin-screenshots.yaml
       - .github/workflows/tests-bar-plugin.yaml
       - Tests/MPMKitTests/Fixtures/version-diff-cases.json
       - bar-plugin/**
@@ -14,6 +15,7 @@ name: 🧩 Test bar plugin
       - docs/bar-plugin.md
   pull_request:
     paths:
+      - .github/workflows/bar-plugin-screenshots.yaml
       - .github/workflows/tests-bar-plugin.yaml
       - Tests/MPMKitTests/Fixtures/version-diff-cases.json
       - bar-plugin/**
@@ -28,7 +30,8 @@ concurrency:
   cancel-in-progress: true
 
 # Runs the tests of the SwiftBar and Xbar plugin in the uv project of `bar-plugin/`, which pins the mpm they drive. The
-# `paths:` filters name every file those tests read outside `bar-plugin/`.
+# `paths:` filters name every file those tests read outside `bar-plugin/`: `bar-plugin/tests/conftest.py` fails a test
+# that reads a file that a filter does not name.
 
 # Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
 env:

@@ -73,7 +73,6 @@ enum SettingsWindow {
         frame.origin.y = visible.midY - frame.height / 2
         window.setFrame(frame, display: true)
     }
-
 }
 
 /// The identity of the Settings view, which grows at each fresh open of the
@@ -115,7 +114,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         }
     }
 
-    /// No up arrow: it marks a click that upgrades, see AGENTS.md.
+    /// The symbol of the pane in the sidebar. *Upgrades* takes sliders, since
+    /// an up arrow marks a click that installs a new version: see AGENTS.md.
     var symbol: String {
         switch self {
         case .managers: "shippingbox.fill"
@@ -304,7 +304,9 @@ struct SettingsView: View {
         LabeledContent {
             if let configuration = store.mpmConfiguration {
                 if let file = configuration.file {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    // The touch areas of the buttons stay off the path, which
+                    // takes clicks to select its text.
+                    HStack(alignment: .firstTextBaseline, spacing: TouchTarget.spacing) {
                         Text((file.path as NSString).abbreviatingWithTildeInPath)
                             .multilineTextAlignment(.trailing)
                             .textSelection(.enabled)
@@ -367,11 +369,9 @@ struct SettingsView: View {
                 )
             )
             .disabled(!updater.allowsAutomaticUpdates)
-            Button("Check for Updates…") {
-                updater.checkForUpdates()
-            }
-            .touchTarget { updater.checkForUpdates() }
-            .disabled(!updater.canCheckForUpdates)
+            Button("Check for Updates…", action: updater.checkForUpdates)
+                .touchTarget(perform: updater.checkForUpdates)
+                .disabled(!updater.canCheckForUpdates)
         }
     }
 
@@ -595,7 +595,9 @@ struct SettingsView: View {
 
     private var binaryRow: some View {
         LabeledContent("mpm binary") {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // The touch area of the button stays off the path, like the ones
+            // of the configuration file.
+            HStack(alignment: .firstTextBaseline, spacing: TouchTarget.spacing) {
                 // Written from `~` like the configuration file above.
                 Text(store.binaryPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "not found")
                     .multilineTextAlignment(.trailing)

@@ -1,6 +1,6 @@
 # {octicon}`gear` Settings
 
-To open the Settings, click the gear button at the bottom of the panel. They open on the screen of the panel. Once closed, they open again at their default size and place, scrolled to the top.
+To open the Settings, click the gear button at the bottom of the panel. They open on the screen of the panel. Once closed, they open again on the *Managers* pane, at their default size and place, scrolled to the top.
 
 The sidebar groups the Settings in four panes. The pictures show the default values, as the current sources of the app draw them: see [the contributing guide](contributing.md#the-app).
 
@@ -80,7 +80,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 :sync: light
 
 ```{image} assets/settings-general-light.png
-:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel and the launch at login
+:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login
 :align: center
 :scale: 50
 ```
@@ -90,7 +90,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 :sync: dark
 
 ```{image} assets/settings-general-dark.png
-:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel and the launch at login
+:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login
 :align: center
 :scale: 50
 ```
@@ -106,7 +106,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 :sync: light
 
 ```{image} assets/settings-general-touch-light.png
-:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel and the launch at login, and the touch area of each small control drawn over it
+:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login, with no touch area drawn: its controls take the touch area of the system
 :align: center
 :scale: 50
 ```
@@ -116,7 +116,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 :sync: dark
 
 ```{image} assets/settings-general-touch-dark.png
-:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel and the launch at login, and the touch area of each small control drawn over it
+:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login, with no touch area drawn: its controls take the touch area of the system
 :align: center
 :scale: 50
 ```
@@ -133,7 +133,7 @@ The footer of the panel shows when the last check ran and when the next one runs
 
 ### Layout
 
-*Group packages by manager* puts the packages of each manager in a section that you can fold.
+*Group packages by manager* lets you fold the section of each manager, with a click on its header.
 
 *Align versions in a table* puts each package on a monospaced line, with the versions of all the managers in the same columns.
 
@@ -141,7 +141,7 @@ The footer of the panel shows when the last check ran and when the next one runs
 
 *Icon during an upgrade* sets what the menu bar shows while an upgrade runs: a spinner, by default, or an hourglass.
 
-*Show the states that need attention in color* draws the box of the menu bar in the accent color when packages are outdated, and its triangle in yellow after an error, like the triangle of a manager that fails in the panel. It is off by default. The other states always keep the color of the menu bar.
+*Show the states that need attention in color* draws the box of the menu bar in the accent color when packages are outdated, and its triangle in yellow after an error. It is off by default. The other states always keep the color of the menu bar. With *Group packages by manager* on, the panel draws the same yellow triangle on the header of a manager that fails.
 
 ### System
 

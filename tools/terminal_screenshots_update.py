@@ -9,7 +9,8 @@ opens Terminal on the `.command` script of the app, and the stand-in prints the
 transcript of a real upgrade there. The script presses the row of `ROW` with
 `AXPress`, waits for the Terminal window, then photographs that window alone
 with `screencapture -l`, at the size of its profile, on the 2x display of the
-desktop capture. A resize after the output left the window empty.
+desktop capture. The window keeps that size: a resize after the output leaves
+it empty.
 
 Terminal takes its *Basic* profile, whose colors follow the system appearance,
 where *Clear Dark*, the default that Terminal sets up, stays dark in both: see
@@ -37,23 +38,17 @@ import time
 from pathlib import Path
 
 import desktop_screenshots_update as desktop
+import panel_screenshots_update as panel
 
 PICTURE_STEM = "terminal-upgrade"
 """Name of the pictures: the tutorial names them the same."""
 
-PREFERENCES = (
-    "-groupByManager",
-    "YES",
-    "-tableRendering",
-    "YES",
-    "-expandedManagers",
-    "npm",
-    "-upgradeInTerminal",
-    "YES",
-)
-"""The app shows the row of `ROW`, and a click on it runs the upgrade in Terminal."""
+PREFERENCES = (*panel.UPGRADING, "-upgradeInTerminal", "YES")
+"""The layout of the panel in the pictures of the upgrade, which shows the row of
+`ROW`, and the setting that makes a click on that row run the upgrade in
+Terminal."""
 
-ROW = "typescript"
+ROW = panel.UPGRADED[1]
 """The package whose row the script presses: `tools/upgrade-sample.json` names it."""
 
 PROFILE_KEYS = ("Default Window Settings", "Startup Window Settings")
@@ -229,11 +224,12 @@ def initialize_terminal() -> None:
 
     At its first launch, Terminal writes its profiles and makes *Clear Dark*
     the default, over a default written before: the profile goes in after that
-    launch. Terminal quits through its menu, so it ends its setup. Window
-    restoration is off, so the next launch opens no window but the one of the
-    upgrade. Terminal that has run once is left alone.
+    launch. Terminal quits through its menu, so it ends its setup, and a
+    Terminal that does not quit within 20 seconds is killed. Window restoration
+    is off, so the next launch opens no window but the one of the upgrade.
+    Terminal that has run once is left alone.
 
-    :raises RuntimeError: When Terminal writes no profile, or does not quit.
+    :raises RuntimeError: When Terminal writes no profile within 30 seconds.
     """
     if terminal_settings().get("Window Settings"):
         return
@@ -272,35 +268,6 @@ def initialize_terminal() -> None:
     shutil.rmtree(SAVED_STATE, ignore_errors=True)
 
 
-def report_settings(label: str) -> None:
-    """Print the profiles of Terminal, and which of them set their own colors.
-
-    :param label: What the report follows, for the log.
-    """
-    settings = terminal_settings()
-    if not settings:
-        print(f"{label}: no com.apple.Terminal domain", flush=True)
-        return
-    profiles = settings.get("Window Settings", {})
-    colored = sorted(
-        name for name, profile in profiles.items() if "BackgroundColor" in profile
-    )
-    others = {
-        key: value
-        for key, value in settings.items()
-        if key not in ("Window Settings", *PROFILE_KEYS)
-        and not key.startswith("NSWindow Frame")
-        and isinstance(value, (bool, int, float, str))
-    }
-    print(
-        f"{label}: default {settings.get('Default Window Settings')!r}, "
-        f"startup {settings.get('Startup Window Settings')!r}, "
-        f"profiles {sorted(profiles)}, with a background color {colored}, "
-        f"other keys {others}",
-        flush=True,
-    )
-
-
 def build_lister(folder: Path) -> Path:
     """Compile the window lister of `WINDOWS_SOURCE`.
 
@@ -329,7 +296,7 @@ def restart_app() -> None:
 
     :raises RuntimeError: When the app does not quit or does not come up.
     """
-    subprocess.run(["pkill", "-f", str(desktop.APP)], check=False)
+    subprocess.run(["pkill", "-f", desktop.APP_PROCESS], check=False)
     deadline = time.monotonic() + 20
     while desktop.app_running():
         if time.monotonic() > deadline:
@@ -422,12 +389,10 @@ def main() -> int:
     """
     was_running = terminal_running()
     profiles = read_profiles()
-    report_settings("before")
     desktop.DIAGNOSTICS.mkdir(parents=True, exist_ok=True)
     try:
         if not was_running:
             initialize_terminal()
-        report_settings("after the first launch")
         write_profiles(dict.fromkeys(PROFILE_KEYS, PROFILE))
         key, version = PROFILES_VERSION
         if key not in terminal_settings():
@@ -435,13 +400,11 @@ def main() -> int:
                 ["defaults", "write", "com.apple.Terminal", key, "-int", str(version)],
                 check=True,
             )
-        report_settings("after the write")
         restart_app()
         with tempfile.TemporaryDirectory(prefix="mpm-terminal-") as name:
             lister = build_lister(Path(name))
             with desktop.display_helper().virtual_display():
                 frames, points = capture(lister)
-        report_settings("after the capture")
     except RuntimeError as exc:
         print(exc)
         return 1
@@ -468,13 +431,7 @@ def main() -> int:
         print(f"the {PROFILE} profile did not follow the appearance")
         return 1
     for appearance, frame in frames.items():
-        picture = desktop.ASSETS / f"{PICTURE_STEM}-{appearance}.png"
-        name = picture.relative_to(desktop.ROOT)
-        if desktop.differs(frame, picture, None):
-            shutil.copyfile(frame, picture)
-            print(f"{name}: updated")
-        else:
-            print(f"{name}: kept, the new frame differs by noise only")
+        desktop.update(frame, desktop.ASSETS / f"{PICTURE_STEM}-{appearance}.png", None)
     return 0
 
 

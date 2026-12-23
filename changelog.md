@@ -7,23 +7,28 @@
 
 - Add a *Download and install updates automatically* setting, off by default, which installs a new version of the app when it quits.
 - Show a new version of the app at the top of the panel, as a tinted row like an outdated package, until you install or skip it, even after *Remind Me Later* or a relaunch.
-- Draw the console of an upgrade like a terminal, on light gray or on black, and its report like the rows of the package list.
-- Start the Terminal window of an upgrade on its command, without the login banner and the path of its script.
-- Show the upgrade icon beside the label of *Upgrade everything*, and the power icon in place of *Quit*, at the bottom of the panel.
-- Show a spinner in place of the orange dot of a running upgrade, in the console of the panel.
-- Keep the up arrow for the controls that upgrade: the menu bar shows a spinner during an upgrade, and the report a check mark.
 - Add a *Menu bar* section to the *General* pane of the Settings, to show an hourglass in place of the spinner, and the states that need attention in color.
-- Set the group headers of the panel apart from its package rows, in a semibold font, between lines across the whole panel.
+- Add a shortcut menu to each upgrade, which runs it in the panel or in Terminal and copies its command.
+- Give each small control of the panel and the Settings a touch area of at least 36 by 36 points, for a Mac with a touchscreen.
+- Open each menu of the SwiftBar and Xbar plugin on a 🆕 invitation to switch to mpm.app, which links to its repository.
 - Group the Settings in a sidebar of four panes, like System Settings: *Managers*, *General*, *Upgrades* and *About*, which holds the updates of the app under its icon, version, links and copyright.
 - Open the Settings on the screen of the panel, and open closed Settings at their default size and place, on their first pane.
+- Set the group headers of the panel apart from its package rows, in a semibold font, between lines across the whole panel.
+- Show the upgrade icon beside the label of *Upgrade everything*, and the power icon in place of *Quit*, at the bottom of the panel.
+- Align the check times at the bottom of the panel with the top of its buttons.
+- Keep the up arrow for the controls that upgrade or update: the menu bar shows a spinner during an upgrade, and the report a check mark.
+- Draw the console of an upgrade like a terminal, on light gray or on black, and its report like the rows of the package list.
+- Show the command of an upgrade behind a `$` prompt in the console, and copy it without the prompt at a double click.
+- Show a spinner in place of the orange dot of a running upgrade, in the console of the panel.
+- Start the Terminal window of an upgrade on its command, without the login banner and the path of its script.
 - End the Terminal window of an upgrade on a ✓ or ✘ exit line, a gray link to report a wrong output, and a bold invitation to press a key.
 - Run an upgrade in Terminal with the light or dark palette of mpm that matches the appearance of the Mac, so its output reads on a white window.
-- Show the command of an upgrade behind a `$` prompt in the console, and copy it without the prompt at a double click.
-- Align the check times at the bottom of the panel with the top of its buttons.
-- Give each small control of the panel and the Settings a touch area of at least 36 points, for a Mac with a touchscreen.
-- Add a shortcut menu to each upgrade, which runs it in the panel or in Terminal and copies its command.
-- Open each menu of the SwiftBar and Xbar plugin on a 🆕 invitation to switch to mpm.app, which links to its repository.
 - Add a tutorial to the docs, a picture of each pane of the Settings, and a *Touchscreen* tab beside each picture of the app.
+- Offer two channels to install the SwiftBar and Xbar plugin: *Stable*, the copy of the newest release, and *Latest*, the file of `main`.
+- Rework the readme around a picture of the panel, the features and the Homebrew tap, and show the GNOME Shell extension and the bar plugin.
+- Show the app icon at the top of the readme, and as the logo, the favicon and the link preview of the docs.
+- Ask the users of an Intel Mac or of a macOS older than 14 to request support in an issue, on the installation page.
+- Show which distributions package the GNOME Shell extension, with a Repology badge on its page.
 
 ## [`0.3.2` (2026-12-22)](https://github.com/kdeldycke/mpm-app/compare/v0.3.1...v0.3.2)
 

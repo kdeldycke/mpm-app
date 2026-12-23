@@ -45,7 +45,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -116,9 +115,10 @@ The panel pictures illustrate the tutorial of the docs. `tools/panel_snapshot.sw
 lists the views.
 """
 
-TOUCH_TARGETS = ("-showsTouchTargets", "YES")
+TOUCH_TARGETS = (f"-{desktop.TOUCH_TARGETS}", "YES")
 """User default that draws the touch area of each small control over it, which
-the touchscreen twin of a picture shows."""
+the touchscreen twin of a picture shows: the key that the desktop capture
+writes."""
 
 RENDERS = (
     *POINTER_RENDERS,
@@ -366,13 +366,8 @@ def main(on_screen: bool = False) -> int:
                 finally:
                     # Lets a stand-in that still waits answer and exit.
                     gate.touch()
-                if not photographed:
-                    continue
-                if desktop.differs(frame, target, None):
-                    shutil.copyfile(frame, target)
-                    print(f"{target.name}: updated")
-                else:
-                    print(f"{target.name}: kept, the photograph differs by noise only")
+                if photographed:
+                    desktop.update(frame, target, None)
     if failed:
         print(f"failed: {', '.join(failed)}")
         return 1

@@ -7,7 +7,7 @@ import SwiftUI
 struct PanelView: View {
     @Environment(AppStore.self) private var store
     /// Optional, so that a host without an updater, like the renderer of
-    /// `tools/`, shows the panel without its update reminder.
+    /// `tools/`, shows the panel without its update row.
     @Environment(AppUpdater.self) private var updater: AppUpdater?
     @Environment(\.openSettings) private var openSettings
     @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
@@ -40,7 +40,7 @@ struct PanelView: View {
                 Divider()
                 appUpdateRow(update)
                     // The insets of the rows of the list, so the two align.
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, OutdatedList.margin)
                     .padding(.vertical, 4)
                     // The accent color: yellow marks the errors of a manager,
                     // and green the outcome of an upgrade.
@@ -111,15 +111,7 @@ struct PanelView: View {
         return Button {
             updater?.checkForUpdates()
         } label: {
-            HStack(spacing: 8) {
-                Text(versions.line(name: "mpm.app"))
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 8)
-                Image(systemName: "arrow.up.circle")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-            }
+            PackageRowLabel(line: versions.line(name: "mpm.app"))
         }
         .buttonStyle(MenuRowButtonStyle())
         .font(tableRendering ? OutdatedList.monospaced : .body)
@@ -229,8 +221,7 @@ struct PanelView: View {
         // the first line of the status below their top edge.
         HStack(alignment: .top) {
             // Redrawn every minute, so the relative times stay true while the
-            // panel stays open. The versions are in the *About* pane of the
-            // Settings, which keeps the panel to the packages.
+            // panel stays open.
             TimelineView(.everyMinute) { _ in
                 VStack(alignment: .leading, spacing: 2) {
                     if let generatedAt = store.snapshot?.generatedAt {
@@ -249,9 +240,7 @@ struct PanelView: View {
             // The biggest action of the panel spells itself out, beside the
             // icon of the "Upgrade all" rows: see AGENTS.md. The gear and the
             // power symbol need no label.
-            Button {
-                store.upgradeEverything()
-            } label: {
+            Button(action: upgradeEverything) {
                 HStack(spacing: 6) {
                     if store.isUpgrading(.everything) {
                         UpgradeSpinner()
@@ -261,7 +250,7 @@ struct PanelView: View {
                     Text("Upgrade everything")
                 }
             }
-            .touchTarget { store.upgradeEverything() }
+            .touchTarget(perform: upgradeEverything)
             .disabled(jobRunning || (store.snapshot?.totalOutdated ?? 0) == 0)
             .help(
                 store.upgradeEverythingCommandLine + "\n"
@@ -287,6 +276,10 @@ struct PanelView: View {
             .help("Quit mpm.app")
             .accessibilityLabel("Quit")
         }
+    }
+
+    private func upgradeEverything() {
+        store.upgradeEverything()
     }
 
     private func showSettings() {
@@ -492,19 +485,7 @@ struct OutdatedList: View {
             }
             store.upgradePackage(package, manager: manager)
         } label: {
-            HStack(spacing: 8) {
-                Text(line)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 8)
-                if upgrading {
-                    UpgradeSpinner()
-                } else {
-                    Image(systemName: "arrow.up.circle")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            PackageRowLabel(line: line, upgrading: upgrading)
         }
         .buttonStyle(MenuRowButtonStyle())
         .disabled(store.activeJob?.isRunning == true && !upgrading)
@@ -663,7 +644,8 @@ extension Color {
     })
 }
 
-private extension NSAppearance {
+extension NSAppearance {
+    /// Whether the appearance is dark rather than light.
     var isDark: Bool {
         bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
     }
@@ -803,6 +785,30 @@ struct CountBadge: View {
             .padding(.horizontal, 7)
             .padding(.vertical, 1)
             .background(Capsule().fill(.quaternary))
+    }
+}
+
+/// The label of a package row: its line, then the upgrade icon in the icon
+/// column, or the spinner while its upgrade runs. The update row of the app
+/// takes this label too, so the two rows read alike.
+struct PackageRowLabel: View {
+    let line: AttributedString
+    var upgrading = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(line)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 8)
+            if upgrading {
+                UpgradeSpinner()
+            } else {
+                Image(systemName: "arrow.up.circle")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

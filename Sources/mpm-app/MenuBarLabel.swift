@@ -85,8 +85,8 @@ struct MenuBarLabel: View {
     }
 
     private var symbolName: String {
-        // An up arrow marks a control that upgrades, never a state: see
-        // AGENTS.md.
+        // An up arrow marks a click that installs a new version, never a
+        // state: see AGENTS.md.
         if isUpgrading {
             return "hourglass"
         }
@@ -122,8 +122,9 @@ struct MenuBarLabel: View {
 /// whatever its style: only an image that is no template keeps its colors.
 @MainActor
 enum MenuBarSymbol {
-    /// The triangle of an error, yellow like the one of a manager that
-    /// failed, in the panel.
+    /// The triangle of an error, in yellow. With *Group packages by manager*
+    /// on, the panel shows the same triangle in the header of a manager that
+    /// failed.
     static let error = symbol(
         "exclamationmark.triangle.fill", NSImage.SymbolConfiguration.preferringMulticolor()
     )
