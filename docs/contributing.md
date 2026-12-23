@@ -72,6 +72,11 @@ The tests marked `integration` run the plugin against the mpm of that project an
 
 Its screenshots come from `bar-plugin/docs/bar_screenshots_update.py`, which the *Bar plugin screenshots* workflow runs on a hosted macOS runner.
 
+```{todo}
+Delete the Xbar sentence and the `XXX` line of the comment above the *Download the hosts* step of `.github/workflows/bar-plugin-screenshots.yaml`, once the repomatic release that this repository pins holds [kdeldycke/repomatic@42080a7](https://github.com/kdeldycke/repomatic/commit/42080a782eb04a8a7396942c110e61eb3b55d110).
+That commit lets `sync-workflow-pins` move a tag on a prerelease, like the `v2.1.7-beta` of Xbar, to a newer prerelease.
+```
+
 ## Releasing
 
 A release follows the changelog, the way repomatic releases a Python package:

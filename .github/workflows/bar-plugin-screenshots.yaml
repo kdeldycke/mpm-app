@@ -63,6 +63,7 @@ jobs:
 
       # `sync-workflow-pins` moves each tag to the newest stable release past the cooldown. It reads every Xbar tag
       # as a prerelease, for its `-beta` suffix, so a new Xbar release needs a hand bump.
+      # XXX: drop the Xbar sentence once the pinned repomatic holds kdeldycke/repomatic@42080a7.
       - name: Download the hosts
         env:
           GH_TOKEN: ${{ github.token }}
