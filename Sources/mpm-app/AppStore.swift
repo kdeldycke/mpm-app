@@ -195,6 +195,12 @@ final class AppStore {
         }
     }
 
+    /// The bug report form of mpm, which the Terminal window of an upgrade
+    /// points to, in gray, once mpm exits. mpm prints its own pre-filled link
+    /// only for a problem it detects, like a version it cannot read.
+    private static let bugReportURL =
+        "https://github.com/kdeldycke/meta-package-manager/issues/new?template=bug-report.yml"
+
     /// Runs an upgrade in a new Terminal window, through a `.command` file
     /// that Terminal opens. No Automation permission is needed, unlike a
     /// script that drives Terminal. The file deletes itself and its folder
@@ -204,12 +210,13 @@ final class AppStore {
     /// the script deletes it once mpm exits, or when its window closes. The
     /// app polls it to show the upgrade as running, then checks again for
     /// outdated packages.
-    /// The bug report form of mpm, which the Terminal window of an upgrade
-    /// points to, in gray, once mpm exits. mpm prints its own pre-filled link
-    /// only for a problem it detects, like a version it cannot read.
-    private static let bugReportURL =
-        "https://github.com/kdeldycke/meta-package-manager/issues/new?template=bug-report.yml"
-
+    ///
+    /// mpm draws its output in the `dark` palette of click-extra unless told
+    /// otherwise, and some of its colors are lost on a light window. The
+    /// script asks for the `auto` palette, which follows `CLITHEME`: the
+    /// appearance of the Mac, that the Basic profile of Terminal follows too.
+    /// A value that the user exports wins, and so does a theme in the
+    /// configuration of mpm.
     private func openInTerminal(arguments: [String], target: UpgradeTarget) {
         guard let binaryPath else {
             return
@@ -221,6 +228,7 @@ final class AppStore {
         let id = UUID().uuidString
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent("mpm-upgrade-\(id).running")
         let removeMarker = "rm -f -- \(Self.shellQuoted(marker.path))"
+        let appearance = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? "dark" : "light"
         // Terminal prints its login banner, a prompt and the path of the script
         // before the script runs: `clear` starts the window on the command of
         // the upgrade. The script waits for a key before it ends: a Terminal
@@ -232,11 +240,16 @@ final class AppStore {
         rmdir -- "${0:h}" 2>/dev/null
         clear
         trap \(Self.shellQuoted(removeMarker)) EXIT HUP INT TERM
+        export CLICK_EXTRA_THEME="${CLICK_EXTRA_THEME:-auto}" CLITHEME="${CLITHEME:-\(appearance)}"
         print -r -- \(Self.shellQuoted("$ " + MPMService.displayCommand(arguments)))
         \(command)
         exit_code=$?
         \(removeMarker)
         print
+        # The glyphs and colors of the outcome that mpm prints for each of its
+        # operations: the `OK_GLYPH` and `KO_GLYPH` of click-extra, in the
+        # green and red of the `success` and `error` slots of its palettes.
+        # Keep them in step, so this line reads like the output of mpm.
         if (( exit_code == 0 )); then
           print -P -- "%F{green}✓%f mpm exited with code 0."
         else

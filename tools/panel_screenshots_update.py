@@ -134,10 +134,21 @@ UPGRADE_TRANSCRIPT = (
     "╰────────────┴──────┴─────────┴───────┴───────┴─────────────╯\n"
 )
 """What the stand-in `mpm` prints for the upgrade of Terminal: what the same
-upgrade as `UPGRADE_REPORT` printed in a terminal, progress lines then table."""
+upgrade as `UPGRADE_REPORT` printed in a terminal, progress lines then table,
+in the `dark` palette of click-extra."""
 
-UPGRADE_TRANSCRIPT_NAME = "mpm-upgrade-transcript.txt"
-"""The file beside the stand-in that holds `UPGRADE_TRANSCRIPT`.
+UPGRADE_TRANSCRIPTS = {
+    "dark": UPGRADE_TRANSCRIPT,
+    "light": UPGRADE_TRANSCRIPT.replace("\x1b[97m", "\x1b[30m"),
+}
+"""The transcript in each palette that mpm `8.3.1` picks from `CLITHEME`.
+
+The `light` palette draws the name of the operation in black, where the `dark`
+one draws it in bright white.
+"""
+
+UPGRADE_TRANSCRIPT_NAME = "mpm-upgrade-transcript-{palette}.txt"
+"""The file beside the stand-in that holds the transcript of a palette.
 
 Terminal runs the upgrade without the environment of the app, so the stand-in
 finds the transcript from its own path.
@@ -188,7 +199,14 @@ if [ -n "$upgrade" ] && [ -n "$json" ]; then
 fi
 # The upgrade of Terminal prints what a terminal shows: Terminal runs it
 # without the environment of the app, so the transcript sits beside this file.
+# Its palette follows the variables that the script of the app exports, the
+# way click-extra reads them.
 if [ -n "$upgrade" ]; then
+  palette=dark
+  case "$CLICK_EXTRA_THEME" in
+    light) palette=light ;;
+    auto) case "$CLITHEME" in light*) palette=light ;; esac ;;
+  esac
   exec cat "$(dirname "$0")/@TRANSCRIPT_NAME@"
 fi
 case "$last" in
@@ -208,20 +226,20 @@ exit 2
 def write_stand_in(path: Path) -> None:
     """Write the stand-in `mpm`, which answers with the release of `vendor/mpm.json`.
 
-    The transcript of the upgrade of Terminal goes beside it, as
-    `UPGRADE_TRANSCRIPT_NAME`.
+    The transcripts of the upgrade of Terminal go beside it, one per palette,
+    as `UPGRADE_TRANSCRIPT_NAME`.
 
     :param path: Where to write the executable script.
     """
     version = json.loads((ROOT / "vendor" / "mpm.json").read_text(encoding="UTF-8"))
     script = STAND_IN_MPM.replace("@VERSION@", version["version"])
-    path.write_text(
-        script.replace("@TRANSCRIPT_NAME@", UPGRADE_TRANSCRIPT_NAME), encoding="UTF-8"
-    )
+    name = UPGRADE_TRANSCRIPT_NAME.format(palette="$palette")
+    path.write_text(script.replace("@TRANSCRIPT_NAME@", name), encoding="UTF-8")
     path.chmod(0o755)
-    (path.parent / UPGRADE_TRANSCRIPT_NAME).write_text(
-        UPGRADE_TRANSCRIPT, encoding="UTF-8"
-    )
+    for palette, transcript in UPGRADE_TRANSCRIPTS.items():
+        (path.parent / UPGRADE_TRANSCRIPT_NAME.format(palette=palette)).write_text(
+            transcript, encoding="UTF-8"
+        )
 
 
 def build(work: Path) -> Path:

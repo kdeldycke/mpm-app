@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from panel_screenshots_update import UPGRADE_TRANSCRIPT, write_stand_in
+from panel_screenshots_update import UPGRADE_TRANSCRIPTS, write_stand_in
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -169,17 +169,41 @@ def test_stand_in_holds_an_upgrade_until_its_gate_opens(
     assert Path(upgrade_environment["FAKE_MPM_UPGRADED"]).exists()
 
 
+@pytest.mark.parametrize(
+    ("environment", "palette"),
+    [
+        ({}, "dark"),
+        ({"CLICK_EXTRA_THEME": "auto", "CLITHEME": "light"}, "light"),
+        ({"CLICK_EXTRA_THEME": "auto", "CLITHEME": "light:daltonized"}, "light"),
+        ({"CLICK_EXTRA_THEME": "auto", "CLITHEME": "dark"}, "dark"),
+        ({"CLICK_EXTRA_THEME": "light"}, "light"),
+        ({"CLICK_EXTRA_THEME": "dark", "CLITHEME": "light"}, "dark"),
+        ({"CLITHEME": "light"}, "dark"),
+    ],
+    ids=[
+        "default",
+        "auto-light",
+        "auto-light-variant",
+        "auto-dark",
+        "light",
+        "dark-wins",
+        "no-auto",
+    ],
+)
 def test_stand_in_prints_the_transcript_of_an_upgrade_in_terminal(
-    stand_in: Path,
+    stand_in: Path, environment: dict[str, str], palette: str
 ) -> None:
-    """Print the transcript beside the script for an upgrade with no JSON report.
+    """Print the transcript of the palette that click-extra would pick.
 
-    Terminal runs that upgrade without the environment of the app.
+    Terminal runs that upgrade without the environment of the app, so the
+    transcripts sit beside the script.
     """
     result = run(
-        stand_in, ("--cooldown", "best-effort", "--npm", "upgrade", "typescript")
+        stand_in,
+        ("--cooldown", "best-effort", "--npm", "upgrade", "typescript"),
+        {"CLICK_EXTRA_THEME": "", "CLITHEME": "", **environment},
     )
-    assert (result.returncode, result.stdout) == (0, UPGRADE_TRANSCRIPT)
+    assert (result.returncode, result.stdout) == (0, UPGRADE_TRANSCRIPTS[palette])
 
 
 def test_stand_in_syncs(stand_in: Path) -> None:
