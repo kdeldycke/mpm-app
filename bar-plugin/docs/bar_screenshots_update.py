@@ -528,19 +528,16 @@ finds the item wherever it landed.
 FIRST_SECTION = (40, 50)
 """Offset from a menu's top-left corner into the row of its first section.
 
-Reckoned rather than asked for, on the one host whose accessibility tree answers
-nothing, and it only has to land inside that row. The first row of the menu
-invites to switch to mpm.app, and a separator follows it: the Xbar captures
-measure 24 points for a row and 11 for a separator. So the row of the first
-section starts 35 points below the top of the menu, and the offset lands 15
-points into it.
-"""
+Reckoned from the window of the menu on both hosts, and it only has to land
+inside that row. Xbar's accessibility tree answers nothing. SwiftBar's answers,
+but in run 51382224003 the center it gave for item 3 of the grouped menu sat on
+the first row, and the click opened the link of that row.
 
-FIRST_SECTION_ITEM = 3
-"""Index of the first section among the `menu item` of an open SwiftBar menu.
-
-System Events counts a separator as a menu item, so the invitation to switch to
-mpm.app is item 1 and its separator item 2.
+The first row of the menu invites to switch to mpm.app, and a separator follows
+it. The captures measure 24 points for a row on both hosts, and 11 points for a
+separator on Xbar and 10 on SwiftBar. So the row of the first section starts
+about 35 points below the top of the menu, and the offset lands 15 points into
+it.
 """
 
 CLOCK_PINNED = False
@@ -1960,17 +1957,11 @@ def expand_first_section(host: Host, bounds: dict[str, float]) -> None:
     accordions a click expands in place; Xbar builds real submenus, which open
     on hover.
 
-    SwiftBar's row is asked for by its index, {data}`FIRST_SECTION_ITEM`; Xbar's
-    is reckoned from the top-left of its menu, {data}`FIRST_SECTION`, its
-    accessibility tree answering nothing.
+    On both hosts the row is reckoned from the top-left of the menu,
+    {data}`FIRST_SECTION`.
     """
-    if host is SWIFTBAR:
-        row = menu_row(host, str(FIRST_SECTION_ITEM))
-        if row is None:
-            return
-        mouse("click", *row)
-    else:
-        mouse("move", bounds["x"] + FIRST_SECTION[0], bounds["y"] + FIRST_SECTION[1])
+    point = (bounds["x"] + FIRST_SECTION[0], bounds["y"] + FIRST_SECTION[1])
+    mouse("click" if host is SWIFTBAR else "move", *point)
     time.sleep(3)
 
 
