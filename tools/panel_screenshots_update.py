@@ -351,6 +351,6 @@ if __name__ == "__main__":
     parser.add_argument(
         "--on-screen",
         action="store_true",
-        help="photograph the Settings on screen, which takes the Screen Recording grant",
+        help="photograph the Settings on screen, with the Screen Recording grant",
     )
     sys.exit(main(on_screen=parser.parse_args().on_screen))
