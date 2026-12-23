@@ -12,9 +12,9 @@ with `screencapture -l`, at the size of its profile, on the 2x display of the
 desktop capture. A resize after the output left the window empty.
 
 Terminal takes its *Basic* profile, whose colors follow the system appearance,
-where *Clear Dark*, the default of its first launch, stays dark in both. A local
-run gives the previous profile back, and quits Terminal only when it was not
-running before.
+where *Clear Dark*, the default that Terminal sets up, stays dark in both: see
+`initialize_terminal` and `PROFILES_VERSION`. A local run gives the previous
+profile back, and quits Terminal only when it was not running before.
 
 A new frame replaces the committed picture only when one of its color samples
 moved by more than `NOISE`, as in the desktop capture.
@@ -62,6 +62,14 @@ PROFILE_KEYS = ("Default Window Settings", "Startup Window Settings")
 PROFILE = "Basic"
 """The profile of Terminal whose colors follow the system appearance: the only
 one that sets no background color of its own."""
+
+PROFILES_VERSION = ("DefaultProfilesVersion", 2)
+"""The key that marks the move to the default profiles of macOS 26, and its value.
+
+A launch that finds no such key sets *Clear Dark* as the default. The first
+launch of Terminal does not write the key, so the second one makes the move,
+over a *Basic* written between the two.
+"""
 
 SAVED_STATE = (
     Path.home()
@@ -421,6 +429,12 @@ def main() -> int:
             initialize_terminal()
         report_settings("after the first launch")
         write_profiles(dict.fromkeys(PROFILE_KEYS, PROFILE))
+        key, version = PROFILES_VERSION
+        if key not in terminal_settings():
+            subprocess.run(
+                ["defaults", "write", "com.apple.Terminal", key, "-int", str(version)],
+                check=True,
+            )
         report_settings("after the write")
         restart_app()
         with tempfile.TemporaryDirectory(prefix="mpm-terminal-") as name:
