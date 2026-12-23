@@ -319,9 +319,7 @@ def main(on_screen: bool = False) -> int:
                     "SNAPSHOT_ON_SCREEN": "1" if photographed else "0",
                 }
                 target = ASSETS / f"{stem}-{appearance}.png"
-                frame = (
-                    desktop.DIAGNOSTICS / target.name if photographed else target
-                )
+                frame = desktop.DIAGNOSTICS / target.name if photographed else target
                 try:
                     subprocess.run(
                         (str(binary), str(frame), appearance, view, *preferences),
