@@ -14,6 +14,7 @@ name: 📸 Panel screenshots
       - docs/assets/wallpaper.png
       - tools/desktop_screenshots_update.py
       - tools/managers-sample.json
+      - tools/package.sh
       - tools/panel_screenshots_update.py
       - tools/panel_snapshot.swift
       - tools/terminal_screenshots_update.py
