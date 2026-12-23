@@ -1,9 +1,6 @@
 # Changelog
 
-## [`0.4.0.dev0` (unreleased)](https://github.com/kdeldycke/mpm-app/compare/v0.3.2...main)
-
-> [!WARNING]
-> This version is **not released yet** and is under active development.
+## [`0.4.0` (2026-12-23)](https://github.com/kdeldycke/mpm-app/compare/v0.3.2...v0.4.0)
 
 - Add a *Download and install updates automatically* setting, off by default, which installs a new version of the app when it quits.
 - Show a new version of the app at the top of the panel, as a tinted row like an outdated package, until you install or skip it, even after *Remind Me Later* or a relaunch.
