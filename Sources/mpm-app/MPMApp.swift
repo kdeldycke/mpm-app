@@ -19,6 +19,8 @@ enum PrefKey {
     static let managerExceptions = "managerExceptions"
     /// A `ManagerPolicy` raw value.
     static let managerPolicy = "managerPolicy"
+    /// Whether the menu bar shows the states that need attention in color.
+    static let menuBarColor = "menuBarColor"
     /// The update that the panel offers, in the form of
     /// `PendingUpdate.dictionary`.
     static let pendingUpdate = "pendingUpdate"

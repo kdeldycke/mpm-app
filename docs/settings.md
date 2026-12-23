@@ -49,6 +49,12 @@ The footer of the panel shows when the last check ran and when the next one runs
 
 *Align versions in a table* puts each package on a monospaced line, with the versions of all the managers in the same columns.
 
+## Menu bar
+
+*Icon during an upgrade* sets what the menu bar shows while an upgrade runs: a spinner, by default, or an hourglass.
+
+*Show the states that need attention in color* draws the box of the menu bar in the accent color when packages are outdated, and its triangle in yellow after an error, like the triangle of a manager that fails in the panel. It is off by default. The other states always keep the color of the menu bar.
+
 ## Upgrades
 
 *Run an upgrade* sets where an upgrade runs:
@@ -57,8 +63,6 @@ The footer of the panel shows when the last check ran and when the next one runs
 - *In Terminal*: a new Terminal window runs mpm. The panel shows the upgrade as running until mpm exits, then checks again.
 
 To run one upgrade the other way, hold Option while you click it.
-
-*Menu bar icon during an upgrade* sets what the menu bar shows while an upgrade runs: a spinner, by default, or an hourglass.
 
 *Cooldown policy* tells mpm what to do with a manager that cannot hold back the releases younger than the [cooldown](https://mpm.run/cooldown/) period:
 
@@ -95,15 +99,16 @@ The app keeps the settings in the `run.mpm.app` defaults domain. A key appears t
 $ defaults read run.mpm.app
 ```
 
-| Setting                                      | Key                       | Values                                                                            | Default       |
-| :------------------------------------------- | :------------------------ | :-------------------------------------------------------------------------------- | :------------ |
-| *Default policy*                             | `managerPolicy`           | `acceptAll` or `blockAll`                                                         | `acceptAll`   |
-| The switch of each manager                   | `managerExceptions`       | The IDs of the managers whose switch differs from the default policy, with commas | Empty         |
-| *Check every 7 hours*                        | `refreshIntervalHours`    | 1 to 48                                                                           | `7`           |
-| *Group packages by manager*                  | `groupByManager`          | Boolean                                                                           | `false`       |
-| *Align versions in a table*                  | `tableRendering`          | Boolean                                                                           | `true`        |
-| *Run an upgrade*                             | `upgradeInTerminal`       | `false` in the panel, `true` in Terminal                                          | `false`       |
-| *Menu bar icon during an upgrade*            | `upgradeIndicator`        | `spinner` or `hourglass`                                                          | `spinner`     |
-| *Cooldown policy*                            | `cooldownPolicy`          | `best-effort`, `enforce`, `off` or `configuration`                                | `best-effort` |
-| *Check for updates automatically*            | `SUEnableAutomaticChecks` | Boolean                                                                           | `true`        |
-| *Download and install updates automatically* | `SUAutomaticallyUpdate`   | Boolean                                                                           | `false`       |
+| Setting                                        | Key                       | Values                                                                            | Default       |
+| :--------------------------------------------- | :------------------------ | :-------------------------------------------------------------------------------- | :------------ |
+| *Default policy*                               | `managerPolicy`           | `acceptAll` or `blockAll`                                                         | `acceptAll`   |
+| The switch of each manager                     | `managerExceptions`       | The IDs of the managers whose switch differs from the default policy, with commas | Empty         |
+| *Check every 7 hours*                          | `refreshIntervalHours`    | 1 to 48                                                                           | `7`           |
+| *Group packages by manager*                    | `groupByManager`          | Boolean                                                                           | `false`       |
+| *Align versions in a table*                    | `tableRendering`          | Boolean                                                                           | `true`        |
+| *Icon during an upgrade*                       | `upgradeIndicator`        | `spinner` or `hourglass`                                                          | `spinner`     |
+| *Show the states that need attention in color* | `menuBarColor`            | Boolean                                                                           | `false`       |
+| *Run an upgrade*                               | `upgradeInTerminal`       | `false` in the panel, `true` in Terminal                                          | `false`       |
+| *Cooldown policy*                              | `cooldownPolicy`          | `best-effort`, `enforce`, `off` or `configuration`                                | `best-effort` |
+| *Check for updates automatically*              | `SUEnableAutomaticChecks` | Boolean                                                                           | `true`        |
+| *Download and install updates automatically*   | `SUAutomaticallyUpdate`   | Boolean                                                                           | `false`       |

@@ -23,6 +23,7 @@ struct MenuBarLabel: View {
     let hasError: Bool
 
     @AppStorage(PrefKey.upgradeIndicator) private var indicator = UpgradeIndicator.appDefault
+    @AppStorage(PrefKey.menuBarColor) private var colored = false
 
     /// The frame of `MenuBarSpinner` that the menu bar shows.
     @State private var frame = 0
@@ -31,6 +32,8 @@ struct MenuBarLabel: View {
         HStack(spacing: 2) {
             if spins {
                 Image(nsImage: MenuBarSpinner.frames[frame])
+            } else if let tinted {
+                Image(nsImage: tinted)
             } else {
                 Image(systemName: symbolName)
             }
@@ -56,6 +59,22 @@ struct MenuBarLabel: View {
     /// Whether the menu bar shows the spinner rather than a symbol.
     private var spins: Bool {
         isUpgrading && indicator == .spinner
+    }
+
+    /// The symbol in color, for a state that needs attention when the
+    /// Settings ask for colors: the other states keep the color of the menu
+    /// bar.
+    private var tinted: NSImage? {
+        guard colored, !isUpgrading, !isRefreshing else {
+            return nil
+        }
+        if hasError {
+            return MenuBarSymbol.error
+        }
+        if badgeCount != nil {
+            return MenuBarSymbol.outdated
+        }
+        return nil
     }
 
     private var badgeCount: Int? {
@@ -94,6 +113,35 @@ struct MenuBarLabel: View {
             return "mpm, \(count) outdated packages"
         }
         return "mpm, all packages up to date"
+    }
+}
+
+/// The symbols of the menu bar in color, which the menu bar draws as they are.
+///
+/// A symbol in the label of a `MenuBarExtra` takes the color of the menu bar,
+/// whatever its style: only an image that is no template keeps its colors.
+@MainActor
+enum MenuBarSymbol {
+    /// The triangle of an error, yellow like the one of a manager that
+    /// failed, in the panel.
+    static let error = symbol(
+        "exclamationmark.triangle.fill", NSImage.SymbolConfiguration.preferringMulticolor()
+    )
+
+    /// The box of outdated packages, in the accent color that marks a new
+    /// version of mpm.app in the panel.
+    static let outdated = symbol(
+        "shippingbox.fill", NSImage.SymbolConfiguration(paletteColors: [.controlAccentColor])
+    )
+
+    /// Size of the symbols, the one of the text of the menu bar.
+    private static let size = NSImage.SymbolConfiguration(pointSize: NSFont.systemFontSize, weight: .regular)
+
+    private static func symbol(_ name: String, _ colors: NSImage.SymbolConfiguration) -> NSImage? {
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(size.applying(colors))
+        image?.isTemplate = false
+        return image
     }
 }
 

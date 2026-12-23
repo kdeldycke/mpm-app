@@ -161,6 +161,7 @@ struct SettingsView: View {
     @AppStorage(PrefKey.tableRendering) private var tableRendering = true
     @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
     @AppStorage(PrefKey.upgradeIndicator) private var upgradeIndicator = UpgradeIndicator.appDefault
+    @AppStorage(PrefKey.menuBarColor) private var menuBarColor = false
     @AppStorage(PrefKey.cooldownPolicy) private var cooldownPolicy = CooldownPolicy.appDefault
     @AppStorage(PrefKey.managerPolicy) private var policy = ManagerPolicy.acceptAll
     @AppStorage(PrefKey.managerExceptions) private var exceptions = ""
@@ -226,6 +227,16 @@ struct SettingsView: View {
                 Toggle("Group packages by manager", isOn: $groupByManager)
                 Toggle("Align versions in a table", isOn: $tableRendering)
             }
+            Section("Menu bar") {
+                Picker("Icon during an upgrade", selection: $upgradeIndicator) {
+                    Text("Spinner").tag(UpgradeIndicator.spinner)
+                    Text("Hourglass").tag(UpgradeIndicator.hourglass)
+                }
+                Toggle(isOn: $menuBarColor) {
+                    Text("Show the states that need attention in color")
+                    Text("The box takes the accent color when packages are outdated, and the triangle of an error turns yellow.")
+                }
+            }
             Section("System") {
                 Toggle("Launch at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) {
@@ -259,10 +270,6 @@ struct SettingsView: View {
             } label: {
                 Text("Run an upgrade")
                 Text("Hold Option while you click an upgrade to run it the other way.")
-            }
-            Picker("Menu bar icon during an upgrade", selection: $upgradeIndicator) {
-                Text("Spinner").tag(UpgradeIndicator.spinner)
-                Text("Hourglass").tag(UpgradeIndicator.hourglass)
             }
             Picker(selection: $cooldownPolicy) {
                 Text("Best effort").tag(CooldownPolicy.bestEffort)
