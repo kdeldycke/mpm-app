@@ -84,6 +84,10 @@ html_baseurl = docs_site_url
 # Theme config.
 html_theme = "furo"
 html_title = project
+# The app icon marks the site in the browser tab and above the sidebar. Its
+# squircle is dark and its mark light, so one file reads on both themes.
+html_favicon = "assets/app-icon.svg"
+html_logo = "assets/app-icon.svg"
 html_theme_options = {
     # Activates edit links.
     "source_repository": f"https://github.com/{github_user}/{project_id}",
@@ -110,6 +114,10 @@ todo_include_todos = True
 # Absolute base URL for OpenGraph, so the `og:url` a crawler gets names the same
 # host as the canonical link beside it.
 ogp_site_url = docs_site_url
+# The preview image of a link to the docs, as a PNG: social networks take no SVG.
+# The path is relative to the site root, where its `html_static_path` entry
+# copies the file.
+ogp_image = "_static/app-icon-1024.png"
 
 # Footer content.
 html_last_updated_fmt = "%Y-%m-%d"
@@ -134,8 +142,10 @@ html_extra_path = ["404.html", "appcast.xml"]
 
 # Copied to `_static/` under their own names, so each keeps a stable URL. The
 # landing page of https://mpm.run/, built by meta-package-manager, shows them from
-# `/app/_static/`: dropping or renaming an entry breaks a picture there.
+# `/app/_static/`: dropping or renaming an entry breaks a picture there, or the
+# preview image that `ogp_image` names.
 html_static_path = [
+    "assets/app-icon-1024.png",
     "assets/desktop-dark.png",
     "assets/desktop-light.png",
     "assets/gnome-shell-grouped-standard-rendering-dark.png",

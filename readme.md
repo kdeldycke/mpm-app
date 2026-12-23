@@ -1,4 +1,8 @@
-# 🎁 mpm.app
+<p align="center">
+  <img src="https://raw.githubusercontent.com/kdeldycke/mpm-app/main/docs/assets/app-icon.svg" width="128" alt="">
+</p>
+
+# mpm.app
 
 [![Last release](https://img.shields.io/github/v/release/kdeldycke/mpm-app)](https://github.com/kdeldycke/mpm-app/releases/latest) [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)](https://mpm.run/app/install/) [![Downloads](https://img.shields.io/github/downloads/kdeldycke/mpm-app/total)](https://github.com/kdeldycke/mpm-app/releases) [![Unittests status](https://img.shields.io/github/actions/workflow/status/kdeldycke/mpm-app/tests.yaml?branch=main&label=%F0%9F%94%AC%20Tests)](https://github.com/kdeldycke/mpm-app/actions/workflows/tests.yaml?query=branch%3Amain) [![Documentation status](https://img.shields.io/github/actions/workflow/status/kdeldycke/mpm-app/docs.yaml?branch=main&label=%F0%9F%93%9A%20Docs)](https://github.com/kdeldycke/mpm-app/actions/workflows/docs.yaml?query=branch%3Amain)
 
