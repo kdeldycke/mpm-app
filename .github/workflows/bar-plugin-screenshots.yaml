@@ -61,12 +61,24 @@ jobs:
       - name: Install the bar plugin project
         run: uv --no-progress sync --frozen --directory bar-plugin
 
+      # `sync-workflow-pins` moves each tag to the newest stable release past the cooldown. It reads every Xbar tag
+      # as a prerelease, for its `-beta` suffix, so a new Xbar release needs a hand bump.
+      - name: Download the hosts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2.1.1 --repo swiftbar/SwiftBar --pattern 'SwiftBar.v*.zip' --dir "${RUNNER_TEMP}/hosts"
+          gh release download v2.1.7-beta --repo matryer/xbar --pattern 'xbar.v*.zip' --dir "${RUNNER_TEMP}/hosts"
+
       - name: Capture the menus
         env:
+          # Reads the digest that GitHub records for each release zip.
+          GH_TOKEN: ${{ github.token }}
           MPM_CAPTURE_SCREENS: ${{ inputs.capture_screens && '1' || '' }}
         run: >
           uv --no-progress run --frozen --directory bar-plugin --
           python docs/bar_screenshots_update.py --diagnostics "${RUNNER_TEMP}/diagnostics"
+          --hosts "${RUNNER_TEMP}/hosts"
 
       # The ambient `python3` is the one a SwiftBar or Xbar plugin runs under.
       - name: Record the capture host

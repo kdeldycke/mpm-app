@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -970,6 +971,68 @@ def test_captures_are_referenced_by_the_docs():
     assets = PROJECT_ROOT.parent / "docs" / "assets"
     committed = set(assets.glob("swiftbar-*.png")) | set(assets.glob("xbar-*.png"))
     assert committed <= produced
+
+
+def test_capture_workflow_downloads_each_host():
+    """The workflow downloads the release zip that the driver looks for, per host."""
+    driver = _capture_driver()
+    workflow = (
+        PROJECT_ROOT.parent / ".github" / "workflows" / "bar-plugin-screenshots.yaml"
+    ).read_text(encoding="UTF-8")
+    folder = re.escape('"${RUNNER_TEMP}/hosts"')
+    for host in (driver.SWIFTBAR, driver.XBAR):
+        command = (
+            rf"gh release download v\S+ --repo {re.escape(host.repo)}"
+            rf" --pattern '{re.escape(host.archive)}' --dir {folder}"
+        )
+        assert re.search(command, workflow), host.name
+    assert re.search(rf"--hosts {folder}", workflow)
+
+
+@pytest.mark.parametrize(
+    ("pinned", "recorded", "error"),
+    (
+        pytest.param(None, "apples", None, id="recorded"),
+        pytest.param("apples", None, None, id="pinned"),
+        pytest.param(None, "pears", "digest is", id="recorded-mismatch"),
+        pytest.param(None, None, "records no digest", id="unrecorded"),
+        pytest.param("pears", "apples", "digest is", id="pinned-wins"),
+    ),
+)
+def test_release_archive_checks_its_digest(
+    monkeypatch, tmp_path, pinned, recorded, error
+):
+    """A release zip passes only with the digest pinned for it, or else recorded."""
+    driver = _capture_driver()
+    archive = tmp_path / "SwiftBar.v9.9.9.b1.zip"
+    archive.write_bytes(b"apples")
+
+    def sha256(content: str) -> str:
+        return hashlib.sha256(content.encode()).hexdigest()
+
+    # An older release whose zip matches the same glob, with another digest.
+    pages = [
+        [
+            {"assets": [{"name": archive.name, "digest": None}]},
+            {"assets": [{"name": "SwiftBar.v9.9.8.b0.zip", "digest": "sha256:0"}]},
+        ]
+    ]
+    if recorded:
+        pages[0][0]["assets"][0]["digest"] = f"sha256:{sha256(recorded)}"
+    monkeypatch.setattr(driver, "HOSTS", tmp_path)
+    monkeypatch.setattr(
+        driver, "PINNED_DIGESTS", {archive.name: sha256(pinned)} if pinned else {}
+    )
+    monkeypatch.setattr(
+        driver,
+        "run",
+        lambda argv, **_: subprocess.CompletedProcess(argv, 0, json.dumps(pages), ""),
+    )
+    if error:
+        with pytest.raises(RuntimeError, match=error):
+            driver.release_archive(driver.SWIFTBAR)
+    else:
+        assert driver.release_archive(driver.SWIFTBAR) == archive
 
 
 def _invocation_matrix(*iterables):

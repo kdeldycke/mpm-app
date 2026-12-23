@@ -17,19 +17,21 @@
 
 The macOS counterpart of the GNOME Shell capture driver in `gnome-shell/docs/`,
 and the same bargain: a real host runs the real plugin, and only the package data
-is held still. Each host is installed from a pinned, checksummed release zip and
-handed `bar_plugin.py` itself. The `mpm` that plugin resolves is a stand-in
-planted at {data}`FAKE_MPM`, which answers `--version` with {data}`MPM_VERSION`
-and serves {data}`FIXTURE` as the JSON of `mpm outdated`. The plugin renders its
-menu from that payload, the way it renders the answer of a real `mpm`. So the
-About submenu names a resolution that really happened, and the preferences pane
-lists the variables the plugin really declares. Every frame is photographed by
-window bounds.
+is held still. Each host is installed from its release zip, checked against its
+SHA-256, and handed `bar_plugin.py` itself. The `mpm` that plugin resolves is a
+stand-in planted at {data}`FAKE_MPM`, which answers `--version` with
+{data}`MPM_VERSION` and serves {data}`FIXTURE` as the JSON of `mpm outdated`. The
+plugin renders its menu from that payload, the way it renders the answer of a
+real `mpm`. So the About submenu names a resolution that really happened, and the
+preferences pane lists the variables the plugin really declares. Every frame is
+photographed by window bounds.
 
 Driven by `.github/workflows/bar-plugin-screenshots.yaml`. A local run works the
 same way, on any Mac whose login shell answers `mpm` with nothing, and leaves the
-machine's own SwiftBar configuration alone. A glob on the file stems selects a
-subset, from the `bar-plugin` folder:
+machine's own SwiftBar configuration alone. A host missing from `/Applications`
+needs its release zip, downloaded the way the workflow does, in the folder that
+`--hosts` names. A glob on the file stems selects a subset, from the `bar-plugin`
+folder:
 
 ```shell-session
 $ uv run --frozen -- python docs/bar_screenshots_update.py --only 'swiftbar-about-*'
@@ -56,7 +58,6 @@ import struct
 import subprocess
 import sys
 import time
-import urllib.request
 import zlib
 from contextlib import contextmanager, suppress
 from importlib.metadata import PackageNotFoundError, version
@@ -169,13 +170,16 @@ class Host(NamedTuple):
     name: str
     """Display name, and the process name the accessibility API answers to."""
 
-    url: str
-    """Release archive. Both projects publish a plain zip, which is what keeps
-    this off a registry with no cooldown knob: a pinned URL and a digest are two
-    guarantees a cask offers neither of.
-    """
+    repo: str
+    """GitHub repository that publishes the releases of the host."""
 
-    sha256: str
+    archive: str
+    """Glob of the release zip in {data}`HOSTS`, which leaves out the version.
+
+    The workflow downloads the zip with `gh release download`, at a tag that
+    `sync-workflow-pins` moves. Both projects publish a plain zip, which keeps
+    the install off Homebrew, a registry with no cooldown knob.
+    """
 
     bundle: str
     """Basename of the application bundle inside the archive."""
@@ -193,11 +197,8 @@ class Host(NamedTuple):
 SWIFTBAR = Host(
     domain="com.ameba.SwiftBar",
     name="SwiftBar",
-    url=(
-        "https://github.com/swiftbar/SwiftBar/releases/download/v2.1.1/"
-        "SwiftBar.v2.1.1.b597.zip"
-    ),
-    sha256="fcdec490782d6587046304044951c63de49ac422fc63892a6fab2dd7bc70c0cd",
+    repo="swiftbar/SwiftBar",
+    archive="SwiftBar.v*.zip",
     bundle="SwiftBar.app",
     plugin_dir=None,
 )
@@ -205,14 +206,24 @@ SWIFTBAR = Host(
 XBAR = Host(
     domain="com.matryer.xbar",
     name="xbar",
-    url=(
-        "https://github.com/matryer/xbar/releases/download/v2.1.7-beta/"
-        "xbar.v2.1.7-beta.zip"
-    ),
-    sha256="60e595a2bc15d831a1b118e1940c4f2e91ac4fd0d22039282dc0b6d369e41bbe",
+    repo="matryer/xbar",
+    archive="xbar.v*.zip",
     bundle="xbar.app",
     plugin_dir=Path.home() / "Library/Application Support/xbar/plugins",
 )
+
+PINNED_DIGESTS = {
+    "xbar.v2.1.7-beta.zip": (
+        "60e595a2bc15d831a1b118e1940c4f2e91ac4fd0d22039282dc0b6d369e41bbe"
+    ),
+}
+"""SHA-256 of each release zip that GitHub records no digest for.
+
+GitHub records no digest for an asset uploaded before it began to record them,
+which covers every Xbar release. An entry here wins over a digest that GitHub
+records later: one appears only when someone uploads the asset again, which is
+the change the entry has to catch.
+"""
 
 LSREGISTER = (
     "/System/Library/Frameworks/CoreServices.framework/Frameworks"
@@ -615,6 +626,9 @@ sets of documentation screenshots agree on what time it is.
 DIAGNOSTICS: Path | None = None
 """Where a failed shot leaves its evidence, when a caller asks for any."""
 
+HOSTS: Path | None = None
+"""Folder that holds the release zip of each host, when a caller downloaded any."""
+
 CAPTURE_SCREENS = bool(os.environ.get("MPM_CAPTURE_SCREENS"))
 """Whether to photograph the whole screen beside every shot.
 
@@ -946,8 +960,75 @@ def settle_frame(fresh: Path, target: Path) -> None:
     print(f"  {target.name}: replaced, the capture {verdict}")
 
 
+def recorded_digest(host: Host, asset: str) -> str | None:
+    """Return the SHA-256 that GitHub records for a release asset of a host.
+
+    The name alone finds the asset: both hosts put the version in it.
+
+    :return: The hexadecimal digest, or `None` when GitHub records none.
+    :raises RuntimeError: When releases record different digests for the name.
+    """
+    pages = json.loads(
+        run((
+            "gh",
+            "api",
+            "--paginate",
+            "--slurp",
+            f"repos/{host.repo}/releases?per_page=100",
+        )).stdout
+    )
+    digests = {
+        item["digest"]
+        for page in pages
+        for release in page
+        for item in release["assets"]
+        if item["name"] == asset and item.get("digest")
+    }
+    if len(digests) > 1:
+        msg = f"{host.repo} records {len(digests)} digests for {asset}"
+        raise RuntimeError(msg)
+    if not digests:
+        return None
+    algorithm, _, digest = digests.pop().partition(":")
+    if algorithm != "sha256":
+        msg = f"{host.repo} records a {algorithm} digest for {asset}"
+        raise RuntimeError(msg)
+    return digest
+
+
+def release_archive(host: Host) -> Path:
+    """Find the release zip of a host in {data}`HOSTS`, and check its SHA-256.
+
+    The expected digest comes from {data}`PINNED_DIGESTS`, or else from the
+    record GitHub keeps of the asset. That record proves the zip is the asset
+    that GitHub serves under its name. It does not prove the asset is unchanged
+    since the tag moved: GitHub records a new digest when someone uploads the
+    asset again.
+    """
+    if HOSTS is None:
+        msg = (
+            f"{host.name} is not in /Applications: download its release zip,"
+            " the way the workflow does, and name its folder with --hosts"
+        )
+        raise RuntimeError(msg)
+    matches = sorted(HOSTS.glob(host.archive))
+    if len(matches) != 1:
+        msg = f"{HOSTS} holds {len(matches)} files matching {host.archive}, not 1"
+        raise RuntimeError(msg)
+    archive = matches[0]
+    expected = PINNED_DIGESTS.get(archive.name) or recorded_digest(host, archive.name)
+    if expected is None:
+        msg = f"GitHub records no digest for {archive.name}: add it to PINNED_DIGESTS"
+        raise RuntimeError(msg)
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    if digest != expected:
+        msg = f"{archive.name} digest is {digest}, expected {expected}"
+        raise RuntimeError(msg)
+    return archive
+
+
 def install(host: Host) -> Path:
-    """Fetch, verify and unpack a host into `/Applications`.
+    """Unpack a host into `/Applications`, from its {func}`release_archive`.
 
     Registered with Launch Services on the way past: a bundle that appeared
     seconds ago is unknown to it, so `open -a <name>` cannot resolve the name.
@@ -955,15 +1036,7 @@ def install(host: Host) -> Path:
     app = Path("/Applications") / host.bundle
     if app.exists():
         return app
-    with TemporaryDirectory(prefix="mpm-host-") as name:
-        archive = Path(name) / "host.zip"
-        with urllib.request.urlopen(host.url) as response:
-            archive.write_bytes(response.read())
-        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-        if digest != host.sha256:
-            msg = f"{host.name} digest is {digest}, expected {host.sha256}"
-            raise RuntimeError(msg)
-        run(("ditto", "-x", "-k", str(archive), "/Applications"))
+    run(("ditto", "-x", "-k", str(release_archive(host)), "/Applications"))
     run(("xattr", "-dr", "com.apple.quarantine", str(app)), check=False)
     run((LSREGISTER, "-f", str(app)), check=False)
     return app
@@ -2399,12 +2472,18 @@ def capture_all(shots: tuple[Shot, ...]) -> None:
 
 def main() -> None:
     """Capture every shot, or the subset a glob selects."""
-    global DIAGNOSTICS
+    global DIAGNOSTICS, HOSTS
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--diagnostics",
         type=Path,
         help="Folder for a screenshot and window dump of any shot that fails.",
+    )
+    parser.add_argument(
+        "--hosts",
+        type=Path,
+        help="Folder that holds the release zip of each host missing from "
+        "/Applications.",
     )
     parser.add_argument(
         "--only",
@@ -2414,6 +2493,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     DIAGNOSTICS = args.diagnostics
+    HOSTS = args.hosts
     shots = tuple(
         shot
         for shot in SHOTS

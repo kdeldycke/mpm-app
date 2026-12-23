@@ -46,6 +46,6 @@ Reports to [SwiftBar](https://github.com/swiftbar/SwiftBar) that its maintainer 
 - [swiftbar/SwiftBar#555](https://github.com/swiftbar/SwiftBar/issues/555): the preferences window cannot be resized, and nothing shows that plugin settings continue below its edge. Fixed by [swiftbar/SwiftBar#563](https://github.com/swiftbar/SwiftBar/pull/563), in `2.1.2 BETA 4` and later.
 
 ```{todo}
-Once SwiftBar releases these fixes, pin that release in `bar-plugin/docs/bar_screenshots_update.py` and capture the menus again.
+Once SwiftBar releases these fixes, merge the pull request of `sync-workflow-pins` that moves the SwiftBar tag in `.github/workflows/bar-plugin-screenshots.yaml`: the merge captures the menus again.
 Then update what the [bar plugin page](bar-plugin.md) says about the three bugs, and move the entries above to *Upstreamed*.
 ```
