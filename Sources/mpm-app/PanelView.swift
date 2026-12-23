@@ -896,8 +896,10 @@ enum Pasteboard {
 /// bigger controls.
 ///
 /// A clear view behind the control takes the taps that land around it, and
-/// runs the action of the control. A tap on the control itself still reaches
-/// the control, with its pressed look. Apply it before `.disabled`, which then
+/// runs the action of the control. A larger `contentShape` would not do: on
+/// the button or on its label, it takes no tap past the bounds of the button,
+/// in any button style. A tap on the control itself still reaches the
+/// control, with its pressed look. Apply it before `.disabled`, which then
 /// turns off both.
 ///
 /// The area reaches past the control by half of what it lacks of `side`,
