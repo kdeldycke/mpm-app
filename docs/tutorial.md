@@ -56,6 +56,14 @@ Click the icon of mpm.app in the menu bar: a box, or a triangle after an error. 
 ```````
 ````````
 
+## Search the packages
+
+Type in the search field at the top of the panel to see only some of the outdated packages. A package shows when each word matches its name, its ID, or the ID or the name of its manager. Case and accents do not count.
+
+The search also shows the packages of a folded section, and hides the errors of the managers. A manager keeps its *Upgrade all* row only when the search hides none of its packages: the row upgrades them all. *Upgrade everything* still upgrades every outdated package, also the ones that the search hides. Delete the words to see the whole list again.
+
+The search field is off before the first check, and when every package is up to date.
+
 ## Upgrade a package in the panel
 
 Click the row of a package to upgrade it. A console opens at the bottom of the panel. It shows the command that runs, and a spinner until mpm exits:
