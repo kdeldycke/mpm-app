@@ -7,7 +7,7 @@ import Foundation
 /// through an entry of `[tool.bumpversion]`. `tools/package.sh` reads it for
 /// the `Info.plist` of the bundle.
 enum AppVersion {
-    static let current = "0.5.0.dev0"
+    static let current = "0.5.0"
 
     /// The copyright notice of mpm.app, which the *About* pane of the Settings
     /// shows. `tools/package.sh` reads it for the `NSHumanReadableCopyright` of
