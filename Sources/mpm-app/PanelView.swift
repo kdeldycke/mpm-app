@@ -32,6 +32,18 @@ struct PanelView: View {
     /// Tallest the package list gets before it scrolls.
     static let maxListHeight: CGFloat = 560
 
+    /// Side of the icon of the app in the header: the height of a line of the
+    /// headline font, the font of a title.
+    private static let iconSize: CGFloat = {
+        let font = NSFont.preferredFont(forTextStyle: .headline)
+        return ceil(font.ascender - font.descender + font.leading)
+    }()
+
+    /// Part of the side of the icon of the app that its shape fills:
+    /// `docs/assets/app-icon-1024.png` draws its shape in the middle 824 of its
+    /// 1024 pixels, and leaves the rest transparent.
+    private static let iconShapeRatio: CGFloat = 824.0 / 1024
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -74,8 +86,7 @@ struct PanelView: View {
         // `TouchTarget`.
         HStack(spacing: 12) {
             HStack(spacing: 8) {
-                Text("mpm")
-                    .font(.headline)
+                appIcon
                 SearchField(text: $query, prompt: "Search")
                     // Nothing to search before the first check, or once every
                     // package is up to date.
@@ -93,6 +104,21 @@ struct PanelView: View {
                 .help("Check for outdated packages now")
             }
         }
+    }
+
+    /// The icon of the app, in the place of a title. A program outside a
+    /// bundle, like a `swift run` build, gets the generic icon of macOS.
+    private var appIcon: some View {
+        let canvas = Self.iconSize / Self.iconShapeRatio
+        return Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: canvas, height: canvas)
+            // A frame smaller than the image: the transparent margin of the
+            // icon spills over it, and the shape lines up with the padding of
+            // the header.
+            .frame(width: Self.iconSize, height: Self.iconSize)
+            .accessibilityLabel("mpm")
     }
 
     private func refresh() {

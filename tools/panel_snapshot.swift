@@ -392,7 +392,7 @@ func render() -> Int32 {
         app.finishLaunching()
     }
     // This program runs outside a bundle, with the generic icon of macOS: give
-    // it the icon of the app, which the Settings show.
+    // it the icon of the app, which the panel and the Settings show.
     guard let iconPath = ProcessInfo.processInfo.environment["SNAPSHOT_APP_ICON"],
         let icon = NSImage(contentsOfFile: iconPath)
     else {

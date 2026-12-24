@@ -56,7 +56,8 @@ import desktop_screenshots_update as desktop
 ROOT = Path(__file__).resolve().parent.parent
 
 APP_ICON = ROOT / "docs" / "assets" / "app-icon-1024.png"
-"""Icon that `tools/package.sh` packs into the bundle, and that the Settings show.
+"""Icon that `tools/package.sh` packs into the bundle, and that the panel and the
+Settings show.
 
 The renderer runs outside a bundle, so it sets this icon on the app itself.
 """
