@@ -10,7 +10,8 @@ import Observation
 @Observable
 final class AppStore {
     private(set) var snapshot: OutdatedSnapshot?
-    private(set) var isRefreshing = false
+    /// The check that runs, and the check that waits for its end.
+    private var checks = CheckQueue()
     private(set) var lastRefreshError: String?
     private(set) var managersInventory: [ManagerInfo] = []
     private(set) var activeJob: UpgradeJob?
@@ -64,8 +65,43 @@ final class AppStore {
 
     // MARK: Refresh.
 
-    func refresh(syncFirst: Bool = true) async {
-        guard let service, !isRefreshing else {
+    /// Whether a check runs.
+    var isRefreshing: Bool {
+        checks.isRunning
+    }
+
+    /// Checks for outdated packages, unless a check runs: that check answers
+    /// the request.
+    func refresh() async {
+        guard service != nil, checks.request() else {
+            return
+        }
+        await runChecks(syncFirst: true)
+    }
+
+    /// Checks again once an upgrade ended, without the redundant sync. A check
+    /// that runs started before the end of the upgrade, so another check
+    /// follows it: see `CheckQueue`.
+    private func refreshAfterUpgrade() async {
+        guard service != nil, checks.requestAfterUpgrade() else {
+            return
+        }
+        await runChecks(syncFirst: false)
+    }
+
+    /// Runs the check that `checks` started, then the check that waits for its
+    /// end, if any.
+    private func runChecks(syncFirst: Bool) async {
+        var syncFirst = syncFirst
+        repeat {
+            await runCheck(syncFirst: syncFirst)
+            // The check that waits follows an upgrade: the sync is redundant.
+            syncFirst = false
+        } while checks.finish()
+    }
+
+    private func runCheck(syncFirst: Bool) async {
+        guard let service else {
             return
         }
         lastAttempt = Date()
@@ -75,7 +111,6 @@ final class AppStore {
             scheduleNextCheck()
             return
         }
-        isRefreshing = true
         // A failed check keeps the snapshot of the last check that worked.
         let previous = snapshot
         let previousError = lastRefreshError
@@ -101,12 +136,11 @@ final class AppStore {
             }
         }
         refreshTask = nil
-        isRefreshing = false
         scheduleNextCheck()
     }
 
     /// Stops the check that runs. The next check comes one period after the
-    /// start of the stopped one.
+    /// start of the stopped one, or at once when an upgrade ended during it.
     func cancelRefresh() {
         refreshTask?.cancel()
     }
@@ -343,7 +377,7 @@ final class AppStore {
             terminalPoll = nil
         }
         Task {
-            await refresh(syncFirst: false)
+            await refreshAfterUpgrade()
         }
     }
 
@@ -393,7 +427,7 @@ final class AppStore {
                 )
             }
             // Versions changed: re-check, without the redundant sync.
-            await self?.refresh(syncFirst: false)
+            await self?.refreshAfterUpgrade()
         }
     }
 
