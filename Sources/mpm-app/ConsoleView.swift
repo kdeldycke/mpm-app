@@ -19,6 +19,10 @@ struct ConsoleView: View {
     @State private var copiedCommand = false
     /// Shows a checkmark on the copy button for a moment after a copy.
     @State private var copied = false
+    /// The widths of the log and of its text, which differ by the strip of a
+    /// scroller of the legacy style.
+    @State private var logWidth: CGFloat = 0
+    @State private var textWidth: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -107,26 +111,39 @@ struct ConsoleView: View {
 
     private var log: some View {
         ScrollViewReader { proxy in
-            // The copy button takes a column of its own: the text never runs
-            // under it, and the scroller stays clear of it.
-            HStack(alignment: .top, spacing: 0) {
-                FitHeightLayout(maxHeight: 140) {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 1) {
-                            ForEach(job.lines) { line in
-                                Text(line.text.isEmpty ? " " : line.text)
-                                    .font(.caption.monospaced())
-                                    .foregroundStyle(line.isStderr ? Color.secondary : Color.primary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .id(line.id)
-                            }
+            FitHeightLayout(maxHeight: 140) {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 1) {
+                        ForEach(job.lines) { line in
+                            Text(line.text.isEmpty ? " " : line.text)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(line.isStderr ? Color.secondary : Color.primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .id(line.id)
                         }
-                        .padding(6)
-                        .textSelection(.enabled)
+                    }
+                    .padding(6)
+                    // The text never runs under the copy button.
+                    .padding(.trailing, copyButtonMargin)
+                    .textSelection(.enabled)
+                    .onGeometryChange(for: CGFloat.self) { geometry in
+                        geometry.size.width
+                    } action: { width in
+                        textWidth = width
                     }
                 }
+            }
+            .onGeometryChange(for: CGFloat.self) { geometry in
+                geometry.size.width
+            } action: { width in
+                logWidth = width
+            }
+            // In the top right corner, left of the scroller, which keeps the
+            // right edge of the log.
+            .overlay(alignment: .topTrailing) {
                 copyButton
-                    .padding(6)
+                    .padding(.top, Self.copyButtonInset)
+                    .padding(.trailing, Self.scrollerWidth + Self.copyButtonInset)
             }
             // A shade apart from the console, in either appearance.
             .background(Color.primary.opacity(0.05))
@@ -138,13 +155,37 @@ struct ConsoleView: View {
         }
     }
 
+    /// The width of a scroller, in the style that the user picks in System
+    /// Settings.
+    private static var scrollerWidth: CGFloat {
+        NSScroller.scrollerWidth(for: .regular, scrollerStyle: NSScroller.preferredScrollerStyle)
+    }
+
+    /// The room at the right of the text for the copy button and the scroller.
+    /// A scroller of the legacy style takes a strip of the log, which the text
+    /// then lacks. A scroller of the overlay style draws over the text.
+    private var copyButtonMargin: CGFloat {
+        let scrollerStrip = max(0, logWidth - textWidth)
+        return Self.copyButtonSide + Self.copyButtonInset + max(0, Self.scrollerWidth - scrollerStrip)
+    }
+
+    /// The side of the copy button: its icon, and the padding around it.
+    private static let copyIconSide: CGFloat = 14
+    private static let copyIconPadding: CGFloat = 5
+    private static let copyButtonSide = copyIconSide + 2 * copyIconPadding
+
+    /// The space between the copy button and the top of the log, and between
+    /// the button and the scroller: as much as around the text. The touch area
+    /// of the button then stays off the scroller.
+    private static let copyButtonInset: CGFloat = 6
+
     /// Copies the whole log, from the top right corner of the log, like the
     /// copy button Sphinx puts on a code block.
     private var copyButton: some View {
         Button(action: copyLog) {
             Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                .frame(width: 14, height: 14)
-                .padding(5)
+                .frame(width: Self.copyIconSide, height: Self.copyIconSide)
+                .padding(Self.copyIconPadding)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
         }
         .buttonStyle(.plain)
