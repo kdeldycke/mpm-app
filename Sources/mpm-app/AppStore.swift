@@ -147,7 +147,6 @@ final class AppStore {
     func upgradePackage(_ package: OutdatedPackage, manager: ManagerOutdated, inTerminal: Bool? = nil) {
         launchUpgrade(
             title: "Upgrade \(package.displayName)",
-            notificationTitle: "Upgrade \(NotificationText.quoted(package.displayName))",
             arguments: MPMService.upgradeOneArguments(managerID: manager.id, packageID: package.id),
             target: .package(managerID: manager.id, packageID: package.id),
             inTerminal: inTerminal
@@ -157,7 +156,6 @@ final class AppStore {
     func upgradeAll(manager: ManagerOutdated, inTerminal: Bool? = nil) {
         launchUpgrade(
             title: "Upgrade all \(manager.id) packages",
-            notificationTitle: "Upgrade all \(NotificationText.quoted(manager.id)) packages",
             arguments: MPMService.upgradeManagerArguments(managerID: manager.id),
             target: .manager(manager.id),
             inTerminal: inTerminal
@@ -220,18 +218,12 @@ final class AppStore {
         defaults.bool(forKey: PrefKey.upgradeInTerminal) != NSEvent.modifierFlags.contains(.option)
     }
 
-    /// `title` heads the console of the upgrade, and `notificationTitle`,
-    /// when given, its notification, which puts a name in backticks.
-    private func launchUpgrade(
-        title: String, notificationTitle: String? = nil, arguments: [String], target: UpgradeTarget, inTerminal: Bool?
-    ) {
+    private func launchUpgrade(title: String, arguments: [String], target: UpgradeTarget, inTerminal: Bool?) {
         let arguments = cooldownFlags() + arguments
         if inTerminal ?? upgradesInTerminal {
             openInTerminal(arguments: arguments, target: target)
         } else {
-            startJob(
-                title: title, notificationTitle: notificationTitle ?? title, arguments: arguments, target: target
-            )
+            startJob(title: title, arguments: arguments, target: target)
         }
     }
 
@@ -371,7 +363,7 @@ final class AppStore {
         }
     }
 
-    private func startJob(title: String, notificationTitle: String, arguments: [String], target: UpgradeTarget) {
+    private func startJob(title: String, arguments: [String], target: UpgradeTarget) {
         guard let service, activeJob?.isRunning != true else {
             return
         }
@@ -396,7 +388,7 @@ final class AppStore {
                 self?.notifier.post(
                     .finishedUpgrade,
                     NotificationText.finishedUpgrade(
-                        title: notificationTitle, succeeded: job.succeeded, detail: job.detail, report: job.report
+                        title: job.title, succeeded: job.succeeded, detail: job.detail, report: job.report
                     )
                 )
             }

@@ -95,7 +95,7 @@ struct NotificationTextTests {
     @Test func onePackageShowsItsVersions() {
         let manager = ManagerOutdated(id: "brew", name: "Homebrew Formulae", packages: [Self.package("curl")], errors: [])
         #expect(NotificationText.newOutdated([manager]) == NotificationText(
-            title: "1 new outdated package", body: "`curl` 1.0 → 2.0"
+            title: "1 new outdated package", body: "curl 1.0 → 2.0"
         ))
     }
 
@@ -103,14 +103,14 @@ struct NotificationTextTests {
         let manager = ManagerOutdated(
             id: "brew", name: "Homebrew Formulae", packages: [Self.package("curl", nil)], errors: []
         )
-        #expect(NotificationText.newOutdated([manager])?.body == "`curl` 2.0")
+        #expect(NotificationText.newOutdated([manager])?.body == "curl 2.0")
     }
 
     @Test(arguments: [
-        (["curl", "wget"], "`curl` and `wget`"),
-        (["curl", "jq", "wget"], "`curl`, `jq` and `wget`"),
-        (["curl", "jq", "tree", "wget"], "`curl`, `jq`, `tree` and `wget`"),
-        (["curl", "git", "jq", "tree", "wget"], "`curl`, `git`, `jq` and 2 more"),
+        (["curl", "wget"], "curl and wget"),
+        (["curl", "jq", "wget"], "curl, jq and wget"),
+        (["curl", "jq", "tree", "wget"], "curl, jq, tree and wget"),
+        (["curl", "git", "jq", "tree", "wget"], "curl, git, jq and 2 more"),
     ])
     func packagesListTheirNames(ids: [String], body: String) {
         let manager = ManagerOutdated(id: "brew", name: "Homebrew Formulae", packages: ids.map { Self.package($0) }, errors: [])
@@ -122,7 +122,7 @@ struct NotificationTextTests {
     @Test func oneFailingManagerQuotesItsFirstError() {
         let failing = ManagerOutdated(id: "npm", name: "npm", packages: [], errors: ["timeout", "second"])
         #expect(NotificationText.failedManagers([Self.brew, failing]) == NotificationText(
-            title: "A check failed", body: "`npm`: timeout"
+            title: "A check failed", body: "npm: timeout"
         ))
         #expect(NotificationText.failedManagers([Self.brew]) == nil)
     }
@@ -130,7 +130,7 @@ struct NotificationTextTests {
     @Test func failingManagersAreNamed() {
         let npm = ManagerOutdated(id: "npm", name: "npm", packages: [], errors: ["timeout"])
         let pip = ManagerOutdated(id: "pip", name: "pip", packages: [], errors: ["no network"])
-        #expect(NotificationText.failedManagers([npm, pip])?.body == "`npm` and `pip` reported errors.")
+        #expect(NotificationText.failedManagers([npm, pip])?.body == "npm and pip reported errors.")
     }
 
     // MARK: Upgrades.
@@ -153,7 +153,7 @@ struct NotificationTextTests {
         let report = Self.report([("npm", "typescript", "5.9.2", "5.9.3", "upgraded")])
         #expect(NotificationText.finishedUpgrade(
             title: "Upgrade typescript", succeeded: true, detail: nil, report: report
-        ) == NotificationText(title: "Upgrade typescript", body: "`typescript` 5.9.2 → 5.9.3: upgraded"))
+        ) == NotificationText(title: "Upgrade typescript", body: "typescript 5.9.2 → 5.9.3: upgraded"))
     }
 
     @Test func upgradeCountsItsOutcomes() {

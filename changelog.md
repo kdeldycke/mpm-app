@@ -16,7 +16,6 @@
 - Draw the console of an upgrade in a light panel as a translucent shade, which stays darker than the package list over a dark window.
 - Open and close the log of an upgrade with a click anywhere on its row, not only on its chevron.
 - Put the copy button of the log in its top right corner, clear of the text and the scroll bar.
-- Put the name of a package or a manager in backticks in the notifications, like code in Markdown.
 - Line up the versions and the icon of the update row of the app with the columns of the package list.
 - Highlight the whole update row of the app under the pointer, and read *Self-update mpm.app to its latest version* in its tooltip.
 - Move the icon of each *Upgrade all* row to the right, in the column of the package icons.
