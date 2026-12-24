@@ -8,7 +8,7 @@
 - Add a *Notifications* section to the *General* pane of the Settings, with a switch for new outdated packages, failed checks, finished upgrades and updates of the app.
 - Stop a running check with a click on its spinner, which shows a stop button under the pointer.
 - Pick the period of the automatic checks from 13 and 31 minutes, 2, 7 and 23 hours, 3 and 5 days, and a week, in place of 1 to 48 hours.
-- Show the icon of the app in place of its name at the top of the panel.
+- Show the icon of the app in place of its name at the top of the panel, as tall as the search field.
 - Show the command of an upgrade behind a `$` prompt in its tooltip, like in the console.
 - Show `⌥ + Click to run in Terminal` under the command in the tooltip of each upgrade, also on the *Upgrade all* rows.
 - Ask mpm for the list of managers each time the Settings open, in place of once per launch of the app.

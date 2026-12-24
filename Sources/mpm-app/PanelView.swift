@@ -32,12 +32,11 @@ struct PanelView: View {
     /// Tallest the package list gets before it scrolls.
     static let maxListHeight: CGFloat = 560
 
-    /// Side of the icon of the app in the header: the height of a line of the
-    /// headline font, the font of a title.
-    private static let iconSize: CGFloat = {
-        let font = NSFont.preferredFont(forTextStyle: .headline)
-        return ceil(font.ascender - font.descender + font.leading)
-    }()
+    /// Side of the shape of the icon of the app in the header: the height of
+    /// the search field beside it.
+    private static var iconSize: CGFloat {
+        SearchField.height
+    }
 
     /// Part of the side of the icon of the app that its shape fills:
     /// `docs/assets/app-icon-1024.png` draws its shape in the middle 824 of its
@@ -797,6 +796,10 @@ struct SearchField: NSViewRepresentable {
     /// field then fills the room that the panel gives it.
     static let idealWidth: CGFloat = 160
 
+    /// Height of the field: the height of a search field of the regular size,
+    /// which the icon of the app beside it takes too.
+    static let height = NSSearchField().intrinsicContentSize.height
+
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
         field.placeholderString = prompt
@@ -816,7 +819,7 @@ struct SearchField: NSViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView field: NSSearchField, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? Self.idealWidth, height: field.intrinsicContentSize.height)
+        CGSize(width: proposal.width ?? Self.idealWidth, height: Self.height)
     }
 
     func makeCoordinator() -> Coordinator {
