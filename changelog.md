@@ -13,6 +13,8 @@
 - Show `⌥ + Click to run in Terminal` under the command in the tooltip of each upgrade, also on the *Upgrade all* rows.
 - Ask mpm for the list of managers each time the Settings open, in place of once per launch of the app.
 - Draw the console of an upgrade in a light panel as a translucent shade, which stays darker than the package list over a dark window.
+- Open and close the log of an upgrade with a click anywhere on its row, not only on its chevron.
+- Put the copy button of the log in its top right corner, clear of the text and the scroll bar.
 - Bring the sidebar of the Settings back when a drag of its divider hides it, also when `0.4.0` saved it hidden.
 
 ## [`0.4.0` (2026-12-24)](https://github.com/kdeldycke/mpm-app/compare/v0.3.2...v0.4.0)

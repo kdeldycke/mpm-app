@@ -60,8 +60,19 @@ struct ConsoleView: View {
                     .foregroundStyle(.red)
                     .textSelection(.enabled)
             }
-            DisclosureGroup("Log", isExpanded: logExpanded) {
+            DisclosureGroup(isExpanded: logExpanded) {
                 log
+            } label: {
+                // A click anywhere on the row opens and closes the log, not
+                // only a click on the chevron.
+                Text("Log")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation {
+                            logExpanded.wrappedValue.toggle()
+                        }
+                    }
             }
             .font(.caption)
         }
@@ -96,26 +107,29 @@ struct ConsoleView: View {
 
     private var log: some View {
         ScrollViewReader { proxy in
-            FitHeightLayout(maxHeight: 140) {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 1) {
-                        ForEach(job.lines) { line in
-                            Text(line.text.isEmpty ? " " : line.text)
-                                .font(.caption.monospaced())
-                                .foregroundStyle(line.isStderr ? Color.secondary : Color.primary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .id(line.id)
+            // The copy button takes a column of its own: the text never runs
+            // under it, and the scroller stays clear of it.
+            HStack(alignment: .top, spacing: 0) {
+                FitHeightLayout(maxHeight: 140) {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 1) {
+                            ForEach(job.lines) { line in
+                                Text(line.text.isEmpty ? " " : line.text)
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(line.isStderr ? Color.secondary : Color.primary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .id(line.id)
+                            }
                         }
+                        .padding(6)
+                        .textSelection(.enabled)
                     }
-                    .padding(6)
-                    .textSelection(.enabled)
                 }
+                copyButton
+                    .padding(6)
             }
             // A shade apart from the console, in either appearance.
             .background(Color.primary.opacity(0.05))
-            .overlay(alignment: .topTrailing) {
-                copyButton
-            }
             .onChange(of: job.lines.count) {
                 if let lastID = job.lines.last?.id {
                     proxy.scrollTo(lastID, anchor: .bottom)
@@ -138,9 +152,6 @@ struct ConsoleView: View {
         .touchTarget(perform: copyLog)
         .help(copied ? "Copied" : "Copy the log")
         .disabled(job.lines.isEmpty)
-        // Clear of the scroller, on the right edge.
-        .padding(.top, 6)
-        .padding(.trailing, 16)
     }
 
     private func copyLog() {
