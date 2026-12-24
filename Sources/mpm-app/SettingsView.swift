@@ -125,13 +125,14 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The symbol of the pane in the sidebar. *Upgrades* takes sliders, since
-    /// an up arrow marks a click that installs a new version: see AGENTS.md.
+    /// The symbol of the pane in the sidebar. *Upgrades* takes a wrench and a
+    /// screwdriver, since an up arrow marks a click that installs a new
+    /// version: see AGENTS.md.
     var symbol: String {
         switch self {
         case .managers: "shippingbox.fill"
         case .general: "gearshape.fill"
-        case .upgrades: "slider.horizontal.3"
+        case .upgrades: "wrench.and.screwdriver.fill"
         case .notifications: "bell.badge.fill"
         case .about: "info.circle.fill"
         }
