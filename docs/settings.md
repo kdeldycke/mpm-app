@@ -285,7 +285,7 @@ Each switch turns on the notifications of one event. They are all off by default
 
 *Updates of mpm.app* announces a new version that the panel offers when no alert opens for it, once for each version. A click on the notification opens the alert. Only a bundle that reads the update feed, like a release, shows this switch.
 
-A new notification of an event takes the place of the one before it in Notification Center.
+A notification puts the name of a package or a manager in backticks, like code in Markdown. A new notification of an event takes the place of the one before it in Notification Center.
 
 ## About
 

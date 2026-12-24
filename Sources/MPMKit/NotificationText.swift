@@ -3,7 +3,8 @@ import Foundation
 /// The title and the body of a notification of the app.
 ///
 /// Each event of the *Notifications* pane of the Settings has a builder here.
-/// The app posts the text only when the switch of its event is on.
+/// The app posts the text only when the switch of its event is on. The name
+/// of a package or a manager comes in backticks: see `quoted(_:)`.
 public struct NotificationText: Equatable, Sendable {
     public let title: String
     public let body: String
@@ -15,6 +16,12 @@ public struct NotificationText: Equatable, Sendable {
 
     /// The most package names that a body lists before it counts the others.
     static let maxNames = 4
+
+    /// The name of a package or a manager in backticks, as Markdown marks
+    /// code: the name stands apart from the words of the sentence around it.
+    public static func quoted(_ name: String) -> String {
+        "`\(name)`"
+    }
 
     /// The order in which the body of an upgrade counts its outcomes: the
     /// words of mpm. A word that a later mpm adds comes after these.
@@ -39,9 +46,9 @@ public struct NotificationText: Equatable, Sendable {
             let versions = [first.installedVersion, first.latestVersion]
                 .compactMap { $0 }
                 .joined(separator: " → ")
-            return NotificationText(title: title, body: "\(first.displayName) \(versions)")
+            return NotificationText(title: title, body: "\(quoted(first.displayName)) \(versions)")
         }
-        return NotificationText(title: title, body: listed(packages.map(\.displayName)))
+        return NotificationText(title: title, body: listed(packages.map { quoted($0.displayName) }))
     }
 
     /// A check that mpm could not run to its end.
@@ -60,9 +67,9 @@ public struct NotificationText: Equatable, Sendable {
             return nil
         }
         guard failing.count > 1 else {
-            return NotificationText(title: "A check failed", body: "\(first.id): \(first.errors[0])")
+            return NotificationText(title: "A check failed", body: "\(quoted(first.id)): \(first.errors[0])")
         }
-        return NotificationText(title: "A check failed", body: "\(listed(failing.map(\.id))) reported errors.")
+        return NotificationText(title: "A check failed", body: "\(listed(failing.map { quoted($0.id) })) reported errors.")
     }
 
     /// An upgrade that ended, under the title of its console.
@@ -85,7 +92,7 @@ public struct NotificationText: Equatable, Sendable {
             let versions = [change.fromVersion, change.toVersion]
                 .compactMap { $0 }
                 .joined(separator: " → ")
-            let line = [change.displayName, versions].filter { !$0.isEmpty }.joined(separator: " ")
+            let line = [quoted(change.displayName), versions].filter { !$0.isEmpty }.joined(separator: " ")
             return NotificationText(title: title, body: "\(line): \(change.status)")
         }
         var counts: [String: Int] = [:]
