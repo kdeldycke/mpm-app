@@ -1,6 +1,6 @@
 # {octicon}`cross-reference` Upstream
 
-The bar plugin and the GNOME Shell extension run inside hosts of their own: Xbar, SwiftBar and GNOME Shell. This page records what the project sends back to those hosts: merged contributions, bug reports, and the workarounds it carries where an upstream declined or has not moved yet.
+The bar plugin and the GNOME Shell extension run inside hosts of their own: Xbar, SwiftBar and GNOME Shell. The app updates itself with Sparkle. This page records what the project sends back to those projects: merged contributions, bug reports, and the workarounds it carries where an upstream declined or has not moved yet.
 
 The entries from before each frontend moved here come from [the upstream page of Meta Package Manager](https://mpm.run/upstream/), which keeps the contributions of the `mpm` CLI.
 
@@ -36,6 +36,10 @@ Problems the frontends hit first and reported to [SwiftBar](https://github.com/s
 
 - [GNOME/gnome-shell#9424](https://gitlab.gnome.org/GNOME/gnome-shell/-/work_items/9424): submenu items in a detached `PopupMenuSection` throw `_setOpenedSubMenu is not a function`. Open. The [extension](gnome-shell.md) gives the section that holds its scrollable report a `_setOpenedSubMenu` method of its own.
 - [Infrastructure/extensions-web#398](https://gitlab.gnome.org/Infrastructure/extensions-web/-/work_items/398): `shexli`, the static analyzer that extensions.gnome.org runs on each upload, segfaults with `tree-sitter` `0.26.0`. Open. The `shexli` job of the extension workflow caps `tree-sitter` below `0.26`, and [the todo of the extension page](gnome-shell.md) says when to drop the cap.
+
+## Open upstream
+
+- [sparkle-project/Sparkle#2992](https://github.com/sparkle-project/Sparkle/issues/2992): with its Markdown release notes scrolled down, the update alert of the app keeps stale line breaks, or a blank band at the top, while a drag resizes it. It shows on macOS 15.8.3 and on 27.3.1. Open.
 
 ## Fixed upstream, not released
 
