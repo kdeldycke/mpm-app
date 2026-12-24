@@ -24,6 +24,8 @@ enum PrefKey {
     /// The update that the panel offers, in the form of
     /// `PendingUpdate.dictionary`.
     static let pendingUpdate = "pendingUpdate"
+    /// The interval between two automatic checks, in hours: see
+    /// `RefreshInterval`.
     static let refreshIntervalHours = "refreshIntervalHours"
     /// Whether the touch area of each small control shows over the control:
     /// see `TouchTarget`. No setting turns it on: the renderer of `tools/`

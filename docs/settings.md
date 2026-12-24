@@ -127,7 +127,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 
 ### Refresh
 
-*Check every 7 hours* sets the period between two automatic checks for outdated packages, from 1 to 48 hours. A check uses many resources, and a short period can use up the GitHub API quota that Homebrew needs.
+*Check every* sets the period between two automatic checks for outdated packages: 13 or 31 minutes, 2, 7 or 23 hours, 3 or 5 days, or a week. Each period is a prime number of minutes, hours or days, so the checks seldom start at the same time as the jobs of other apps that run each hour or each day. A check uses many resources, and a short period can use up the GitHub API quota that Homebrew needs: the app never checks more often than every 13 minutes.
 
 The footer of the panel shows when the last check ran and when the next one runs. When the Mac wakes from sleep, the app checks at once if the last check is older than the period.
 
@@ -303,7 +303,7 @@ $ defaults read run.mpm.app
 | :--------------------------------------------- | :------------------------ | :-------------------------------------------------------------------------------- | :------------ |
 | *Default policy*                               | `managerPolicy`           | `acceptAll` or `blockAll`                                                         | `acceptAll`   |
 | The switch of each manager                     | `managerExceptions`       | The IDs of the managers whose switch differs from the default policy, with commas | Empty         |
-| *Check every 7 hours*                          | `refreshIntervalHours`    | 1 to 48                                                                           | `7`           |
+| *Check every*                                  | `refreshIntervalHours`    | A number of hours, 13 minutes or more                                             | `7`           |
 | *Group packages by manager*                    | `groupByManager`          | Boolean                                                                           | `false`       |
 | *Align versions in a table*                    | `tableRendering`          | Boolean                                                                           | `true`        |
 | *Icon during an upgrade*                       | `upgradeIndicator`        | `spinner` or `hourglass`                                                          | `spinner`     |

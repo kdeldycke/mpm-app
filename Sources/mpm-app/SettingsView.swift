@@ -166,7 +166,7 @@ struct SettingsView: View {
     /// update controls.
     @Environment(AppUpdater.self) private var updater: AppUpdater?
     @Environment(\.openURL) private var openURL
-    @AppStorage(PrefKey.refreshIntervalHours) private var refreshIntervalHours = 7.0
+    @AppStorage(PrefKey.refreshIntervalHours) private var refreshIntervalHours = RefreshInterval.defaultHours
     @AppStorage(PrefKey.groupByManager) private var groupByManager = false
     @AppStorage(PrefKey.tableRendering) private var tableRendering = true
     @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
@@ -229,6 +229,20 @@ struct SettingsView: View {
         }
     }
 
+    /// The interval between two automatic checks, as the app waits it: the
+    /// picker shows a stored value shorter than the shortest preset as that
+    /// preset.
+    private var refreshInterval: Binding<Double> {
+        Binding(
+            get: {
+                RefreshInterval.hours(stored: refreshIntervalHours)
+            },
+            set: { hours in
+                refreshIntervalHours = hours
+            }
+        )
+    }
+
     /// The sections of one pane. Only those of *General* have a header: the
     /// title of the window names the pane, and the icon of the app heads
     /// *About*.
@@ -239,8 +253,11 @@ struct SettingsView: View {
             managersSection
         case .general:
             Section("Refresh") {
-                Stepper(value: $refreshIntervalHours, in: 1...48, step: 1) {
-                    Text("Check every \(Int(refreshIntervalHours)) hours")
+                Picker("Check every", selection: refreshInterval) {
+                    ForEach(RefreshInterval.choices(stored: refreshIntervalHours), id: \.self) { hours in
+                        Text(RefreshInterval.label(hours: hours))
+                            .tag(hours)
+                    }
                 }
             }
             Section("Layout") {
