@@ -29,7 +29,12 @@ if [[ "${VERSION}" != "${SOURCE_VERSION}" ]]; then
 	echo "The release version ${VERSION} is not the version of the sources, ${SOURCE_VERSION}." >&2
 	exit 1
 fi
-BUILD_NUMBER="${BUILD_NUMBER:-1}"
+# Sparkle offers a release whose `sparkle:version` is higher than this build
+# number. The release workflow passes the number of its run. A local build
+# takes the number of the newest release in the update feed, so Sparkle offers
+# it only a later release, never one older than its sources.
+NEWEST_BUILD="$(sed -n 's/.*<sparkle:version>\([0-9]*\)<\/sparkle:version>.*/\1/p' "${ROOT}/docs/appcast.xml" | sort -n | tail -n 1)"
+BUILD_NUMBER="${BUILD_NUMBER:-${NEWEST_BUILD:-1}}"
 # The bundle ID comes from mpm.run, the domain that also serves the update feed.
 # Releases up to 0.2.0 used com.deldycke.mpm: Casks/mpm.rb zaps what both left.
 BUNDLE_ID="${BUNDLE_ID:-run.mpm.app}"
