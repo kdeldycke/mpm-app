@@ -289,6 +289,8 @@ A new notification of an event takes the place of the one before it in Notificat
 
 ## About
 
+A click on the icon of the app, at the top left of the panel, opens the Settings on this pane.
+
 ````````{tab-set}
 ```````{tab-item} Default
 :sync: default

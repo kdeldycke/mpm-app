@@ -109,19 +109,25 @@ struct PanelView: View {
         }
     }
 
-    /// The icon of the app, in the place of a title. A program outside a
-    /// bundle, like a `swift run` build, gets the generic icon of macOS.
+    /// The icon of the app, in the place of a title, which opens the *About*
+    /// pane of the Settings. A program outside a bundle, like a `swift run`
+    /// build, gets the generic icon of macOS.
     private var appIcon: some View {
         let canvas = Self.iconSize / Self.iconShapeRatio
-        return Image(nsImage: NSApp.applicationIconImage)
-            .resizable()
-            .interpolation(.high)
-            .frame(width: canvas, height: canvas)
-            // A frame smaller than the image: the transparent margin of the
-            // icon spills over it, and the shape lines up with the padding of
-            // the header.
-            .frame(width: Self.iconSize, height: Self.iconSize)
-            .accessibilityLabel("mpm")
+        return Button(action: showAbout) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: canvas, height: canvas)
+                // A frame smaller than the image: the transparent margin of
+                // the icon spills over it, and the shape lines up with the
+                // padding of the header.
+                .frame(width: Self.iconSize, height: Self.iconSize)
+        }
+        .buttonStyle(.plain)
+        .touchTarget(perform: showAbout)
+        .help("About mpm.app")
+        .accessibilityLabel("About mpm.app")
     }
 
     private func refresh() {
@@ -338,7 +344,15 @@ struct PanelView: View {
     }
 
     private func showSettings() {
-        SettingsWindow.present(openSettings)
+        presentSettings(on: nil)
+    }
+
+    private func showAbout() {
+        presentSettings(on: .about)
+    }
+
+    private func presentSettings(on pane: SettingsPane?) {
+        SettingsWindow.present(openSettings, pane: pane)
         // Like a menu after a pick, the panel closes, so it never covers the
         // Settings. By itself, its window leaves the screen only once it is no
         // longer the key window.

@@ -9,6 +9,7 @@
 - Stop a running check with a click on its spinner, which shows a stop button under the pointer.
 - Pick the period of the automatic checks from 13 and 31 minutes, 2, 7 and 23 hours, 3 and 5 days, and a week, in place of 1 to 48 hours.
 - Show the icon of the app in place of its name at the top of the panel, as tall as the search field.
+- Open the *About* pane of the Settings with a click on the icon of the app at the top of the panel.
 - Show the command of an upgrade behind a `$` prompt in its tooltip, like in the console.
 - Show `⌥ + Click to run in a terminal` under the command in the tooltip of each upgrade, also on the *Upgrade all* rows.
 - Name the place of an upgrade outside the panel *In a terminal* in the Settings and *Upgrade in a Terminal* in its shortcut menu, in place of *Terminal*.

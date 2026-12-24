@@ -12,11 +12,13 @@ import SwiftUI
 /// has created it.
 ///
 /// Settings that the user closed open fresh: at their ideal size, in the
-/// middle of the screen under the pointer, on their first pane, scrolled to
-/// the top, with the sidebar at its ideal width. The window saves no frame for
-/// that, the app deletes the frames that its split view saves, and
-/// `SettingsSession` rebuilds the view. Settings still open on another screen
-/// move to the screen under the pointer, at the size they have.
+/// middle of the screen under the pointer, on their first pane or the pane
+/// that the caller asks for, scrolled to the top, with the sidebar at its
+/// ideal width. The window saves no frame for that, the app deletes the
+/// frames that its split view saves, and `SettingsSession` rebuilds the view.
+/// Settings still open on another screen move to the screen under the
+/// pointer, at the size they have, and switch to the pane that the caller
+/// asks for.
 @MainActor
 enum SettingsWindow {
     /// The identifier of the Settings window of SwiftUI, and the name under
@@ -27,7 +29,13 @@ enum SettingsWindow {
     /// Settings, and whether its sidebar is hidden.
     static let splitViewFramesKey = "NSSplitView Subview Frames \(identifier), SidebarNavigationSplitView"
 
-    static func present(_ openSettings: OpenSettingsAction) {
+    /// Asks Settings already open to show the pane in the object of the
+    /// notification.
+    static let showPaneNotification = Notification.Name("run.mpm.app.showSettingsPane")
+
+    /// - Parameter pane: The pane to show, or nil for the first pane of fresh
+    ///   Settings and the current pane of Settings already open.
+    static func present(_ openSettings: OpenSettingsAction, pane: SettingsPane? = nil) {
         let wasOpen = window?.isVisible == true
         // The user just clicked the gear of the panel, so the pointer is on
         // the screen they work on.
@@ -38,7 +46,10 @@ enum SettingsWindow {
             // frames: a sidebar that they mark as hidden would stay hidden,
             // with no button to show it again.
             UserDefaults.standard.removeObject(forKey: splitViewFramesKey)
+            SettingsSession.shared.pane = pane ?? .managers
             SettingsSession.shared.generation += 1
+        } else if let pane {
+            NotificationCenter.default.post(name: showPaneNotification, object: pane)
         }
         NSApp.activate()
         openSettings()
@@ -93,12 +104,14 @@ final class SettingsSession {
     static let shared = SettingsSession()
 
     var generation = 0
+    /// The pane that the view opens on when it builds anew.
+    var pane = SettingsPane.managers
 }
 
 /// The Settings, built anew at each fresh open: see `SettingsWindow`.
 struct SettingsRoot: View {
     var body: some View {
-        SettingsView()
+        SettingsView(pane: SettingsSession.shared.pane)
             .id(SettingsSession.shared.generation)
     }
 }
@@ -279,6 +292,11 @@ struct SettingsView: View {
         .onChange(of: columns) {
             if columns != .all {
                 columns = .all
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: SettingsWindow.showPaneNotification)) { note in
+            if let pane = note.object as? SettingsPane {
+                selection = pane
             }
         }
         .frame(minWidth: 640, idealWidth: Self.idealSize.width, minHeight: 420, idealHeight: Self.idealSize.height)
