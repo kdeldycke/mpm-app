@@ -22,7 +22,7 @@
 - Show a wrench and a screwdriver for the *Upgrades* pane of the Settings, in place of sliders.
 - Space the versions of the *About* pane evenly from their links, and put dots between its text links.
 - Name the rows of mpm in the *About* pane *mpm CLI version* and *mpm CLI binary*.
-- Bring the sidebar of the Settings back when a drag of its divider hides it, also when `0.4.0` saved it hidden.
+- Keep the sidebar of the Settings between 160 and 240 points wide during a drag of its divider, and show it again when `0.4.0` saved it hidden.
 - Open the panel under its icon at each opening, not to the side of the icon or on the other display.
 - Close the panel when its gear opens the Settings, so that the panel never covers them.
 

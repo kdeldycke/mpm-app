@@ -151,6 +151,55 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 }
 
+/// Keeps the sidebar of the Settings in view. AppKit hides a sidebar when a
+/// drag of its divider passes its narrowest width, and SwiftUI has no setting
+/// against that. A sidebar that the app then brings back flickers during the
+/// drag, and widens the window by its own width once the drag ends.
+///
+/// The view sits in the sidebar, finds the split view item of the sidebar
+/// above it, and turns off its `canCollapse`. SwiftUI turns it on again at
+/// each update of the split view, so the view watches the property and turns
+/// it off again each time.
+private struct SidebarLock: NSViewRepresentable {
+    func makeNSView(context: Context) -> LockView {
+        LockView()
+    }
+
+    func updateNSView(_ nsView: LockView, context: Context) {}
+
+    final class LockView: NSView {
+        private var observation: NSKeyValueObservation?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observation = nil
+            guard window != nil, let item = sidebarItem else {
+                return
+            }
+            item.canCollapse = false
+            observation = item.observe(\.canCollapse, options: [.new]) { item, _ in
+                MainActor.assumeIsolated {
+                    if item.canCollapse {
+                        item.canCollapse = false
+                    }
+                }
+            }
+        }
+
+        /// The split view item of the sidebar that holds this view.
+        private var sidebarItem: NSSplitViewItem? {
+            var view = superview
+            while let current = view {
+                if let split = current as? NSSplitView, let controller = split.delegate as? NSSplitViewController {
+                    return controller.splitViewItems.first { $0.behavior == .sidebar }
+                }
+                view = current.superview
+            }
+            return nil
+        }
+    }
+}
+
 /// The symbol of a pane, white on a tile of its color, like the sidebar of
 /// System Settings.
 private struct PaneIcon: View {
@@ -211,8 +260,12 @@ struct SettingsView: View {
                 }
                 .tag(pane)
             }
-            .navigationSplitViewColumnWidth(min: 160, ideal: 190, max: 240)
+            .background(SidebarLock())
             .toolbar(removing: .sidebarToggle)
+            // After `toolbar(removing:)`, which drops the widths of the
+            // column when it comes later: the sidebar then takes the widths of
+            // AppKit, with no widest width.
+            .navigationSplitViewColumnWidth(min: 160, ideal: 190, max: 240)
         } detail: {
             Form {
                 sections(of: pane)
@@ -221,8 +274,8 @@ struct SettingsView: View {
             .navigationTitle(pane.title)
         }
         // Like System Settings, the window has no button to show a hidden
-        // sidebar. A drag of the divider past the narrowest width of the
-        // sidebar hides it: the sidebar then comes back at once.
+        // sidebar. `SidebarLock` keeps a drag of the divider from hiding it:
+        // should the sidebar hide anyway, it comes back at once.
         .onChange(of: columns) {
             if columns != .all {
                 columns = .all
