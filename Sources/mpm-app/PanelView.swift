@@ -17,6 +17,13 @@ struct PanelView: View {
     /// Size of the package list before the search, which the list keeps
     /// during the search.
     @State private var listSize: CGSize?
+    /// The columns of the aligned table of the list, which the update row
+    /// of the app above it takes too.
+    @State private var listColumns: ColumnWidths?
+    /// Width of the scroll view of the list, and of the rows inside it: a
+    /// scroll bar that takes room takes the difference.
+    @State private var scrollViewWidth: CGFloat = 0
+    @State private var rowsWidth: CGFloat = 0
 
     /// The text of the search field, when it holds a word to search for.
     private var search: String? {
@@ -50,15 +57,12 @@ struct PanelView: View {
             if let update = updater?.pendingUpdate {
                 Divider()
                 appUpdateRow(update)
-                    // The insets of the rows of the list, so the two align.
-                    .padding(.horizontal, OutdatedList.margin)
-                    .padding(.vertical, 4)
-                    // The accent color: yellow marks the errors of a manager,
-                    // and green the outcome of an upgrade.
-                    .background(.tint.opacity(0.12))
             }
             Divider()
             content
+                .onPreferenceChange(ColumnWidthsKey.self) { columns in
+                    listColumns = columns
+                }
             if let job = store.activeJob {
                 Divider()
                 ConsoleView(job: job)
@@ -129,19 +133,30 @@ struct PanelView: View {
     /// outdated package: see `PendingUpdate`. A click brings the alert of
     /// Sparkle to the front.
     private func appUpdateRow(_ update: PendingUpdate) -> some View {
-        let versions = VersionPair(OutdatedPackage(
-            id: "mpm.app", name: nil, installedVersion: updater?.installedVersion, latestVersion: update.version
-        ))
+        let package = updatePackage(update)
+        let versions = VersionPair(package)
+        let line = listColumns.map { versions.alignedLine(name: package.displayName, columns: $0) }
+            ?? versions.line(name: package.displayName)
         return Button {
             updater?.checkForUpdates()
         } label: {
-            PackageRowLabel(line: versions.line(name: "mpm.app"))
+            PackageRowLabel(line: line)
+                // A scroll bar that takes room beside the rows of the list
+                // moves their icons left: this icon follows them.
+                .padding(.trailing, max(0, scrollViewWidth - rowsWidth))
         }
-        .buttonStyle(MenuRowButtonStyle())
+        .buttonStyle(BandButtonStyle())
         .font(tableRendering ? OutdatedList.monospaced : .body)
-        .help([versions.tooltip, "Install the new version of mpm.app"].compactMap { $0 }.joined(separator: "\n"))
+        .help([versions.tooltip, "Self-update mpm.app to its latest version"].compactMap { $0 }.joined(separator: "\n"))
         // The name that tools/sparkle_update.py presses.
         .accessibilityLabel("Update mpm.app")
+    }
+
+    /// The update of the app, as a row of the package list reads it.
+    private func updatePackage(_ update: PendingUpdate) -> OutdatedPackage {
+        OutdatedPackage(
+            id: "mpm.app", name: nil, installedVersion: updater?.installedVersion, latestVersion: update.version
+        )
     }
 
     @ViewBuilder
@@ -160,9 +175,24 @@ struct PanelView: View {
                 // collapses to nothing between the header and the footer.
                 IdealSizeLayout(minWidth: Self.minimumWidth, maxHeight: Self.maxListHeight) {
                     ScrollView {
-                        OutdatedList(snapshot: snapshot, search: search)
+                        OutdatedList(snapshot: snapshot, search: search, extra: updater?.pendingUpdate.map(updatePackage))
                             .padding(.horizontal, OutdatedList.margin)
                             .padding(.vertical, OutdatedList.spacing)
+                            .onGeometryChange(for: CGFloat.self) { proxy in
+                                proxy.size.width
+                            } action: { width in
+                                rowsWidth = width
+                            }
+                    }
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.width
+                    } action: { width in
+                        scrollViewWidth = width
+                    }
+                    // With no list, the update row has no icons to follow.
+                    .onDisappear {
+                        scrollViewWidth = 0
+                        rowsWidth = 0
                     }
                     // A search keeps the list at its size from before the
                     // search, scroll bar included. MenuBarExtra moves its
@@ -349,6 +379,9 @@ struct OutdatedList: View {
     /// The text of the search field, when it holds a word: the list then shows
     /// the packages that match it, and nothing else.
     var search: String?
+    /// The update row of the app, above the list: its versions take the
+    /// columns of the list.
+    var extra: OutdatedPackage?
 
     /// Horizontal inset of every row, the space a menu item keeps around its
     /// highlight.
@@ -367,20 +400,32 @@ struct OutdatedList: View {
     static let spacing: CGFloat = 2
 
     var body: some View {
+        let columns = tableColumns
         VStack(alignment: .leading, spacing: Self.spacing) {
             if let search {
-                results(search)
+                results(search, columns: columns)
             } else {
-                sections
+                sections(columns: columns)
             }
         }
         .font(tableRendering ? Self.monospaced : .body)
+        .preference(key: ColumnWidthsKey.self, value: columns)
     }
 
-    private var sections: some View {
-        let shown = snapshot.activeManagers.filter(isExpanded).flatMap(\.packages)
-        let columns = tableRendering ? ColumnWidths(shown) : nil
-        return ForEach(Array(snapshot.activeManagers.enumerated()), id: \.element.id) { index, manager in
+    /// The columns of the aligned table, when it is on: those of the
+    /// packages that the list shows, and of `extra`, so the update row of
+    /// the app lines up with them. A search takes the columns of the whole
+    /// list, so the arrows stay in place at each key press.
+    private var tableColumns: ColumnWidths? {
+        guard tableRendering else {
+            return nil
+        }
+        let managers = search == nil ? snapshot.activeManagers.filter(isExpanded) : snapshot.activeManagers
+        return ColumnWidths(managers.flatMap(\.packages) + [extra].compactMap { $0 })
+    }
+
+    private func sections(columns: ColumnWidths?) -> some View {
+        ForEach(Array(snapshot.activeManagers.enumerated()), id: \.element.id) { index, manager in
             if index > 0 {
                 sectionDivider
             }
@@ -412,10 +457,9 @@ struct OutdatedList: View {
     }
 
     /// The packages that match the search, under the header of their manager,
-    /// in the columns of the whole list, so the arrows stay in place at each
-    /// key press.
+    /// in the columns of the whole list: see `tableColumns`.
     @ViewBuilder
-    private func results(_ search: String) -> some View {
+    private func results(_ search: String, columns: ColumnWidths?) -> some View {
         let managers = snapshot.managers(matching: search)
         if managers.isEmpty {
             Text("No outdated package matches the search.")
@@ -424,7 +468,6 @@ struct OutdatedList: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
         } else {
-            let columns = tableRendering ? ColumnWidths(snapshot.activeManagers.flatMap(\.packages)) : nil
             ForEach(Array(managers.enumerated()), id: \.element.id) { index, manager in
                 if index > 0 {
                     sectionDivider
@@ -652,7 +695,7 @@ struct VersionPair {
 
 /// Widths of the aligned columns of the package rows, in characters of the
 /// monospace font: the widest package name and the widest installed version.
-struct ColumnWidths {
+struct ColumnWidths: Equatable {
     let name: Int
     let installed: Int
 
@@ -860,6 +903,9 @@ struct PackageRowLabel: View {
     let line: AttributedString
     var upgrading = false
 
+    /// Width of the icon column: each icon, and the spinner, centers in it.
+    static let iconWidth: CGFloat = 16
+
     var body: some View {
         HStack(spacing: 8) {
             Text(line)
@@ -872,6 +918,7 @@ struct PackageRowLabel: View {
                 Image(systemName: "arrow.up.circle")
                     .font(.body)
                     .foregroundStyle(.secondary)
+                    .frame(width: Self.iconWidth)
             }
         }
     }
@@ -883,8 +930,45 @@ struct UpgradeSpinner: View {
     var body: some View {
         ProgressView()
             .controlSize(.small)
-            .frame(width: 16, height: 16)
+            .frame(width: PackageRowLabel.iconWidth, height: PackageRowLabel.iconWidth)
             .help("Upgrading…")
+    }
+}
+
+/// The columns of the aligned table of the list, for the update row of the
+/// app above it: see `OutdatedList.tableColumns`.
+struct ColumnWidthsKey: PreferenceKey {
+    static let defaultValue: ColumnWidths? = nil
+
+    static func reduce(value: inout ColumnWidths?, nextValue: () -> ColumnWidths?) {
+        value = value ?? nextValue()
+    }
+}
+
+/// The update row of the app: a band across the panel, in the accent color,
+/// that darkens under the pointer. The highlight of `MenuRowButtonStyle`
+/// would draw a box of the same color inside the band.
+struct BandButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Band(configuration: configuration)
+    }
+
+    private struct Band: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // The insets of the rows of the list, so the two align.
+                .padding(.horizontal, OutdatedList.margin + OutdatedList.inset)
+                .padding(.vertical, 6)
+                // The accent color: yellow marks the errors of a manager,
+                // and green the outcome of an upgrade.
+                .background(.tint.opacity(isHovered || configuration.isPressed ? 0.24 : 0.12))
+                .contentShape(Rectangle())
+                .onHover { isHovered = $0 }
+        }
     }
 }
 

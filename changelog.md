@@ -17,6 +17,8 @@
 - Open and close the log of an upgrade with a click anywhere on its row, not only on its chevron.
 - Put the copy button of the log in its top right corner, clear of the text and the scroll bar.
 - Put the name of a package or a manager in backticks in the notifications, like code in Markdown.
+- Line up the versions and the icon of the update row of the app with the columns of the package list.
+- Highlight the whole update row of the app under the pointer, and read *Self-update mpm.app to its latest version* in its tooltip.
 - Show a wrench and a screwdriver for the *Upgrades* pane of the Settings, in place of sliders.
 - Bring the sidebar of the Settings back when a drag of its divider hides it, also when `0.4.0` saved it hidden.
 
