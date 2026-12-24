@@ -24,6 +24,7 @@
 - Space the versions of the *About* pane evenly from their links, and put dots between its text links.
 - Name the rows of mpm in the *About* pane *mpm CLI version* and *mpm CLI binary*.
 - Give the sidebar of the Settings a fixed width, like System Settings, and show it again when `0.4.0` saved it hidden.
+- Center the title of each pane of the Settings over the pane, where a long title crossed the edge of the sidebar.
 - Open the panel under its icon at each opening, not to the side of the icon or on the other display.
 - Close the panel when its gear opens the Settings, so that the panel never covers them.
 

@@ -62,6 +62,11 @@ enum SettingsWindow {
             // SwiftUI creates the window without the resizable style, whatever
             // the `windowResizability` of the scene allows.
             window.styleMask.insert(.resizable)
+            // `PaneTitle` replaces the title, which `HiddenWindowTitle` hides
+            // from macOS 15.
+            if #unavailable(macOS 15) {
+                window.titleVisibility = .hidden
+            }
             window.setFrameAutosaveName("")
             UserDefaults.standard.removeObject(forKey: "NSWindow Frame \(identifier)")
             if !wasOpen {
@@ -213,6 +218,46 @@ private struct SidebarLock: NSViewRepresentable {
     }
 }
 
+/// The title of the pane, in the middle of the toolbar of the Settings, in
+/// the place of the title of the window. The window of the Settings scene
+/// draws its title right of the traffic lights, over the sidebar, where a long
+/// title crosses the edge of the sidebar. In the middle of the toolbar, the
+/// title stays over the pane.
+private struct PaneTitle: ToolbarContent {
+    let title: String
+
+    var body: some ToolbarContent {
+        // macOS 26 puts each item of a toolbar on a glass capsule, which would
+        // make the title look like a button.
+        if #available(macOS 26, *) {
+            item.sharedBackgroundVisibility(.hidden)
+        } else {
+            item
+        }
+    }
+
+    /// The font of the title that AppKit draws in a toolbar on macOS 27.3.
+    private var item: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+        }
+    }
+}
+
+/// Hides the title of the window, which `PaneTitle` replaces. The window
+/// keeps the title for the Window menu and for Mission Control. Below macOS
+/// 15, `SettingsWindow` hides it.
+private struct HiddenWindowTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.toolbar(removing: .title)
+        } else {
+            content
+        }
+    }
+}
+
 /// The symbol of a pane, white on a tile of its color, like the sidebar of
 /// System Settings.
 private struct PaneIcon: View {
@@ -289,6 +334,10 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
             .navigationTitle(pane.title)
+            .toolbar {
+                PaneTitle(title: pane.title)
+            }
+            .modifier(HiddenWindowTitle())
         }
         // Like System Settings, the window has no button to show a hidden
         // sidebar. `SidebarLock` keeps a drag of the divider from hiding it:
