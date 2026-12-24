@@ -647,26 +647,29 @@ struct SettingsView: View {
             // Lines of links, apart enough for the touch areas of one line to
             // stay off the links of the other.
             VStack(spacing: TouchTarget.spacing) {
-                HStack(spacing: 8) {
+                // The gap between two small controls, also between the
+                // version and the first link, so the three space evenly.
+                HStack(spacing: TouchTarget.spacing) {
                     Text("Version \(AppVersion.current)")
                         .foregroundStyle(.secondary)
-                    HStack(spacing: TouchTarget.spacing) {
-                        iconLink(
-                            Self.changelogSymbol, to: AppVersion.changelogURL,
-                            help: "Changelog of mpm.app \(AppVersion.current)"
-                        )
-                        iconLink(
-                            "tag", to: AppVersion.releaseURL,
-                            help: AppVersion.isRelease
-                                ? "GitHub release of mpm.app \(AppVersion.current)"
-                                : "GitHub releases of mpm.app"
-                        )
-                    }
+                    iconLink(
+                        Self.changelogSymbol, to: AppVersion.changelogURL,
+                        help: "Changelog of mpm.app \(AppVersion.current)"
+                    )
+                    iconLink(
+                        "tag", to: AppVersion.releaseURL,
+                        help: AppVersion.isRelease
+                            ? "GitHub release of mpm.app \(AppVersion.current)"
+                            : "GitHub releases of mpm.app"
+                    )
                 }
-                HStack(spacing: 16) {
+                HStack(spacing: 8) {
                     textLink("Website", to: Self.website)
+                    linkSeparator
                     textLink("Documentation", to: Self.documentation)
+                    linkSeparator
                     textLink("Source code", to: AppVersion.sourceURL)
+                    linkSeparator
                     textLink("License", to: AppVersion.licenseURL)
                 }
             }
@@ -703,23 +706,23 @@ struct SettingsView: View {
     }
 
     private var mpmVersionRow: some View {
-        LabeledContent("mpm version") {
-            HStack(spacing: 8) {
+        LabeledContent("mpm CLI version") {
+            // The same gap between the version and each link: see the
+            // header of the pane.
+            HStack(spacing: TouchTarget.spacing) {
                 Text(store.mpmVersion ?? "unknown")
                 if let version = store.mpmVersion {
-                    HStack(spacing: TouchTarget.spacing) {
-                        iconLink(
-                            Self.changelogSymbol, to: Self.changelogURL(version), help: "Changelog of mpm \(version)"
-                        )
-                        iconLink("tag", to: Self.releaseURL(version), help: "GitHub release of mpm \(version)")
-                    }
+                    iconLink(
+                        Self.changelogSymbol, to: Self.changelogURL(version), help: "Changelog of mpm \(version)"
+                    )
+                    iconLink("tag", to: Self.releaseURL(version), help: "GitHub release of mpm \(version)")
                 }
             }
         }
     }
 
     private var binaryRow: some View {
-        LabeledContent("mpm binary") {
+        LabeledContent("mpm CLI binary") {
             // The touch area of the button stays off the path, like the ones
             // of the configuration file.
             HStack(alignment: .firstTextBaseline, spacing: TouchTarget.spacing) {
@@ -745,6 +748,13 @@ struct SettingsView: View {
         }
         .touchTarget { openURL(url) }
         .help(help)
+    }
+
+    /// The dot between two links of a line.
+    private var linkSeparator: some View {
+        Text(verbatim: "·")
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
     }
 
     /// A link drawn as its title, with the touch area of the guidelines.

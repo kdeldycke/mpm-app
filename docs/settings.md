@@ -357,7 +357,7 @@ When a check finds a new version, the app opens an alert if the alert can open i
 
 ### Diagnostics
 
-The last section shows the version of mpm, with links to its changelog and its release, and the path of the mpm that the app runs. Put the versions of mpm.app and of mpm in a bug report.
+The last section shows the mpm CLI that the app runs: *mpm CLI version* gives its version, with links to its changelog and its release, and *mpm CLI binary* gives its path. Put the versions of mpm.app and of mpm in a bug report.
 
 ## Defaults keys
 

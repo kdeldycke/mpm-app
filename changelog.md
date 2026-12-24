@@ -21,6 +21,8 @@
 - Highlight the whole update row of the app under the pointer, and read *Self-update mpm.app to its latest version* in its tooltip.
 - Move the icon of each *Upgrade all* row to the right, in the column of the package icons.
 - Show a wrench and a screwdriver for the *Upgrades* pane of the Settings, in place of sliders.
+- Space the versions of the *About* pane evenly from their links, and put dots between its text links.
+- Name the rows of mpm in the *About* pane *mpm CLI version* and *mpm CLI binary*.
 - Bring the sidebar of the Settings back when a drag of its divider hides it, also when `0.4.0` saved it hidden.
 
 ## [`0.4.0` (2026-12-24)](https://github.com/kdeldycke/mpm-app/compare/v0.3.2...v0.4.0)
