@@ -5,6 +5,7 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- Add a *Notifications* section to the *General* pane of the Settings, with a switch for new outdated packages, failed checks, finished upgrades and updates of the app.
 - Pick the period of the automatic checks from 13 and 31 minutes, 2, 7 and 23 hours, 3 and 5 days, and a week, in place of 1 to 48 hours.
 - Show the icon of the app in place of its name at the top of the panel.
 - Show the command of an upgrade behind a `$` prompt in its tooltip, like in the console.

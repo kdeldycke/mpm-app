@@ -90,6 +90,10 @@ final class AppUpdater {
         self.delegate = delegate
         self.controller = controller
         isAvailable = true
+        // A click on the notification of an update opens the alert of Sparkle.
+        store.notifier.onActivateUpdate = { [weak self] in
+            self?.checkForUpdates()
+        }
         restorePendingUpdate(runningBuild: info["CFBundleVersion"] as? String ?? "")
         #endif
     }
@@ -118,6 +122,21 @@ final class AppUpdater {
         } else {
             UserDefaults.standard.removeObject(forKey: PrefKey.pendingUpdate)
         }
+        if case let .reminded(update) = event {
+            announce(update)
+        }
+    }
+
+    /// Notifies an update that the panel offers in place of the alert of
+    /// Sparkle, once per build. The alert itself needs no notification.
+    private func announce(_ update: PendingUpdate) {
+        let defaults = UserDefaults.standard
+        guard defaults.string(forKey: PrefKey.notifiedUpdateBuild) != update.build,
+              store.notifier.post(.appUpdate, NotificationText.appUpdate(version: update.version))
+        else {
+            return
+        }
+        defaults.set(update.build, forKey: PrefKey.notifiedUpdateBuild)
     }
 
     /// Whether Sparkle checks the feed on its own schedule. Sparkle keeps the

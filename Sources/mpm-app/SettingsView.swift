@@ -172,6 +172,10 @@ struct SettingsView: View {
     @AppStorage(PrefKey.upgradeInTerminal) private var upgradeInTerminal = false
     @AppStorage(PrefKey.upgradeIndicator) private var upgradeIndicator = UpgradeIndicator.appDefault
     @AppStorage(PrefKey.menuBarColor) private var menuBarColor = false
+    @AppStorage(PrefKey.notifyNewOutdated) private var notifyNewOutdated = false
+    @AppStorage(PrefKey.notifyFailedCheck) private var notifyFailedCheck = false
+    @AppStorage(PrefKey.notifyFinishedUpgrade) private var notifyFinishedUpgrade = false
+    @AppStorage(PrefKey.notifyAppUpdate) private var notifyAppUpdate = false
     @AppStorage(PrefKey.cooldownPolicy) private var cooldownPolicy = CooldownPolicy.appDefault
     @AppStorage(PrefKey.managerPolicy) private var policy = ManagerPolicy.acceptAll
     @AppStorage(PrefKey.managerExceptions) private var exceptions = ""
@@ -226,6 +230,16 @@ struct SettingsView: View {
         .task {
             await store.loadManagersInventory()
         }
+        // System Settings can turn the notifications of the app on or off
+        // while the Settings stay open.
+        .task {
+            await store.notifier.refreshAuthorization()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task {
+                await store.notifier.refreshAuthorization()
+            }
+        }
     }
 
     /// The managers of the last answer of mpm, which the list shows during
@@ -279,6 +293,7 @@ struct SettingsView: View {
                     Text("The box takes the accent color when packages are outdated, and the triangle of an error turns yellow.")
                 }
             }
+            notificationsSection
             Section("System") {
                 Toggle("Launch at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) {
@@ -297,6 +312,66 @@ struct SettingsView: View {
                 updatesSection(updater)
             }
             diagnosticsSection
+        }
+    }
+
+    // MARK: Notifications.
+
+    private var notificationsSection: some View {
+        Section("Notifications") {
+            notificationToggle(
+                $notifyNewOutdated,
+                "New outdated packages",
+                "A check finds packages that the check before it did not list."
+            )
+            notificationToggle(
+                $notifyFailedCheck,
+                "Failed checks",
+                "A check or one of its managers fails with an error that the check before it did not report."
+            )
+            notificationToggle(
+                $notifyFinishedUpgrade,
+                "Finished upgrades",
+                "An upgrade that runs in the panel ends. The notification gives its outcome."
+            )
+            // Only a bundle that reads the update feed finds updates.
+            if let updater, updater.isAvailable {
+                notificationToggle(
+                    $notifyAppUpdate,
+                    "Updates of mpm.app",
+                    "The panel offers a new version of mpm.app, and no alert opens for it."
+                )
+            }
+            if store.notifier.isDenied,
+               notifyNewOutdated || notifyFailedCheck || notifyFinishedUpgrade || notifyAppUpdate {
+                LabeledContent {
+                    if let url = store.notifier.settingsURL {
+                        Button("Open System Settings") {
+                            openURL(url)
+                        }
+                        .touchTarget { openURL(url) }
+                    }
+                } label: {
+                    Text("macOS shows no notification of mpm")
+                    Text("Allow the notifications of mpm in System Settings.")
+                }
+            }
+        }
+    }
+
+    /// The switch of one notification. macOS asks the user for the right
+    /// to notify when the first switch turns on.
+    private func notificationToggle(_ isOn: Binding<Bool>, _ title: String, _ description: String) -> some View {
+        Toggle(isOn: isOn) {
+            Text(title)
+            Text(description)
+        }
+        .onChange(of: isOn.wrappedValue) {
+            if isOn.wrappedValue {
+                Task {
+                    await store.notifier.requestAuthorization()
+                }
+            }
         }
     }
 

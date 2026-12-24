@@ -20,6 +20,8 @@ final class AppStore {
     /// When the next automatic check runs.
     private(set) var nextCheck: Date?
     let binaryPath: String?
+    /// Posts the notifications that the Settings turn on.
+    let notifier: Notifier
 
     @ObservationIgnored private let service: MPMService?
     @ObservationIgnored private let defaults = UserDefaults.standard
@@ -37,6 +39,7 @@ final class AppStore {
         let binary = MPMBinary.locate()
         binaryPath = binary?.path
         service = binary.map { MPMService(binary: $0) }
+        notifier = Notifier()
         snapshot = Self.loadCachedSnapshot()
         scheduleNextCheck()
         observeWake()
@@ -71,6 +74,9 @@ final class AppStore {
             return
         }
         isRefreshing = true
+        // A failed check keeps the snapshot of the last check that worked.
+        let previous = snapshot
+        let previousError = lastRefreshError
         lastRefreshError = nil
         do {
             let fresh = try await service.outdated(
@@ -79,8 +85,14 @@ final class AppStore {
             )
             snapshot = fresh
             persistSnapshot(fresh)
+            notifier.post(.newOutdated, NotificationText.newOutdated(fresh.newPackages(since: previous)))
+            notifier.post(.failedCheck, NotificationText.failedManagers(fresh.newlyFailingManagers(since: previous)))
         } catch {
-            lastRefreshError = Self.friendlyMessage(error)
+            let message = Self.friendlyMessage(error)
+            lastRefreshError = message
+            if message != previousError {
+                notifier.post(.failedCheck, NotificationText.failedCheck(error: message))
+            }
         }
         isRefreshing = false
         scheduleNextCheck()
@@ -357,6 +369,15 @@ final class AppStore {
                 job.finish(success: false, detail: "Cancelled.")
             } catch {
                 job.finish(success: false, detail: Self.friendlyMessage(error))
+            }
+            // The user who cancels an upgrade needs no notification of it.
+            if !Task.isCancelled {
+                self?.notifier.post(
+                    .finishedUpgrade,
+                    NotificationText.finishedUpgrade(
+                        title: job.title, succeeded: job.succeeded, detail: job.detail, report: job.report
+                    )
+                )
             }
             // Versions changed: re-check, without the redundant sync.
             await self?.refresh(syncFirst: false)

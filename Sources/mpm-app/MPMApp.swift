@@ -21,6 +21,19 @@ enum PrefKey {
     static let managerPolicy = "managerPolicy"
     /// Whether the menu bar shows the states that need attention in color.
     static let menuBarColor = "menuBarColor"
+    /// The build of the last update of the app that a notification announced:
+    /// each build gets one notification.
+    static let notifiedUpdateBuild = "notifiedUpdateBuild"
+    /// Whether a notification announces an update of the app that the panel
+    /// offers.
+    static let notifyAppUpdate = "notifyAppUpdate"
+    /// Whether a notification reports a check that fails.
+    static let notifyFailedCheck = "notifyFailedCheck"
+    /// Whether a notification reports an upgrade that ends in the panel.
+    static let notifyFinishedUpgrade = "notifyFinishedUpgrade"
+    /// Whether a notification reports the packages that a check finds newly
+    /// outdated.
+    static let notifyNewOutdated = "notifyNewOutdated"
     /// The update that the panel offers, in the form of
     /// `PendingUpdate.dictionary`.
     static let pendingUpdate = "pendingUpdate"

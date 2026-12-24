@@ -80,7 +80,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 :sync: light
 
 ```{image} assets/settings-general-light.png
-:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login
+:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar, the notifications and the launch at login
 :align: center
 :scale: 50
 ```
@@ -90,7 +90,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 :sync: dark
 
 ```{image} assets/settings-general-dark.png
-:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login
+:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar, the notifications and the launch at login
 :align: center
 :scale: 50
 ```
@@ -106,7 +106,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 :sync: light
 
 ```{image} assets/settings-general-touch-light.png
-:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login, with no touch area drawn: its controls take the touch area of the system
+:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar, the notifications and the launch at login, with no touch area drawn: its controls take the touch area of the system
 :align: center
 :scale: 50
 ```
@@ -116,7 +116,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 :sync: dark
 
 ```{image} assets/settings-general-touch-dark.png
-:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login, with no touch area drawn: its controls take the touch area of the system
+:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar, the notifications and the launch at login, with no touch area drawn: its controls take the touch area of the system
 :align: center
 :scale: 50
 ```
@@ -142,6 +142,20 @@ The footer of the panel shows when the last check ran and when the next one runs
 *Icon during an upgrade* sets what the menu bar shows while an upgrade runs: a spinner, by default, or an hourglass.
 
 *Show the states that need attention in color* draws the box of the menu bar in the accent color when packages are outdated, and its triangle in yellow after an error. It is off by default. The other states always keep the color of the menu bar. With *Group packages by manager* on, the panel draws the same yellow triangle on the header of a manager that fails.
+
+### Notifications
+
+Each switch turns on the notifications of one event. They are all off by default. macOS asks for your permission when you turn on the first switch. If macOS shows no notification of the app, the section says so, with a button that opens System Settings.
+
+*New outdated packages* names the packages that a check finds and that the check before it did not list. A package that stays outdated is not new, even when a newer version comes out. A manager that failed or was off in the check before reports no new package.
+
+*Failed checks* reports a check that fails, or a manager that fails in a check, with an error that the check before it did not report.
+
+*Finished upgrades* gives the outcome of an upgrade that runs in the panel: the versions of the one package that it changed, or the count of each outcome. An upgrade that runs in Terminal shows its outcome there.
+
+*Updates of mpm.app* announces a new version that the panel offers when no alert opens for it, once for each version. A click on the notification opens the alert. Only a bundle that reads the update feed, like a release, shows this switch.
+
+A new notification of an event takes the place of the one before it in Notification Center.
 
 ### System
 
@@ -308,6 +322,10 @@ $ defaults read run.mpm.app
 | *Align versions in a table*                    | `tableRendering`          | Boolean                                                                           | `true`        |
 | *Icon during an upgrade*                       | `upgradeIndicator`        | `spinner` or `hourglass`                                                          | `spinner`     |
 | *Show the states that need attention in color* | `menuBarColor`            | Boolean                                                                           | `false`       |
+| *New outdated packages*                        | `notifyNewOutdated`       | Boolean                                                                           | `false`       |
+| *Failed checks*                                | `notifyFailedCheck`       | Boolean                                                                           | `false`       |
+| *Finished upgrades*                            | `notifyFinishedUpgrade`   | Boolean                                                                           | `false`       |
+| *Updates of mpm.app*                           | `notifyAppUpdate`         | Boolean                                                                           | `false`       |
 | *Run an upgrade*                               | `upgradeInTerminal`       | `false` in the panel, `true` in Terminal                                          | `false`       |
 | *Cooldown policy*                              | `cooldownPolicy`          | `best-effort`, `enforce`, `off` or `configuration`                                | `best-effort` |
 | *Check for updates automatically*              | `SUEnableAutomaticChecks` | Boolean                                                                           | `true`        |
