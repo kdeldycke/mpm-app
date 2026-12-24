@@ -4,6 +4,44 @@
   <channel>
     <title>mpm</title>
     <item>
+      <title>0.4.0</title>
+      <pubDate>Thu, 24 Dec 2026 06:45:12 +0000</pubDate>
+      <sparkle:version>166</sparkle:version>
+      <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown">- Add a *Download and install updates automatically* setting, off by default, which installs a new version of the app when it quits.
+- Show a new version of the app at the top of the panel, as a tinted row like an outdated package, until you install or skip it, even after *Remind Me Later* or a relaunch.
+- Add a *Menu bar* section to the *General* pane of the Settings, to show an hourglass in place of the spinner, and the states that need attention in color.
+- Add a shortcut menu to each upgrade, which runs it in the panel or in Terminal and copies its command.
+- Give each small control of the panel and the Settings a touch area of at least 36 by 36 points, for a Mac with a touchscreen.
+- Open each menu of the SwiftBar and Xbar plugin on a 🆕 invitation to switch to mpm.app, which links to its repository.
+- Group the Settings in a sidebar of four panes, like System Settings: *Managers*, *General*, *Upgrades* and *About*, which holds the updates of the app under its icon, version, links and copyright.
+- Open the Settings on the screen of the panel, and open closed Settings at their default size and place, on their first pane.
+- Set the group headers of the panel apart from its package rows, in a semibold font, between lines across the whole panel.
+- Show the upgrade icon beside the label of *Upgrade everything*, and the power icon in place of *Quit*, at the bottom of the panel.
+- Align the check times at the bottom of the panel with the top of its buttons.
+- Keep the up arrow for the controls that upgrade or update: the menu bar shows a spinner during an upgrade, and the report a check mark.
+- Draw the console of an upgrade like a terminal, on light gray or on black, and its report like the rows of the package list.
+- Show the command of an upgrade behind a `$` prompt in the console, and copy it without the prompt at a double click.
+- Show a spinner in place of the orange dot of a running upgrade, in the console of the panel.
+- Start the Terminal window of an upgrade on its command, without the login banner and the path of its script.
+- End the Terminal window of an upgrade on a ✓ or ✘ exit line, a gray link to report a wrong output, and a bold invitation to press a key.
+- Run an upgrade in Terminal with the light or dark palette of mpm that matches the appearance of the Mac, so its output reads on a white window.
+- Draw the up arrow of each *Upgrade all* row in gray, the *Installed* outcome in teal, and each changelog link as a list.
+- Disable *Upgrade everything* while an upgrade of everything runs in Terminal, where a click started a second one.
+- Tell VoiceOver that a check failed when the menu bar item shows the triangle of an error.
+- Let a key press close the Terminal window of a failed upgrade, like the window of an upgrade that succeeds.
+- Add a tutorial to the docs, a picture of each pane of the Settings, and a *Touchscreen* tab beside each picture of the app.
+- Offer two channels to install the SwiftBar and Xbar plugin: *Stable*, the copy of the newest release, and *Latest*, the file of `main`.
+- Rework the readme around a picture of the panel, the features and the Homebrew tap, and show the GNOME Shell extension and the bar plugin.
+- Show the app icon at the top of the readme, and as the logo, the favicon and the link preview of the docs.
+- Ask the users of an Intel Mac or of a macOS older than 14 to request support in an issue, on the installation page.
+- Show which distributions package the GNOME Shell extension, with a Repology badge on its page.
+
+**Full changelog**: [`v0.3.2...v0.4.0`](https://github.com/kdeldycke/mpm-app/compare/v0.3.2...v0.4.0)</description>
+      <enclosure url="https://github.com/kdeldycke/mpm-app/releases/download/v0.4.0/mpm-0.4.0.dmg" length="24923968" type="application/octet-stream" sparkle:edSignature="rZtBPlfFP8jJ4x997GN0JP4xxmpxytrzSx7lPW5narVfRpt1Ag2GD15CiYbP/IvISPvjlTR3/PBiDiOEtJGNBw==" />
+    </item>
+    <item>
       <title>0.3.2</title>
       <pubDate>Tue, 22 Dec 2026 10:24:09 +0000</pubDate>
       <sparkle:version>117</sparkle:version>
