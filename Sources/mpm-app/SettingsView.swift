@@ -259,6 +259,10 @@ struct SettingsView: View {
     /// Size the Settings window opens at: the sidebar, and the form of a pane.
     nonisolated static let idealSize = CGSize(width: 720, height: 640)
 
+    /// Width of the sidebar, which holds the longest name of a pane,
+    /// *Notifications*, with room to spare.
+    private static let sidebarWidth: CGFloat = 190
+
     /// The repository of mpm, as `vendor/mpm.json` names it.
     private static let mpmRepository = "https://github.com/kdeldycke/meta-package-manager"
 
@@ -275,10 +279,10 @@ struct SettingsView: View {
             }
             .background(SidebarLock())
             .toolbar(removing: .sidebarToggle)
-            // After `toolbar(removing:)`, which drops the widths of the
-            // column when it comes later: the sidebar then takes the widths of
-            // AppKit, with no widest width.
-            .navigationSplitViewColumnWidth(min: 160, ideal: 190, max: 240)
+            // Like System Settings, a sidebar of fixed width: a drag of the
+            // divider moves nothing. After `toolbar(removing:)`, which drops
+            // the width of the column when it comes later.
+            .navigationSplitViewColumnWidth(Self.sidebarWidth)
         } detail: {
             Form {
                 sections(of: pane)
