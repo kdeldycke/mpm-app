@@ -1,9 +1,11 @@
 # Changelog
 
-## [`0.5.0.dev0` (unreleased)](https://github.com/kdeldycke/mpm-app/compare/v0.4.0...main)
+## [`0.5.1.dev0` (unreleased)](https://github.com/kdeldycke/mpm-app/compare/v0.5.0...main)
 
 > [!WARNING]
 > This version is **not released yet** and is under active development.
+
+## [`0.5.0` (2026-12-24)](https://github.com/kdeldycke/mpm-app/compare/v0.4.0...v0.5.0)
 
 - Add a *Notifications* pane to the Settings, with a switch for new outdated packages, failed checks, finished upgrades and updates of the app.
 - Stop a running check with a click on its spinner, which shows a stop button under the pointer.
