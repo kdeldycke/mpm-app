@@ -69,10 +69,13 @@ struct ConsoleView: View {
         .background(Self.background)
     }
 
-    /// Like a terminal: the light gray of a code block in a light panel, and
-    /// black in a dark one, where a gray blends into the panel.
+    /// Like a terminal: black in a dark panel, where a shade blends into the
+    /// panel, and a darker shade of a light panel, like a code block. The
+    /// shade is translucent, as the panel is: over a dark window, an opaque
+    /// gray stays light while the panel goes dark, and the package list then
+    /// looks dimmed beside it.
     static let background = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.isDark ? .black : NSColor(white: 0.95, alpha: 1)
+        appearance.isDark ? .black : NSColor(white: 0, alpha: 0.05)
     })
 
     private func stop() {

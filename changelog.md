@@ -9,6 +9,7 @@
 - Show the icon of the app in place of its name at the top of the panel.
 - Show the command of an upgrade behind a `$` prompt in its tooltip, like in the console.
 - Ask mpm for the list of managers each time the Settings open, in place of once per launch of the app.
+- Draw the console of an upgrade in a light panel as a translucent shade, which stays darker than the package list over a dark window.
 - Bring the sidebar of the Settings back when a drag of its divider hides it, also when `0.4.0` saved it hidden.
 
 ## [`0.4.0` (2026-12-24)](https://github.com/kdeldycke/mpm-app/compare/v0.3.2...v0.4.0)
