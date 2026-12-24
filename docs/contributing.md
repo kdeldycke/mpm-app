@@ -21,6 +21,8 @@ The Command Line Tools lack the `SwiftUIMacros` plugin. Under the macOS 27 SDK, 
 $ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk swift build
 ```
 
+Under the Command Line Tools, the default build system of SwiftPM records the deployment target, macOS 14, as the SDK version of the app. macOS then draws the app in the design of macOS 14. `tools/package.sh` builds with the native build system there, which records the SDK. Add `--build-system native` to `swift run` to see the design of a release.
+
 The pictures of the Settings and of the panel come from `tools/panel_screenshots_update.py`, which the *Panel screenshots* workflow runs on a hosted macOS runner. It draws them off screen from the sources of the app. Off screen, the sidebar of the Settings comes out blank, so the workflow passes `--on-screen`, which photographs each pane on the screen of the runner. That flag takes the Screen Recording grant of the runner. Without it, the script also runs locally, with the same `SDKROOT`:
 
 ```shell-session

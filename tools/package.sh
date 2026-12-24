@@ -88,7 +88,14 @@ fi
 echo "Signing: ${SIGNING}, notarize: ${NOTARIZE}"
 
 python3 "${ROOT}/tools/vendor_mpm.py"
-swift build --configuration release --package-path "${ROOT}"
+# Under the Command Line Tools, the default build system of SwiftPM records the
+# deployment target as the SDK version of the app, and macOS then draws the
+# app in the design of macOS 14. The native build system records the SDK.
+if [[ "$(xcode-select --print-path)" == /Library/Developer/CommandLineTools ]]; then
+	swift build --configuration release --package-path "${ROOT}" --build-system native
+else
+	swift build --configuration release --package-path "${ROOT}"
+fi
 
 rm -rf "${APP_DIR}"
 mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
