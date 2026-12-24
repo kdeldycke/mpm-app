@@ -2,8 +2,8 @@ import Foundation
 
 /// The title and the body of a notification of the app.
 ///
-/// Each event of the *Notifications* section of the Settings has a builder
-/// here. The app posts the text only when the switch of its event is on.
+/// Each event of the *Notifications* pane of the Settings has a builder here.
+/// The app posts the text only when the switch of its event is on.
 public struct NotificationText: Equatable, Sendable {
     public let title: String
     public let body: String

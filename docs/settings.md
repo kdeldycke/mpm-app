@@ -2,7 +2,7 @@
 
 To open the Settings, click the gear button at the bottom of the panel. They open on the screen of the panel. Once closed, they open again on the *Managers* pane, at their default size and place, scrolled to the top.
 
-The sidebar groups the Settings in four panes. The pictures show the default values, as the current sources of the app draw them: see [the contributing guide](contributing.md#the-app).
+The sidebar groups the Settings in five panes. The pictures show the default values, as the current sources of the app draw them: see [the contributing guide](contributing.md#the-app).
 
 ## Managers
 
@@ -80,7 +80,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 :sync: light
 
 ```{image} assets/settings-general-light.png
-:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar, the notifications and the launch at login
+:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login
 :align: center
 :scale: 50
 ```
@@ -90,7 +90,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 :sync: dark
 
 ```{image} assets/settings-general-dark.png
-:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar, the notifications and the launch at login
+:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login
 :align: center
 :scale: 50
 ```
@@ -106,7 +106,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 :sync: light
 
 ```{image} assets/settings-general-touch-light.png
-:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar, the notifications and the launch at login, with no touch area drawn: its controls take the touch area of the system
+:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login, with no touch area drawn: its controls take the touch area of the system
 :align: center
 :scale: 50
 ```
@@ -116,7 +116,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 :sync: dark
 
 ```{image} assets/settings-general-touch-dark.png
-:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar, the notifications and the launch at login, with no touch area drawn: its controls take the touch area of the system
+:alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login, with no touch area drawn: its controls take the touch area of the system
 :align: center
 :scale: 50
 ```
@@ -142,20 +142,6 @@ The footer of the panel shows when the last check ran and when the next one runs
 *Icon during an upgrade* sets what the menu bar shows while an upgrade runs: a spinner, by default, or an hourglass.
 
 *Show the states that need attention in color* draws the box of the menu bar in the accent color when packages are outdated, and its triangle in yellow after an error. It is off by default. The other states always keep the color of the menu bar. With *Group packages by manager* on, the panel draws the same yellow triangle on the header of a manager that fails.
-
-### Notifications
-
-Each switch turns on the notifications of one event. They are all off by default. macOS asks for your permission when you turn on the first switch. If macOS shows no notification of the app, the section says so, with a button that opens System Settings.
-
-*New outdated packages* names the packages that a check finds and that the check before it did not list. A package that stays outdated is not new, even when a newer version comes out. A manager that failed or was off in the check before reports no new package.
-
-*Failed checks* reports a check that fails, or a manager that fails in a check, with an error that the check before it did not report.
-
-*Finished upgrades* gives the outcome of an upgrade that runs in the panel: the versions of the one package that it changed, or the count of each outcome. An upgrade that runs in Terminal shows its outcome there.
-
-*Updates of mpm.app* announces a new version that the panel offers when no alert opens for it, once for each version. A click on the notification opens the alert. Only a bundle that reads the update feed, like a release, shows this switch.
-
-A new notification of an event takes the place of the one before it in Notification Center.
 
 ### System
 
@@ -232,6 +218,74 @@ To run one upgrade the other way, hold Option while you click it, or pick the pl
 - *From the mpm configuration* lets the `policy` key of `[mpm.cooldown]` decide.
 
 *mpm configuration* shows the [configuration file](https://mpm.run/configuration/) that mpm loads, with a button to open it and a button to show it in the Finder. Without a file, it shows the folder where mpm looks for one. The file applies to each mpm call of the app.
+
+## Notifications
+
+````````{tab-set}
+```````{tab-item} Default
+:sync: default
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/settings-notifications-light.png
+:alt: The Notifications pane of the Settings of mpm.app: a switch for new outdated packages, failed checks, finished upgrades and updates of mpm.app
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/settings-notifications-dark.png
+:alt: The Notifications pane of the Settings of mpm.app: a switch for new outdated packages, failed checks, finished upgrades and updates of mpm.app
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+
+```````{tab-item} Touchscreen
+:sync: touchscreen
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/settings-notifications-touch-light.png
+:alt: The Notifications pane of the Settings of mpm.app: a switch for new outdated packages, failed checks, finished upgrades and updates of mpm.app, with no touch area drawn: its controls take the touch area of the system
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/settings-notifications-touch-dark.png
+:alt: The Notifications pane of the Settings of mpm.app: a switch for new outdated packages, failed checks, finished upgrades and updates of mpm.app, with no touch area drawn: its controls take the touch area of the system
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+````````
+
+Each switch turns on the notifications of one event. They are all off by default. macOS asks for your permission when you turn on the first switch. If macOS shows no notification of the app, the pane says so, with a button that opens System Settings.
+
+*New outdated packages* names the packages that a check finds and that the check before it did not list. A package that stays outdated is not new, even when a newer version comes out. A manager that failed or was off in the check before reports no new package.
+
+*Failed checks* reports a check that fails, or a manager that fails in a check, with an error that the check before it did not report.
+
+*Finished upgrades* gives the outcome of an upgrade that runs in the panel: the versions of the one package that it changed, or the count of each outcome. An upgrade that runs in Terminal shows its outcome there.
+
+*Updates of mpm.app* announces a new version that the panel offers when no alert opens for it, once for each version. A click on the notification opens the alert. Only a bundle that reads the update feed, like a release, shows this switch.
+
+A new notification of an event takes the place of the one before it in Notification Center.
 
 ## About
 

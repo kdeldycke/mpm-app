@@ -108,6 +108,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case managers
     case general
     case upgrades
+    case notifications
     case about
 
     var id: Self {
@@ -119,6 +120,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .managers: "Managers"
         case .general: "General"
         case .upgrades: "Upgrades"
+        case .notifications: "Notifications"
         case .about: "About"
         }
     }
@@ -130,6 +132,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .managers: "shippingbox.fill"
         case .general: "gearshape.fill"
         case .upgrades: "slider.horizontal.3"
+        case .notifications: "bell.badge.fill"
         case .about: "info.circle.fill"
         }
     }
@@ -141,6 +144,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .managers: .brown
         case .general: .gray
         case .upgrades: .indigo
+        case .notifications: .red
         case .about: .blue
         }
     }
@@ -293,7 +297,6 @@ struct SettingsView: View {
                     Text("The box takes the accent color when packages are outdated, and the triangle of an error turns yellow.")
                 }
             }
-            notificationsSection
             Section("System") {
                 Toggle("Launch at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) {
@@ -302,6 +305,8 @@ struct SettingsView: View {
             }
         case .upgrades:
             upgradesSection
+        case .notifications:
+            notificationsSection
         case .about:
             Section {
             } header: {
@@ -318,7 +323,7 @@ struct SettingsView: View {
     // MARK: Notifications.
 
     private var notificationsSection: some View {
-        Section("Notifications") {
+        Section {
             notificationToggle(
                 $notifyNewOutdated,
                 "New outdated packages",
