@@ -8,6 +8,7 @@
 - Pick the period of the automatic checks from 13 and 31 minutes, 2, 7 and 23 hours, 3 and 5 days, and a week, in place of 1 to 48 hours.
 - Show the icon of the app in place of its name at the top of the panel.
 - Show the command of an upgrade behind a `$` prompt in its tooltip, like in the console.
+- Show `⌥ + Click to run in Terminal` under the command in the tooltip of each upgrade, also on the *Upgrade all* rows.
 - Ask mpm for the list of managers each time the Settings open, in place of once per launch of the app.
 - Draw the console of an upgrade in a light panel as a translucent shade, which stays darker than the package list over a dark window.
 - Bring the sidebar of the Settings back when a drag of its divider hides it, also when `0.4.0` saved it hidden.

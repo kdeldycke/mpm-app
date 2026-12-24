@@ -280,7 +280,7 @@ struct PanelView: View {
             .disabled(upgradeEverythingBlocked)
             .help(
                 ShellPrompt.line(store.upgradeEverythingCommandLine) + "\n"
-                    + (upgradeInTerminal ? "Option-click runs it in the panel." : "Option-click runs it in Terminal.")
+                    + OptionClickHint.line(upgradeInTerminal: upgradeInTerminal)
             )
             .contextMenu {
                 UpgradeMenu(
@@ -538,7 +538,7 @@ struct OutdatedList: View {
     }
 
     private var optionClickHint: String {
-        upgradeInTerminal ? "Option-click runs it in the panel." : "Option-click runs it in Terminal."
+        OptionClickHint.line(upgradeInTerminal: upgradeInTerminal)
     }
 
     private func upgradeAllRow(_ manager: ManagerOutdated) -> some View {
@@ -566,7 +566,7 @@ struct OutdatedList: View {
         .buttonStyle(MenuRowButtonStyle())
         .font(.body)
         .disabled(store.activeJob?.isRunning == true && !upgrading)
-        .help(ShellPrompt.line(command))
+        .help(ShellPrompt.line(command) + "\n" + optionClickHint)
         .contextMenu {
             UpgradeMenu(command: command, blocked: store.activeJob?.isRunning == true || upgrading) { inTerminal in
                 store.upgradeAll(manager: manager, inTerminal: inTerminal)
@@ -931,6 +931,16 @@ enum ShellPrompt {
     /// A command line behind the prompt.
     static func line(_ command: String) -> String {
         text + command
+    }
+}
+
+/// The line of the tooltip of an upgrade, under its command line, that names
+/// where an Option-click runs it: the place that a plain click does not take.
+enum OptionClickHint {
+    /// - Parameter upgradeInTerminal: Whether a plain click runs an upgrade in
+    ///   Terminal, as the Settings say.
+    static func line(upgradeInTerminal: Bool) -> String {
+        upgradeInTerminal ? "⌥ + Click to run in the panel" : "⌥ + Click to run in Terminal"
     }
 }
 
