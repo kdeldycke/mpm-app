@@ -591,9 +591,11 @@ struct OutdatedList: View {
             }
             store.upgradeAll(manager: manager)
         } label: {
-            Label {
+            // The label, then the icon in the icon column of the package
+            // rows above it.
+            HStack(spacing: 8) {
                 Text("Upgrade all \(manager.id) packages")
-            } icon: {
+                Spacer(minLength: 8)
                 if upgrading {
                     UpgradeSpinner()
                 } else {
@@ -601,6 +603,7 @@ struct OutdatedList: View {
                     // the *About* pane. See AGENTS.md.
                     Image(systemName: "arrow.up.square.fill")
                         .foregroundStyle(.secondary)
+                        .frame(width: PackageRowLabel.iconWidth)
                 }
             }
         }
