@@ -13,14 +13,19 @@ import SwiftUI
 ///
 /// Settings that the user closed open fresh: at their ideal size, in the
 /// middle of the screen under the pointer, on their first pane, scrolled to
-/// the top. The window saves no frame for that, and `SettingsSession` rebuilds
-/// the view. Settings still open on another screen move to the screen under
-/// the pointer, at the size they have.
+/// the top, with the sidebar at its ideal width. The window saves no frame for
+/// that, the app deletes the frames that its split view saves, and
+/// `SettingsSession` rebuilds the view. Settings still open on another screen
+/// move to the screen under the pointer, at the size they have.
 @MainActor
 enum SettingsWindow {
     /// The identifier of the Settings window of SwiftUI, and the name under
     /// which AppKit would save its frame.
     static let identifier = "com_apple_SwiftUI_Settings_window"
+
+    /// The name under which AppKit saves the frames of the split view of the
+    /// Settings, and whether its sidebar is hidden.
+    static let splitViewFramesKey = "NSSplitView Subview Frames \(identifier), SidebarNavigationSplitView"
 
     static func present(_ openSettings: OpenSettingsAction) {
         let wasOpen = window?.isVisible == true
@@ -29,6 +34,10 @@ enum SettingsWindow {
         let pointer = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
         if !wasOpen {
+            // Before the new view builds its split view, which reads these
+            // frames: a sidebar that they mark as hidden would stay hidden,
+            // with no button to show it again.
+            UserDefaults.standard.removeObject(forKey: splitViewFramesKey)
             SettingsSession.shared.generation += 1
         }
         NSApp.activate()
@@ -169,6 +178,8 @@ struct SettingsView: View {
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var inventory: [ManagerInfo] = []
     @State private var selection: SettingsPane?
+    /// The columns of the split view: the sidebar and a pane, always.
+    @State private var columns = NavigationSplitViewVisibility.all
 
     /// - Parameter pane: The pane the Settings open on.
     init(pane: SettingsPane = .managers) {
@@ -183,7 +194,7 @@ struct SettingsView: View {
 
     var body: some View {
         let pane = selection ?? .managers
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             List(SettingsPane.allCases, selection: $selection) { pane in
                 Label {
                     Text(pane.title)
@@ -200,6 +211,14 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
             .navigationTitle(pane.title)
+        }
+        // Like System Settings, the window has no button to show a hidden
+        // sidebar. A drag of the divider past the narrowest width of the
+        // sidebar hides it: the sidebar then comes back at once.
+        .onChange(of: columns) {
+            if columns != .all {
+                columns = .all
+            }
         }
         .frame(minWidth: 640, idealWidth: Self.idealSize.width, minHeight: 420, idealHeight: Self.idealSize.height)
         .task {
