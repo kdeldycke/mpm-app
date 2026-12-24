@@ -60,7 +60,7 @@ The sidebar groups the Settings in four panes. The pictures show the default val
 ```````
 ````````
 
-The list holds each manager that mpm detects on the Mac, with its version and a link to its page in the mpm documentation. The app checks and upgrades only the managers whose switch is on.
+The list holds each manager that mpm detects on the Mac, with its version and a link to its page in the mpm documentation. The app asks mpm for this list each time the Settings open. The app checks and upgrades only the managers whose switch is on.
 
 *Default policy* decides for a manager that mpm detects later:
 

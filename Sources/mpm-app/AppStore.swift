@@ -365,17 +365,15 @@ final class AppStore {
 
     // MARK: Managers inventory.
 
-    func loadManagersInventory() async -> [ManagerInfo] {
-        if !managersInventory.isEmpty {
-            return managersInventory
+    /// Asks mpm for the managers it supports, and which of them the Mac has.
+    /// The Settings ask at each opening, since a manager can come or go while
+    /// the app runs. The list of the last answer stays until the next answer,
+    /// and when mpm fails.
+    func loadManagersInventory() async {
+        guard let service, let inventory = try? await service.managers() else {
+            return
         }
-        guard let service else {
-            return []
-        }
-        if let inventory = try? await service.managers() {
-            managersInventory = inventory
-        }
-        return managersInventory
+        managersInventory = inventory
     }
 
     // MARK: Preferences plumbing.

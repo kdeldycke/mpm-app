@@ -176,7 +176,6 @@ struct SettingsView: View {
     @AppStorage(PrefKey.managerPolicy) private var policy = ManagerPolicy.acceptAll
     @AppStorage(PrefKey.managerExceptions) private var exceptions = ""
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
-    @State private var inventory: [ManagerInfo] = []
     @State private var selection: SettingsPane?
     /// The columns of the split view: the sidebar and a pane, always.
     @State private var columns = NavigationSplitViewVisibility.all
@@ -225,8 +224,14 @@ struct SettingsView: View {
             await store.loadConfiguration()
         }
         .task {
-            inventory = await store.loadManagersInventory()
+            await store.loadManagersInventory()
         }
+    }
+
+    /// The managers of the last answer of mpm, which the list shows during
+    /// the next one.
+    private var inventory: [ManagerInfo] {
+        store.managersInventory
     }
 
     /// The interval between two automatic checks, as the app waits it: the
