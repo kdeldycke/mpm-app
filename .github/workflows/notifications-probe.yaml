@@ -1,0 +1,156 @@
+# TEMPORARY probe workflow, to be deleted once it is answered whether a hosted macOS runner shows the notification
+# banners of mpm.app, for one picture of each notification text in the docs.
+---
+name: 🔔 Notifications probe
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - notifications-probe
+    paths:
+      - .github/workflows/notifications-probe.yaml
+      - Sources/**
+      - bar-plugin/docs/bar_screenshots_update.py
+      - docs/assets/app-icon-1024.png
+      - tools/desktop_screenshots_update.py
+      - tools/notifications_probe.py
+      - tools/notifications_probe.swift
+      - tools/package.sh
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Builds a probe program from the sources of mpm.app, in bundles that carry the icon of the app, then measures whether
+# a bundle can get the right to post on a hosted macOS runner, and whether each notification text shows a banner. See
+# tools/notifications_probe.py for the experiments.
+
+# Supply-chain cooldown, kept equal to `[tool.repomatic] minimum-release-age` like in tests.yaml.
+env:
+  NPM_CONFIG_MIN_RELEASE_AGE: 7
+  UV_EXCLUDE_NEWER: "1 week"
+
+jobs:
+
+  # This workflow is owned by this repository: repomatic does not manage this file name.
+  probe:
+    name: Measure the notification banners of mpm.app
+    runs-on: macos-26
+    permissions:
+      contents: read
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Each step carries its own cap: a job that dies on its own timeout reports no step, and nothing says which one
+      # hung.
+      - name: Build the probe bundles
+        timeout-minutes: 15
+        run: python3 tools/notifications_probe.py build "${RUNNER_TEMP}/probe"
+
+      # The measure asserts nothing: the last step checks the claims against its evidence.
+      - name: Measure the notifications
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: python3 tools/notifications_probe.py measure "${RUNNER_TEMP}/probe" "${RUNNER_TEMP}/evidence"
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notifications-probe-evidence
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: warn
+
+      - name: Summarize the evidence
+        if: always()
+        shell: bash {0}
+        run: >
+          cat "${RUNNER_TEMP}/evidence/summary.md" >> "${GITHUB_STEP_SUMMARY}"
+          || echo "::warning::No summary: see the step *Measure the notifications*."
+
+      - name: Check the claims
+        if: always()
+        shell: bash {0}
+        env:
+          EVIDENCE: ${{ runner.temp }}/evidence
+          # The texts of Tests/MPMKitTests/NotificationTextTests.swift: one per test that builds a text, with the
+          # arguments of `packagesListTheirNames` counted once.
+          VARIANTS: "11"
+        run: |
+          failures=0
+
+          # Prints the verdict of a claim, and counts the failures.
+          check() {
+            local claim="$1"
+            shift
+            if "$@"; then
+              echo "PASS: ${claim}"
+            else
+              echo "::error::FAIL: ${claim}"
+              failures=$((failures + 1))
+            fi
+          }
+
+          # Whether the evidence file $1 holds a line that matches the extended regular expression $2.
+          holds() { grep --quiet --extended-regexp "$2" "${EVIDENCE}/$1"; }
+
+          # Whether the last settings of the evidence file $1 read the authorization status $2. `tail -n` rather than
+          # `--lines`: BSD tail has no long options.
+          ends() {
+            local last
+            last=$(grep '^settings ' "${EVIDENCE}/$1" | tail -n 1)
+            [[ "${last}" == *" authorizationStatus=$2 "* ]]
+          }
+
+          # Whether the Info.plist that tools/package.sh writes gives the key $1 the value $2.
+          packs() {
+            local pair
+            pair=$(grep --after-context=1 "<key>$1</key>" tools/package.sh)
+            [[ "${pair}" == *"<string>$2</string>"* ]]
+          }
+
+          # The bundle of the banners reads like the app that tools/package.sh builds.
+          # shellcheck disable=SC2016
+          default_id='BUNDLE_ID="${BUNDLE_ID:-run.mpm.app}"'
+          check 'tools/package.sh defaults to run.mpm.app' grep --quiet --fixed-strings "${default_id}" tools/package.sh
+          check 'tools/package.sh names the app mpm' packs CFBundleName mpm
+          check 'tools/package.sh names the icon mpm' packs CFBundleIconFile mpm
+          identity='^bundle id=run\.mpm\.app name=mpm icon=mpm icon-file=present '
+          check 'the bundle of the banners is run.mpm.app, named mpm, with its icon' holds app-bundle.txt "${identity}"
+          check 'the signature of that bundle names run.mpm.app' holds app-codesign.txt '^Identifier=run\.mpm\.app$'
+
+          # The control of each route: a bundle that never asked reads notDetermined.
+          fresh='^settings label=before authorizationStatus=notDetermined '
+          for file in control-request.txt answered-request.txt cloned-settings.txt managed-settings.txt; do
+            check "${file}: a bundle that never asked reads notDetermined" holds "${file}" "${fresh}"
+          done
+          unanswered='^request (unanswered|granted=false) '
+          check 'control: an unanswered request gets no grant' holds control-request.txt "${unanswered}"
+
+          # The control of the watch of the windows: with nothing posted, no window comes.
+          check 'with nothing posted, no window comes' holds detector-control.txt '^watch end new-windows=0 '
+
+          check 'a route authorized the bundle of the app' holds app-route.txt '^route=(managed|cloned|answered)$'
+          check 'the bundle of the app reads authorized' ends app-settings.txt authorized
+
+          check "the probe builds the ${VARIANTS} texts of the tests" holds variants.txt "^variants count=${VARIANTS}$"
+          for ((number = 1; number <= VARIANTS; number++)); do
+            printf -v stem 'variant-%02d' "${number}"
+            check "${stem}: the app asked macOS to show it" holds "${stem}-post.txt" '^post asked=true '
+            check "${stem}: Notification Center holds it" holds "${stem}-post.txt" '^delivered count=[1-9]'
+            check "${stem}: a window came on screen" holds "${stem}-post.txt" '^window (new|changed) '
+            check "${stem}: its frame shows the banner" holds "${stem}-compare.txt" '^banner-vs-after=differs$'
+            # The control of the comparison: two frames taken once the banner left read the same.
+            check "${stem}: the frame is still once the banner left" holds "${stem}-compare.txt" '^after-vs-idle=same$'
+          done
+
+          check 'no experiment raised an error' test ! -e "${EVIDENCE}/errors.txt"
+          echo "${failures} claims failed."
+          [ "${failures}" -eq 0 ]
