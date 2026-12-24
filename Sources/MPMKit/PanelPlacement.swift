@@ -9,6 +9,11 @@ import CoreGraphics
 /// the other display. A click on the icon leaves the pointer on it, so the
 /// pointer tells whether the frame is right, and where the icon is when the
 /// frame is wrong.
+///
+/// A tap of a finger on the icon leaves the pointer where it was, so the panel
+/// has no click to go by. macOS then places the panel from a frame of the
+/// status item that is about to move, and leaves the panel there when the
+/// frame settles under the icon: the panel follows that frame instead.
 public enum PanelPlacement {
     /// A screen, in the coordinates of `NSScreen`: the origin at the
     /// bottom-left corner of the main screen, with y upward.
@@ -82,9 +87,7 @@ public enum PanelPlacement {
         guard let screen = screens.first(where: { $0.hasMenuBar && holds($0.frame, pointer) }) else {
             return nil
         }
-        let menuBarBottom = screen.visibleFrame.maxY < screen.frame.maxY
-            ? screen.visibleFrame.maxY
-            : screen.frame.maxY - menuBarHeight
+        let menuBarBottom = menuBarBottom(of: screen, menuBarHeight: menuBarHeight)
         guard pointer.y >= menuBarBottom else {
             return nil
         }
@@ -103,14 +106,58 @@ public enum PanelPlacement {
             left = pointer.x - (statusItem?.width ?? 0) / 2
             anchor = .pointer
         }
+        return Placement(
+            frame: frame(of: panel, left: left, on: screen, menuBarBottom: menuBarBottom),
+            anchor: anchor
+        )
+    }
+
+    /// The place of the panel under the frame of its status item, or nil when
+    /// that frame is in no menu bar of the screen of the panel. A frame in the
+    /// menu bar of another screen does not move the panel there: macOS moves
+    /// the status item to the menu bar of the other display while the panel
+    /// closes.
+    ///
+    /// - Parameters:
+    ///   - panel: The frame of the panel, for its size and its screen.
+    ///   - statusItem: The frame of the status item, as AppKit reports it.
+    ///   - screens: The screens of the Mac.
+    ///   - menuBarHeight: The height of the menu bar, for a screen whose
+    ///     visible frame leaves no room for it, as when the menu bar hides.
+    public static func underStatusItem(
+        panel: CGRect,
+        statusItem: CGRect,
+        screens: [Screen],
+        menuBarHeight: CGFloat
+    ) -> Placement? {
+        let top = CGPoint(x: panel.midX, y: panel.maxY)
+        guard let screen = screens.first(where: { $0.hasMenuBar && holds($0.frame, top) }) else {
+            return nil
+        }
+        let menuBarBottom = menuBarBottom(of: screen, menuBarHeight: menuBarHeight)
+        guard statusItem.maxY > menuBarBottom, statusItem.minY < screen.frame.maxY,
+              screen.frame.minX <= statusItem.midX, statusItem.midX < screen.frame.maxX
+        else {
+            return nil
+        }
+        return Placement(
+            frame: frame(of: panel, left: statusItem.minX, on: screen, menuBarBottom: menuBarBottom),
+            anchor: .statusItem
+        )
+    }
+
+    /// The bottom of the menu bar of a screen.
+    static func menuBarBottom(of screen: Screen, menuBarHeight: CGFloat) -> CGFloat {
+        screen.visibleFrame.maxY < screen.frame.maxY ? screen.visibleFrame.maxY : screen.frame.maxY - menuBarHeight
+    }
+
+    /// The frame of the panel with its left edge at `left`, under the menu bar.
+    static func frame(of panel: CGRect, left: CGFloat, on screen: Screen, menuBarBottom: CGFloat) -> CGRect {
         let visible = screen.visibleFrame
         // A panel wider than the screen keeps its left edge on the screen.
         let x = max(visible.minX, min(left, visible.maxX - panel.width))
         let top = menuBarBottom - gap
-        return Placement(
-            frame: CGRect(x: x, y: top - panel.height, width: panel.width, height: panel.height),
-            anchor: anchor
-        )
+        return CGRect(x: x, y: top - panel.height, width: panel.width, height: panel.height)
     }
 
     /// Whether the frame of a screen holds the pointer. The top edge counts,

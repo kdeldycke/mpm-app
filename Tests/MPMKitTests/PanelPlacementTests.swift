@@ -120,4 +120,40 @@ struct PanelPlacementTests {
         )
         #expect(placement?.frame.maxY == 1133 - 24 - PanelPlacement.gap)
     }
+
+    /// After a tap of a finger, the frame of the status item settles under the
+    /// icon: the panel moves under it.
+    @Test func panelFollowsTheStatusItemThatSettles() {
+        let placement = PanelPlacement.underStatusItem(
+            panel: Self.panel, statusItem: Self.icon, screens: Self.screens, menuBarHeight: 24
+        )
+        #expect(placement?.anchor == .statusItem)
+        #expect(placement?.frame == CGRect(x: 365, y: Self.top - 680, width: 400, height: 680))
+    }
+
+    /// A frame of the status item 30 points tall, as macOS gives it for a
+    /// moment, still sits in the menu bar.
+    @Test func statusItemOfAnotherHeightIsInTheMenuBar() {
+        let icon = CGRect(x: 365, y: 1103, width: 57, height: 30)
+        let placement = PanelPlacement.underStatusItem(
+            panel: Self.panel, statusItem: icon, screens: Self.screens, menuBarHeight: 24
+        )
+        #expect(placement?.frame.minX == 365)
+    }
+
+    /// The panel does not follow a status item out of the menu bar of its
+    /// screen: to the menu bar of the external screen, or below a menu bar.
+    @Test(arguments: [
+        CGRect(x: 1600, y: 2708, width: 57, height: 45),
+        CGRect(x: 365, y: 700, width: 57, height: 45),
+        CGRect(x: 1800, y: 1088, width: 57, height: 45),
+    ])
+    func panelStaysOffAStatusItemOutOfItsMenuBar(statusItem: CGRect) {
+        let screens = [Self.builtIn, PanelPlacement.Screen(
+            frame: Self.external.frame, visibleFrame: Self.external.visibleFrame.insetBy(dx: 0, dy: 15), hasMenuBar: true
+        )]
+        #expect(PanelPlacement.underStatusItem(
+            panel: Self.panel, statusItem: statusItem, screens: screens, menuBarHeight: 24
+        ) == nil)
+    }
 }

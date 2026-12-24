@@ -26,6 +26,7 @@
 - Give the sidebar of the Settings a fixed width, like System Settings, and show it again when `0.4.0` saved it hidden.
 - Center the title of each pane of the Settings over the pane, where a long title crossed the edge of the sidebar.
 - Open the panel under its icon at each opening, not to the side of the icon or on the other display.
+- Keep the panel under its icon when a finger opens it on a touchscreen, where it opened to the side of the icon.
 - Close the panel when its gear opens the Settings, so that the panel never covers them.
 
 ## [`0.4.0` (2026-12-24)](https://github.com/kdeldycke/mpm-app/compare/v0.3.2...v0.4.0)

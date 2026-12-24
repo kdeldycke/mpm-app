@@ -823,6 +823,10 @@ struct PanelWindowAnchor: NSViewRepresentable {
         /// window until the panel closes. Nil while the panel is closed, and
         /// when it opened in another way than a click on its icon.
         private var opening: (pointer: CGPoint, clickOffset: CGFloat?)?
+        /// Whether the panel opened in another way than a click on its icon,
+        /// like a tap of a finger: the window then follows the frame of the
+        /// status item until the panel closes.
+        private var followsStatusItem = false
         private var moves = 0
         private var observers: [NSObjectProtocol] = []
 
@@ -856,6 +860,18 @@ struct PanelWindowAnchor: NSViewRepresentable {
                     }
                 })
             }
+            // After a tap of a finger, the frame of the status item settles
+            // under the icon once the panel is open.
+            for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+                observers.append(center.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
+                    guard (note.object as? NSWindow)?.className == Self.statusItemWindowClass else {
+                        return
+                    }
+                    MainActor.assumeIsolated {
+                        self?.keepUnderIcon()
+                    }
+                })
+            }
             observers.append(center.addObserver(
                 forName: NSWindow.didResignKeyNotification, object: window, queue: nil
             ) { [weak self] _ in
@@ -865,29 +881,33 @@ struct PanelWindowAnchor: NSViewRepresentable {
                         return
                     }
                     self.opening = nil
+                    self.followsStatusItem = false
                 }
             })
         }
 
         /// A click on the icon leaves the pointer in the menu bar: the panel
-        /// takes its place from that click, until it closes.
+        /// takes its place from that click, until it closes. Otherwise, the
+        /// panel takes its place from the frame of the status item.
         private func panelDidBecomeKey() {
             guard let window else {
                 return
             }
             let pointer = NSEvent.mouseLocation
             let offset = clickOffset()
+            moves = 0
             if placement(of: window, pointer: pointer, clickOffset: offset) != nil {
                 opening = (pointer, offset)
-                moves = 0
+                followsStatusItem = false
+            } else {
+                opening = nil
+                followsStatusItem = true
             }
             keepUnderIcon()
         }
 
         private func keepUnderIcon() {
-            guard let window, window.isVisible, let opening, moves < Self.maxMoves,
-                  let placement = placement(of: window, pointer: opening.pointer, clickOffset: opening.clickOffset)
-            else {
+            guard let window, window.isVisible, moves < Self.maxMoves, let placement = placement(of: window) else {
                 return
             }
             let target = placement.frame
@@ -902,29 +922,53 @@ struct PanelWindowAnchor: NSViewRepresentable {
             window.setFrameTopLeftPoint(NSPoint(x: target.minX, y: target.maxY))
         }
 
+        /// The place of the window in this opening of the panel: from the
+        /// click that opened it, or under the frame of the status item.
+        private func placement(of window: NSWindow) -> PanelPlacement.Placement? {
+            if let opening {
+                return placement(of: window, pointer: opening.pointer, clickOffset: opening.clickOffset)
+            }
+            guard followsStatusItem, let statusItem = Self.statusItemWindow?.frame else {
+                return nil
+            }
+            return PanelPlacement.underStatusItem(
+                panel: window.frame, statusItem: statusItem, screens: Self.screens, menuBarHeight: Self.menuBarHeight
+            )
+        }
+
         private func placement(of window: NSWindow, pointer: CGPoint, clickOffset: CGFloat?) -> PanelPlacement.Placement? {
+            PanelPlacement.placement(
+                panel: window.frame,
+                statusItem: Self.statusItemWindow?.frame,
+                pointer: pointer,
+                clickOffset: clickOffset,
+                screens: Self.screens,
+                menuBarHeight: Self.menuBarHeight
+            )
+        }
+
+        private static var screens: [PanelPlacement.Screen] {
             let separateSpaces = NSScreen.screensHaveSeparateSpaces
-            let screens = NSScreen.screens.enumerated().map { index, screen in
+            return NSScreen.screens.enumerated().map { index, screen in
                 // Without separate Spaces, the first screen alone shows the
                 // menu bar.
                 PanelPlacement.Screen(
                     frame: screen.frame, visibleFrame: screen.visibleFrame, hasMenuBar: separateSpaces || index == 0
                 )
             }
-            return PanelPlacement.placement(
-                panel: window.frame,
-                statusItem: Self.statusItemWindow?.frame,
-                pointer: pointer,
-                clickOffset: clickOffset,
-                screens: screens,
-                menuBarHeight: NSApp.mainMenu?.menuBarHeight ?? NSStatusBar.system.thickness
-            )
         }
+
+        private static var menuBarHeight: CGFloat {
+            NSApp.mainMenu?.menuBarHeight ?? NSStatusBar.system.thickness
+        }
+
+        /// The class of the window of the status item.
+        private static let statusItemWindowClass = "NSStatusBarWindow"
 
         /// The window of the status item: AppKit gives no other way to it from
         /// a `MenuBarExtra`.
         private static var statusItemWindow: NSWindow? {
-            NSApp.windows.first { $0.className == "NSStatusBarWindow" }
+            NSApp.windows.first { $0.className == statusItemWindowClass }
         }
 
         /// Where in the status item the click that opened the panel landed.
