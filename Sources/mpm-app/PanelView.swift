@@ -253,7 +253,7 @@ struct PanelView: View {
             .touchTarget(perform: upgradeEverything)
             .disabled(upgradeEverythingBlocked)
             .help(
-                store.upgradeEverythingCommandLine + "\n"
+                ShellPrompt.line(store.upgradeEverythingCommandLine) + "\n"
                     + (upgradeInTerminal ? "Option-click runs it in the panel." : "Option-click runs it in Terminal.")
             )
             .contextMenu {
@@ -498,8 +498,8 @@ struct OutdatedList: View {
         .buttonStyle(MenuRowButtonStyle())
         .disabled(store.activeJob?.isRunning == true && !upgrading)
         // The full versions when the cut removed some, the command a click
-        // runs, and where an Option-click runs it instead.
-        .help([versions.tooltip, command, optionClickHint].compactMap { $0 }.joined(separator: "\n"))
+        // runs behind the prompt, and where an Option-click runs it instead.
+        .help([versions.tooltip, ShellPrompt.line(command), optionClickHint].compactMap { $0 }.joined(separator: "\n"))
         .contextMenu {
             UpgradeMenu(
                 command: command,
@@ -540,7 +540,7 @@ struct OutdatedList: View {
         .buttonStyle(MenuRowButtonStyle())
         .font(.body)
         .disabled(store.activeJob?.isRunning == true && !upgrading)
-        .help(command)
+        .help(ShellPrompt.line(command))
         .contextMenu {
             UpgradeMenu(command: command, blocked: store.activeJob?.isRunning == true || upgrading) { inTerminal in
                 store.upgradeAll(manager: manager, inTerminal: inTerminal)
@@ -892,6 +892,19 @@ struct UpgradeMenu: View {
         Button("Copy Command") {
             Pasteboard.copy(command)
         }
+    }
+}
+
+/// The `$` prompt of a shell, before each command line that the app shows: in
+/// the tooltip of an upgrade, in its console and in its Terminal window. The
+/// line then reads as a command to type. A copy of the command leaves it out.
+enum ShellPrompt {
+    /// The prompt, with the space that follows it.
+    static let text = "$ "
+
+    /// A command line behind the prompt.
+    static func line(_ command: String) -> String {
+        text + command
     }
 }
 

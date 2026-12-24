@@ -152,7 +152,7 @@ struct ConsoleView: View {
     /// tooltip to tell about the double click.
     private var commandLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: "$ ")
+            Text(verbatim: ShellPrompt.text)
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
             Text(job.command)

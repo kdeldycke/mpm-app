@@ -251,7 +251,7 @@ final class AppStore {
         clear
         trap \(Self.shellQuoted(removeMarker)) EXIT HUP INT TERM
         export CLICK_EXTRA_THEME="${CLICK_EXTRA_THEME:-auto}" CLITHEME="${CLITHEME:-\(appearance)}"
-        print -r -- \(Self.shellQuoted("$ " + MPMService.displayCommand(arguments)))
+        print -r -- \(Self.shellQuoted(ShellPrompt.line(MPMService.displayCommand(arguments))))
         \(command)
         exit_code=$?
         \(removeMarker)
