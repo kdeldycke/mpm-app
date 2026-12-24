@@ -210,6 +210,8 @@ The footer of the panel shows when the last check ran and when the next one runs
 
 To run one upgrade the other way, hold Option while you click it, or pick the place in its shortcut menu: see [the tutorial](tutorial.md#use-a-touchscreen).
 
+An upgrade that replaces an app, like the upgrade of a Homebrew cask, needs the *App Management* permission of macOS. In the panel, mpm.app needs it. In a terminal, the terminal app needs it. Without it, macOS stops the upgrade and shows *mpm.app was prevented from modifying apps on your Mac*. A click on that notification opens *System Settings* > *Privacy & Security* > *App Management*: turn on mpm.app there, then run the upgrade again.
+
 *Cooldown policy* tells mpm what to do with a manager that cannot hold back the releases younger than the [cooldown](https://mpm.run/cooldown/) period:
 
 - *Best effort* upgrades such a manager anyway.
