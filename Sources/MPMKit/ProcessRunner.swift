@@ -99,6 +99,11 @@ public enum ProcessRunner {
                     continuation.resume(throwing: ProcessRunnerError.launchFailed(error.localizedDescription))
                     return
                 }
+                // A cancellation that comes before the start finds no process
+                // to terminate: the process stops here instead.
+                if Task.isCancelled {
+                    process.terminate()
+                }
                 if let timeout {
                     DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
                         if process.isRunning {

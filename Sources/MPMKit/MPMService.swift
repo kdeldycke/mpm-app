@@ -226,6 +226,9 @@ public actor MPMService {
     }
 
     /// The plugin's refresh sequence: best-effort `sync`, then `outdated`.
+    ///
+    /// Cancelling the calling task terminates the running mpm, and the call
+    /// throws `CancellationError`.
     public func outdated(selection: ManagerSelection = .all, syncFirst: Bool = true) async throws -> OutdatedSnapshot {
         let selectors = selection.flags
         if syncFirst {
@@ -234,11 +237,21 @@ public actor MPMService {
                 ["--no-color"] + shellEnvFlags() + ["--verbosity", "ERROR"] + selectors + ["sync"],
                 timeout: Self.readTimeout
             )
+            // The sync swallows the failure of a terminated mpm too.
+            try Task.checkCancellation()
         }
-        let result = try await run(
-            ["--no-color"] + shellEnvFlags() + ["--verbosity", "ERROR", "--table-format", "json"] + selectors + ["outdated"],
-            timeout: Self.readTimeout
-        )
+        let result: ProcessResult
+        do {
+            result = try await run(
+                ["--no-color"] + shellEnvFlags() + ["--verbosity", "ERROR", "--table-format", "json"] + selectors
+                    + ["outdated"],
+                timeout: Self.readTimeout
+            )
+        } catch {
+            // The termination of a cancelled task fails the command.
+            try Task.checkCancellation()
+            throw error
+        }
         guard !result.stdout.isEmpty else {
             throw MPMServiceError.emptyOutput
         }

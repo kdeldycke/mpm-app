@@ -93,8 +93,7 @@ struct PanelView: View {
                     .disabled((store.snapshot?.totalOutdated ?? 0) == 0)
             }
             if store.isRefreshing {
-                ProgressView()
-                    .controlSize(.small)
+                RefreshSpinner(stop: store.cancelRefresh)
             } else {
                 Button(action: refresh) {
                     Image(systemName: "arrow.clockwise")
@@ -755,6 +754,33 @@ struct PanelWindowAnchor: NSViewRepresentable {
             frame.size.height -= excess
             window.setFrame(frame, display: true)
         }
+    }
+}
+
+/// The spinner of a running check, which turns into the stop button of the
+/// console under the pointer: a click on it stops the check.
+private struct RefreshSpinner: View {
+    let stop: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: stop) {
+            // Both stay in the layout, so the header does not move when
+            // the pointer comes.
+            ZStack {
+                ProgressView()
+                    .controlSize(.small)
+                    .opacity(hovering ? 0 : 1)
+                Image(systemName: "stop.circle")
+                    .opacity(hovering ? 1 : 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .onHover { hovering = $0 }
+        .touchTarget(perform: stop)
+        .help("Stop the check")
     }
 }
 

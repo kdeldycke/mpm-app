@@ -29,6 +29,8 @@ final class AppStore {
     /// Start of the last check, successful or not.
     @ObservationIgnored private var lastAttempt: Date?
     @ObservationIgnored private var consumeTask: Task<Void, Never>?
+    /// The check that runs, which `cancelRefresh()` stops.
+    @ObservationIgnored private var refreshTask: Task<OutdatedSnapshot, Error>?
     /// The upgrades running in Terminal, by the marker file that their script
     /// deletes when mpm exits.
     private(set) var terminalJobs: [URL: UpgradeTarget] = [:]
@@ -78,15 +80,19 @@ final class AppStore {
         let previous = snapshot
         let previousError = lastRefreshError
         lastRefreshError = nil
+        let task = Task {
+            try await service.outdated(selection: selection, syncFirst: syncFirst)
+        }
+        refreshTask = task
         do {
-            let fresh = try await service.outdated(
-                selection: selection,
-                syncFirst: syncFirst
-            )
+            let fresh = try await task.value
             snapshot = fresh
             persistSnapshot(fresh)
             notifier.post(.newOutdated, NotificationText.newOutdated(fresh.newPackages(since: previous)))
             notifier.post(.failedCheck, NotificationText.failedManagers(fresh.newlyFailingManagers(since: previous)))
+        } catch is CancellationError {
+            // A stopped check changes nothing: the panel keeps what it showed.
+            lastRefreshError = previousError
         } catch {
             let message = Self.friendlyMessage(error)
             lastRefreshError = message
@@ -94,8 +100,15 @@ final class AppStore {
                 notifier.post(.failedCheck, NotificationText.failedCheck(error: message))
             }
         }
+        refreshTask = nil
         isRefreshing = false
         scheduleNextCheck()
+    }
+
+    /// Stops the check that runs. The next check comes one period after the
+    /// start of the stopped one.
+    func cancelRefresh() {
+        refreshTask?.cancel()
     }
 
     func refreshIfStale() async {
