@@ -1,6 +1,6 @@
 # {octicon}`mortar-board` Tutorial
 
-This page shows a first upgrade with mpm.app, from the panel and from Terminal, then the update of mpm.app itself and the use of a touchscreen.
+This page shows a first upgrade with mpm.app, from the panel and from a terminal, then the update of mpm.app itself and the use of a touchscreen.
 
 ## Open the panel
 
@@ -180,16 +180,16 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 
 *Log* opens the output of mpm. The *Upgrade all* row of each manager, like *Upgrade all npm packages*, and the *Upgrade everything* button at the bottom of the panel run the same way.
 
-## Upgrade a package in Terminal
+## Upgrade a package in a terminal
 
-Hold Option while you click a row, or choose *Upgrade in Terminal* in its shortcut menu, and a Terminal window runs the upgrade instead, with the colors and the progress lines of mpm:
+Hold Option while you click a row, or choose *Upgrade in a Terminal* in its shortcut menu, and a terminal window runs the upgrade instead, with the colors and the progress lines of mpm:
 
 ``````{tab-set}
 `````{tab-item} Light
 :sync: light
 
 ```{image} assets/terminal-upgrade-light.png
-:alt: A Terminal window that runs the upgrade of typescript, then waits for a key
+:alt: A Terminal.app window that runs the upgrade of typescript, then waits for a key
 :align: center
 :scale: 50
 ```
@@ -199,14 +199,14 @@ Hold Option while you click a row, or choose *Upgrade in Terminal* in its shortc
 :sync: dark
 
 ```{image} assets/terminal-upgrade-dark.png
-:alt: A Terminal window that runs the upgrade of typescript, then waits for a key
+:alt: A Terminal.app window that runs the upgrade of typescript, then waits for a key
 :align: center
 :scale: 50
 ```
 `````
 ``````
 
-When mpm exits, the window shows its exit code and a link to report a bug, then closes at the next key press. The panel shows the upgrade as running until mpm exits, then checks again. To make Terminal the default, set *Run an upgrade* to *In Terminal* in the [Settings](settings.md#upgrades).
+When mpm exits, the window shows its exit code and a link to report a bug, then closes at the next key press. The panel shows the upgrade as running until mpm exits, then checks again. To make a terminal the default, set *Run an upgrade* to *In a terminal* in the [Settings](settings.md#upgrades).
 
 ## Update mpm.app
 
@@ -272,7 +272,7 @@ A click on its row opens the update alert. The alert shows the release notes, an
 
 On a Mac with a touchscreen, a tap acts like a click. Each small control of the panel and of the Settings takes the taps in an area of at least 36 by 36 points around it, larger than its symbol. The *Touchscreen* tab of each picture draws these areas.
 
-A touch and hold on an upgrade opens its shortcut menu, like a right-click. The menu runs the upgrade in the panel or in Terminal, and copies its command. For a package whose row cuts the versions, it also shows the full versions. On the command line of the console, the shortcut menu copies the command.
+A touch and hold on an upgrade opens its shortcut menu, like a right-click. The menu runs the upgrade in the panel or in a terminal, and copies its command. For a package whose row cuts the versions, it also shows the full versions. On the command line of the console, the shortcut menu copies the command.
 
 To draw the touch areas in the app, set this key:
 

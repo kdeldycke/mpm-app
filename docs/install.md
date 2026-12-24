@@ -74,7 +74,7 @@ mpm.app is not on the Mac App Store. An app from the store runs in the App Sandb
 ```{todo}
 Evaluate a Mac App Store edition with a test build that runs one of these designs from end to end:
 
-- A monitor-only edition, which lists the outdated packages and leaves each upgrade to Terminal. `mpm outdated` also runs the package managers, so the sandbox can block it too.
+- A monitor-only edition, which lists the outdated packages and leaves each upgrade to a terminal. `mpm outdated` also runs the package managers, so the sandbox can block it too.
 - A sandboxed front end that talks over a local socket to an agent, which the user installs from Homebrew. App Review accepts such front ends case by case.
 
 The review refuses the known ways around the sandbox: temporary-exception entitlements, privileged helpers, and XPC services that run outside it.

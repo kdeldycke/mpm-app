@@ -317,7 +317,7 @@ final class AppStore {
             NSWorkspace.shared.open(url)
             trackTerminalJob(marker: marker, target: target)
         } catch {
-            lastRefreshError = "Could not open the upgrade in Terminal: \(error.localizedDescription)"
+            lastRefreshError = "Could not open the upgrade in a terminal: \(error.localizedDescription)"
         }
     }
 

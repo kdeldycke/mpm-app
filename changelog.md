@@ -10,7 +10,8 @@
 - Pick the period of the automatic checks from 13 and 31 minutes, 2, 7 and 23 hours, 3 and 5 days, and a week, in place of 1 to 48 hours.
 - Show the icon of the app in place of its name at the top of the panel, as tall as the search field.
 - Show the command of an upgrade behind a `$` prompt in its tooltip, like in the console.
-- Show `⌥ + Click to run in Terminal` under the command in the tooltip of each upgrade, also on the *Upgrade all* rows.
+- Show `⌥ + Click to run in a terminal` under the command in the tooltip of each upgrade, also on the *Upgrade all* rows.
+- Name the place of an upgrade outside the panel *In a terminal* in the Settings and *Upgrade in a Terminal* in its shortcut menu, in place of *Terminal*.
 - Ask mpm for the list of managers each time the Settings open, in place of once per launch of the app.
 - Draw the console of an upgrade in a light panel as a translucent shade, which stays darker than the package list over a dark window.
 - Open and close the log of an upgrade with a click anywhere on its row, not only on its chevron.

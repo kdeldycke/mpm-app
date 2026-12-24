@@ -29,7 +29,7 @@ The pictures of the Settings and of the panel come from `tools/panel_screenshots
 $ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk python3 tools/panel_screenshots_update.py
 ```
 
-The workflow runs after each change on `main` to the sources of the app or to the tools that draw the pictures. It also runs after a change to the data that the pictures show: the sample packages, managers and upgrade report, the pinned mpm, the app icon and the wallpaper. The same run builds the app with `tools/package.sh` and photographs its panel open on the desktop with `tools/desktop_screenshots_update.py`, which writes `docs/assets/desktop-light.png` and `docs/assets/desktop-dark.png` for the readme, the tutorial and the landing page of mpm.run. Last, `tools/terminal_screenshots_update.py` photographs Terminal while it runs an upgrade that the panel started, for the tutorial. When a picture changes, it opens a pull request with the new pictures: review it as a picture of the change.
+The workflow runs after each change on `main` to the sources of the app or to the tools that draw the pictures. It also runs after a change to the data that the pictures show: the sample packages, managers and upgrade report, the pinned mpm, the app icon and the wallpaper. The same run builds the app with `tools/package.sh` and photographs its panel open on the desktop with `tools/desktop_screenshots_update.py`, which writes `docs/assets/desktop-light.png` and `docs/assets/desktop-dark.png` for the readme, the tutorial and the landing page of mpm.run. Last, `tools/terminal_screenshots_update.py` photographs Terminal.app while it runs an upgrade that the panel started, for the tutorial. When a picture changes, it opens a pull request with the new pictures: review it as a picture of the change.
 
 Each picture of the app has a touchscreen twin, named with `-touch`, like `docs/assets/desktop-touch-light.png`. For the twin, the tools turn on the `showsTouchTargets` user default, which draws the touch area of each small control over the control. The *Touchscreen* tab of the docs shows the twin. Two small controls side by side keep `TouchTarget.spacing` between them, so that the touch area of neither covers the other.
 
@@ -42,7 +42,7 @@ $ rsvg-convert --output docs/assets/app-icon-1024.png --width 1024 --height 1024
 ```{todo}
 Check what the console of the panel shows for an upgrade that asks for input, like a password for `sudo`.
 The panel runs mpm with no terminal, and with `/dev/null` as standard input.
-If such an upgrade fails or waits there, make the console offer to run it again in Terminal.
+If such an upgrade fails or waits there, make the console offer to run it again in a terminal.
 ```
 
 The Python scripts of `tools/` have their own tests, in `tools/tests/`. The *Test tools* workflow runs them on Linux:

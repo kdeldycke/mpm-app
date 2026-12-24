@@ -206,7 +206,7 @@ The footer of the panel shows when the last check ran and when the next one runs
 *Run an upgrade* sets where an upgrade runs:
 
 - *In the panel*: a console in the panel shows the output of mpm, then what the upgrade changed.
-- *In Terminal*: a new Terminal window runs mpm. The panel shows the upgrade as running until mpm exits, then checks again.
+- *In a terminal*: a new terminal window runs mpm. macOS opens it in the app that opens `.command` files: Terminal.app, unless you chose another app. The panel shows the upgrade as running until mpm exits, then checks again.
 
 To run one upgrade the other way, hold Option while you click it, or pick the place in its shortcut menu: see [the tutorial](tutorial.md#use-a-touchscreen).
 
@@ -281,7 +281,7 @@ Each switch turns on the notifications of one event. They are all off by default
 
 *Failed checks* reports a check that fails, or a manager that fails in a check, with an error that the check before it did not report.
 
-*Finished upgrades* gives the outcome of an upgrade that runs in the panel: the versions of the one package that it changed, or the count of each outcome. An upgrade that runs in Terminal shows its outcome there.
+*Finished upgrades* gives the outcome of an upgrade that runs in the panel: the versions of the one package that it changed, or the count of each outcome. An upgrade that runs in a terminal shows its outcome there.
 
 *Updates of mpm.app* announces a new version that the panel offers when no alert opens for it, once for each version. A click on the notification opens the alert. Only a bundle that reads the update feed, like a release, shows this switch.
 
@@ -380,7 +380,7 @@ $ defaults read run.mpm.app
 | *Failed checks*                                | `notifyFailedCheck`       | Boolean                                                                           | `false`       |
 | *Finished upgrades*                            | `notifyFinishedUpgrade`   | Boolean                                                                           | `false`       |
 | *Updates of mpm.app*                           | `notifyAppUpdate`         | Boolean                                                                           | `false`       |
-| *Run an upgrade*                               | `upgradeInTerminal`       | `false` in the panel, `true` in Terminal                                          | `false`       |
+| *Run an upgrade*                               | `upgradeInTerminal`       | `false` in the panel, `true` in a terminal                                        | `false`       |
 | *Cooldown policy*                              | `cooldownPolicy`          | `best-effort`, `enforce`, `off` or `configuration`                                | `best-effort` |
 | *Check for updates automatically*              | `SUEnableAutomaticChecks` | Boolean                                                                           | `true`        |
 | *Download and install updates automatically*   | `SUAutomaticallyUpdate`   | Boolean                                                                           | `false`       |

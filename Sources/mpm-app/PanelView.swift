@@ -939,7 +939,7 @@ struct UpgradeMenu: View {
             upgrade(false)
         }
         .disabled(blocked)
-        Button("Upgrade in Terminal") {
+        Button("Upgrade in a Terminal") {
             upgrade(true)
         }
         .disabled(blocked)
@@ -969,7 +969,7 @@ enum OptionClickHint {
     /// - Parameter upgradeInTerminal: Whether a plain click runs an upgrade in
     ///   Terminal, as the Settings say.
     static func line(upgradeInTerminal: Bool) -> String {
-        upgradeInTerminal ? "⌥ + Click to run in the panel" : "⌥ + Click to run in Terminal"
+        upgradeInTerminal ? "⌥ + Click to run in the panel" : "⌥ + Click to run in a terminal"
     }
 }
 

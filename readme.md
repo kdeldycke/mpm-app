@@ -20,7 +20,7 @@ A native macOS menu bar app for [Meta Package Manager](https://github.com/kdeldy
 ## Features
 
 - List the outdated packages of every manager that mpm detects in one panel, with the changed part of each version in color, and [fold](https://mpm.run/app/settings/#layout) the section of each manager.
-- [Upgrade](https://mpm.run/app/settings/#upgrades) one package, every package of one manager, or everything, in the panel or in a Terminal window.
+- [Upgrade](https://mpm.run/app/settings/#upgrades) one package, every package of one manager, or everything, in the panel or in a terminal window.
 - Apply the release-age [cooldown](https://mpm.run/cooldown/) that the configuration of mpm sets, and [choose](https://mpm.run/app/settings/#upgrades) what an upgrade does with a manager that cannot enforce it.
 - [Check](https://mpm.run/app/settings/#refresh) for outdated packages on a period from 13 minutes to a week, 7 hours by default, and again when the Mac wakes after that period.
 - [Notify](https://mpm.run/app/settings/#notifications) you of new outdated packages, failed checks, finished upgrades and updates of the app, each behind its own switch.

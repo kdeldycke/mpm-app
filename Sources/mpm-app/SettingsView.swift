@@ -389,7 +389,7 @@ struct SettingsView: View {
         Section {
             Picker(selection: $upgradeInTerminal) {
                 Text("In the panel").tag(false)
-                Text("In Terminal").tag(true)
+                Text("In a terminal").tag(true)
             } label: {
                 Text("Run an upgrade")
                 Text(
