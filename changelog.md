@@ -30,6 +30,7 @@
 - Make each row of the panel 36 points tall when a finger opens the panel, for the tap targets of the guidelines.
 - Close the panel when its gear opens the Settings, so that the panel never covers them.
 - Take an upgraded package off the list when its upgrade ends during a check, where it stayed until the next check.
+- Show errors, outcomes and versions in colors that read on a light and on a dark panel, with a black mark in the yellow triangle.
 - Say in the docs that an upgrade that replaces an app, like a cask, needs the *App Management* permission of macOS.
 
 ## [`0.4.0` (2026-12-24)](https://github.com/kdeldycke/mpm-app/compare/v0.3.2...v0.4.0)

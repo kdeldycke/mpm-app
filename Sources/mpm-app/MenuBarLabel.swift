@@ -127,11 +127,12 @@ struct MenuBarLabel: View {
 /// whatever its style: only an image that is no template keeps its colors.
 @MainActor
 enum MenuBarSymbol {
-    /// The triangle of an error, in yellow. With *Group packages by manager*
-    /// on, the panel shows the same triangle in the header of a manager that
-    /// failed.
+    /// The triangle of an error, in yellow with a black mark: the white mark
+    /// of the multicolor symbol reads at 1.5:1 at best on the yellow. With
+    /// *Group packages by manager* on, the panel shows the same triangle in
+    /// the header of a manager that failed.
     static let error = symbol(
-        "exclamationmark.triangle.fill", NSImage.SymbolConfiguration.preferringMulticolor()
+        "exclamationmark.triangle.fill", NSImage.SymbolConfiguration(paletteColors: [.black, .systemYellow])
     )
 
     /// The box of outdated packages, in the accent color that marks a new

@@ -61,7 +61,7 @@ struct ConsoleView: View {
             if !job.isRunning, !job.succeeded, let detail = job.detail {
                 Text(detail)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.readableRed)
                     .textSelection(.enabled)
             }
             DisclosureGroup(isExpanded: logExpanded) {
@@ -189,7 +189,7 @@ struct ConsoleView: View {
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(copied ? Color.green : Color.secondary)
+        .foregroundStyle(copied ? Color.readableGreen : Color.secondary)
         .touchTarget(perform: copyLog)
         .help(copied ? "Copied" : "Copy the log")
         .disabled(job.lines.isEmpty)
@@ -218,8 +218,10 @@ struct ConsoleView: View {
                     Button("Copy Command", action: copyCommand)
                 }
             if copiedCommand {
+                // The gray of the command: the tertiary gray of the prompt
+                // reads at 2:1 at best.
                 Text("  Copied")
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
         }
         .font(.caption.monospaced())
@@ -248,7 +250,7 @@ struct ConsoleView: View {
             UpgradeSpinner()
         } else {
             Circle()
-                .fill(job.succeeded ? Color.green : Color.red)
+                .fill(job.succeeded ? Color.readableGreen : Color.readableRed)
                 .frame(width: 8, height: 8)
         }
     }
@@ -313,7 +315,7 @@ struct ChangeReportView: View {
             ForEach(report.errors, id: \.self) { error in
                 Text(error)
                     .font(.caption.monospaced())
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.readableRed)
                     .textSelection(.enabled)
             }
         }
@@ -355,17 +357,17 @@ struct ChangeReportView: View {
             case "upgraded":
                 // An up arrow marks a click that installs a new version, never
                 // an outcome: see AGENTS.md.
-                (symbol, color, label) = ("checkmark.circle.fill", .green, "Upgraded")
+                (symbol, color, label) = ("checkmark.circle.fill", .readableGreen, "Upgraded")
             case "downgraded":
-                (symbol, color, label) = ("arrow.down.circle.fill", .orange, "Downgraded")
+                (symbol, color, label) = ("arrow.down.circle.fill", .readableOrange, "Downgraded")
             case "installed":
-                (symbol, color, label) = ("plus.circle.fill", .teal, "Installed")
+                (symbol, color, label) = ("plus.circle.fill", .readableTeal, "Installed")
             case "removed":
                 (symbol, color, label) = ("minus.circle.fill", .secondary, "Removed")
             case "cooldown":
-                (symbol, color, label) = ("clock.fill", .orange, "Held by the cooldown")
+                (symbol, color, label) = ("clock.fill", .readableOrange, "Held by the cooldown")
             case "still outdated":
-                (symbol, color, label) = ("exclamationmark.circle.fill", .red, "Still outdated")
+                (symbol, color, label) = ("exclamationmark.circle.fill", .readableRed, "Still outdated")
             default:
                 // An outcome a later mpm adds, shown in its own words.
                 (symbol, color, label) = ("questionmark.circle", .secondary, status)

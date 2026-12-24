@@ -251,7 +251,7 @@ struct PanelView: View {
         VStack(spacing: 6) {
             Image(systemName: "checkmark.seal")
                 .font(.largeTitle)
-                .foregroundStyle(.green)
+                .foregroundStyle(Color.readableGreen)
             Text("You're all caught up.")
                 .font(.headline)
             Text("\(snapshot.managers.count) managers checked")
@@ -536,8 +536,11 @@ struct OutdatedList: View {
     private func headerLabel(_ manager: ManagerOutdated, foldable: Bool) -> some View {
         HStack(spacing: 6) {
             if foldable, !manager.errors.isEmpty {
+                // The triangle of `MenuBarSymbol.error`: the white mark of
+                // the multicolor symbol reads at 1.5:1 at best on its yellow.
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .symbolRenderingMode(.multicolor)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.black, .yellow)
                     .help("\(manager.errors.count) error\(manager.errors.count > 1 ? "s" : "")")
             }
             // SwiftBar's header: the manager id in table mode, its name
@@ -640,7 +643,7 @@ struct OutdatedList: View {
     private func errorLine(_ error: String) -> some View {
         Text(error.trimmingCharacters(in: .whitespacesAndNewlines))
             .font(Self.monospaced)
-            .foregroundStyle(.red)
+            .foregroundStyle(Color.readableRed)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(idealWidth: PanelView.wrappingWidth, maxWidth: .infinity, alignment: .leading)
@@ -729,9 +732,13 @@ struct ColumnWidths: Equatable {
 
 extension Color {
     /// Red of the installed version's suffix. On a light background mpm's
-    /// plugin swaps `systemRed`, too pale there, for `#af0000`.
+    /// plugin swaps `systemRed`, too pale there, for `#af0000`. On a dark one
+    /// `#ff7b72` takes its place: `systemRed` reads at 3.5:1 at worst on the
+    /// tint of the update row and of a row under the pointer.
     static let versionOld = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.isDark ? .systemRed : NSColor(srgbRed: 0xAF / 255, green: 0, blue: 0, alpha: 1)
+        appearance.isDark
+            ? NSColor(srgbRed: 1, green: 0x7B / 255, blue: 0x72 / 255, alpha: 1)
+            : NSColor(srgbRed: 0xAF / 255, green: 0, blue: 0, alpha: 1)
     })
 
     /// Green of the latest version's suffix: the plugin's `#006600` on a light
@@ -741,6 +748,39 @@ extension Color {
             ? NSColor(srgbRed: 0, green: 1, blue: 0, alpha: 1)
             : NSColor(srgbRed: 0, green: 0x66 / 255, blue: 0, alpha: 1)
     })
+
+    /// Red of an error, of an upgrade that failed and of a package that stays
+    /// outdated: the red of `versionOld`. `systemRed` reads at 3.6:1 at best
+    /// on a light panel, and at 4.6:1 at worst on a dark one, where the
+    /// versions take a lighter red.
+    static let readableRed = versionOld
+
+    /// Green of an upgrade that went well: `systemGreen` reads at 2.2:1 at best
+    /// on a light panel, where the `#006600` of `versionNew` takes its place.
+    static let readableGreen = readable(
+        .systemGreen, light: NSColor(srgbRed: 0, green: 0x66 / 255, blue: 0, alpha: 1)
+    )
+
+    /// Orange of a package that went down or that the cooldown holds:
+    /// `systemOrange` reads at 2.1:1 at best on the console of a light panel,
+    /// and `#944400` at 4.5:1 or more.
+    static let readableOrange = readable(
+        .systemOrange, light: NSColor(srgbRed: 0x94 / 255, green: 0x44 / 255, blue: 0, alpha: 1)
+    )
+
+    /// Teal of an installed package: `systemTeal` reads at 1.9:1 at best on
+    /// the console of a light panel, and `#00646e` at 4.5:1 or more.
+    static let readableTeal = readable(
+        .systemTeal, light: NSColor(srgbRed: 0, green: 0x64 / 255, blue: 0x6E / 255, alpha: 1)
+    )
+
+    /// `system` in the dark appearance, where the system colors read on the
+    /// panel and on the black console, and `light` in the light one.
+    private static func readable(_ system: NSColor, light: NSColor) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.isDark ? system : light
+        })
+    }
 }
 
 extension NSAppearance {
