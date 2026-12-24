@@ -339,6 +339,10 @@ struct PanelView: View {
 
     private func showSettings() {
         SettingsWindow.present(openSettings)
+        // Like a menu after a pick, the panel closes, so it never covers the
+        // Settings. By itself, its window leaves the screen only once it is no
+        // longer the key window.
+        PanelWindowAnchor.window?.orderOut(nil)
     }
 
     private func quit() {
@@ -778,6 +782,10 @@ struct IdealSizeLayout: Layout {
 /// content: when the window is taller, it lowers the bottom edge of the window
 /// to match, and leaves the top edge in place.
 struct PanelWindowAnchor: NSViewRepresentable {
+    /// The window of the panel, which the gear of the panel closes when it
+    /// opens the Settings.
+    @MainActor static weak var window: NSWindow?
+
     func makeNSView(context: Context) -> AnchorView {
         AnchorView()
     }
@@ -813,6 +821,7 @@ struct PanelWindowAnchor: NSViewRepresentable {
             guard let window else {
                 return
             }
+            PanelWindowAnchor.window = window
             let center = NotificationCenter.default
             // Each opening makes the panel the key window.
             observers.append(center.addObserver(
