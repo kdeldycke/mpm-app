@@ -1,0 +1,123 @@
+import CoreGraphics
+import MPMKit
+import Testing
+
+/// The place of the panel under its icon, on a built-in screen with a menu bar
+/// of 45 points and an external screen above it, without a menu bar.
+struct PanelPlacementTests {
+    private static let builtIn = PanelPlacement.Screen(
+        frame: CGRect(x: 0, y: 0, width: 1736, height: 1133),
+        visibleFrame: CGRect(x: 0, y: 0, width: 1736, height: 1088),
+        hasMenuBar: true
+    )
+    private static let external = PanelPlacement.Screen(
+        frame: CGRect(x: 123, y: 1133, width: 2880, height: 1620),
+        visibleFrame: CGRect(x: 123, y: 1133, width: 2880, height: 1620),
+        hasMenuBar: false
+    )
+    private static let screens = [builtIn, external]
+
+    /// The panel where macOS put it: 216 points to the right of its icon.
+    private static let panel = CGRect(x: 583, y: 406, width: 400, height: 680)
+    /// The icon, from x 365 to 422 in the menu bar of the built-in screen.
+    private static let icon = CGRect(x: 365, y: 1088, width: 57, height: 45)
+    /// A click on the icon, 35 points from its left edge.
+    private static let click = CGPoint(x: 400, y: 1110)
+
+    /// The top of the panel: the bottom of the menu bar, less the gap.
+    private static let top = CGFloat(1088) - PanelPlacement.gap
+
+    private static func placement(
+        statusItem: CGRect?,
+        pointer: CGPoint = click,
+        clickOffset: CGFloat? = nil,
+        screens: [PanelPlacement.Screen] = screens,
+        menuBarHeight: CGFloat = 24
+    ) -> PanelPlacement.Placement? {
+        PanelPlacement.placement(
+            panel: panel,
+            statusItem: statusItem,
+            pointer: pointer,
+            clickOffset: clickOffset,
+            screens: screens,
+            menuBarHeight: menuBarHeight
+        )
+    }
+
+    @Test func statusItemThatHoldsThePointerIsRight() {
+        let placement = Self.placement(statusItem: Self.icon, clickOffset: 35)
+        #expect(placement?.anchor == .statusItem)
+        #expect(placement?.frame == CGRect(x: 365, y: Self.top - 680, width: 400, height: 680))
+    }
+
+    /// The frame of the status item went stale to the side of the icon, while
+    /// the event of the click still knows where in the icon it landed.
+    @Test func staleStatusItemBesideTheIconTakesTheClick() {
+        let stale = Self.icon.offsetBy(dx: 218, dy: 0)
+        let placement = Self.placement(statusItem: stale, clickOffset: 35)
+        #expect(placement?.anchor == .click)
+        #expect(placement?.frame.minX == 365)
+        #expect(placement?.frame.maxY == Self.top)
+    }
+
+    /// The frame of the status item went stale on the external screen: the
+    /// panel comes back to the menu bar of the built-in screen.
+    @Test func staleStatusItemOnTheOtherScreenTakesThePointer() {
+        let stale = CGRect(x: 1600, y: 2731, width: 57, height: 22)
+        let placement = Self.placement(statusItem: stale)
+        #expect(placement?.anchor == .pointer)
+        #expect(placement?.frame == CGRect(x: 400 - 28.5, y: Self.top - 680, width: 400, height: 680))
+    }
+
+    /// An offset measured from the stale frame lands outside the icon, and
+    /// tells nothing.
+    @Test func clickOffsetOutsideTheStatusItemIsIgnored() {
+        let stale = Self.icon.offsetBy(dx: 218, dy: 0)
+        let placement = Self.placement(statusItem: stale, clickOffset: 400 - stale.minX)
+        #expect(placement?.anchor == .pointer)
+    }
+
+    @Test func noStatusItemTakesThePointer() {
+        let placement = Self.placement(statusItem: nil, clickOffset: 35)
+        #expect(placement?.anchor == .pointer)
+        #expect(placement?.frame.minX == 400)
+    }
+
+    /// A pointer out of every menu bar did not open the panel with a click:
+    /// the panel keeps the place that macOS gave it.
+    @Test(arguments: [
+        CGPoint(x: 400, y: 700),
+        CGPoint(x: 400, y: 1087),
+        // The top of the external screen, which shows no menu bar.
+        CGPoint(x: 1000, y: 2750),
+        CGPoint(x: -10, y: 1110),
+    ])
+    func pointerOutOfTheMenuBarKeepsThePlaceOfMacOS(pointer: CGPoint) {
+        #expect(Self.placement(statusItem: Self.icon, pointer: pointer) == nil)
+    }
+
+    /// The pointer reaches the top edge of the screen in the menu bar.
+    @Test func pointerOnTheTopEdgeIsInTheMenuBar() {
+        let pointer = CGPoint(x: 400, y: 1133)
+        #expect(Self.placement(statusItem: Self.icon, pointer: pointer)?.anchor == .statusItem)
+    }
+
+    /// An icon near the right edge of the screen: the panel stays on it.
+    @Test func panelStaysOnTheScreen() {
+        let icon = CGRect(x: 1700, y: 1088, width: 30, height: 45)
+        let placement = Self.placement(statusItem: icon, pointer: CGPoint(x: 1710, y: 1110))
+        #expect(placement?.frame.maxX == 1736)
+    }
+
+    /// A menu bar that hides leaves the whole screen visible: its height
+    /// comes from the menu bar itself.
+    @Test func menuBarThatHidesTakesItsHeight() {
+        let screen = PanelPlacement.Screen(
+            frame: Self.builtIn.frame, visibleFrame: Self.builtIn.frame, hasMenuBar: true
+        )
+        let placement = Self.placement(
+            statusItem: Self.icon, pointer: CGPoint(x: 400, y: 1120), screens: [screen], menuBarHeight: 24
+        )
+        #expect(placement?.frame.maxY == 1133 - 24 - PanelPlacement.gap)
+    }
+}

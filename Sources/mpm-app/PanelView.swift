@@ -1,5 +1,6 @@
 import AppKit
 import MPMKit
+import os
 import SwiftUI
 
 /// The menubar panel: manager sections of outdated packages, upgrade actions,
@@ -758,8 +759,15 @@ struct IdealSizeLayout: Layout {
     }
 }
 
-/// Shrinks the window of the panel to its content, and keeps it hanging from
-/// the menu bar.
+/// Keeps the window of the panel hanging from the menu bar, under its icon,
+/// and shrinks it to its content.
+///
+/// macOS places the window of a `MenuBarExtra` from the frame of its status
+/// item, which can go stale with a second display: the panel then opens to the
+/// side of its icon, or on the other display. When a click on the icon opens
+/// the panel, this view moves the window under the icon, where
+/// `PanelPlacement` finds it, and keeps it there while the window grows and
+/// shrinks.
 ///
 /// `MenuBarExtra` grows its window to fit the content and keeps the top edge in
 /// place, but it never shrinks the window. When the content gets shorter, as
@@ -777,6 +785,136 @@ struct PanelWindowAnchor: NSViewRepresentable {
     func updateNSView(_ view: AnchorView, context: Context) {}
 
     final class AnchorView: NSView {
+        private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "mpm-app", category: "panel")
+
+        /// Distance from its place under the icon within which the window
+        /// stays where macOS put it: from a frame that is right, macOS puts it
+        /// a point or two from the edge of the icon.
+        private static let slack: CGFloat = 4
+
+        /// The most moves of the window in one opening. Past them, something
+        /// else moves the window back each time, and the window stays where
+        /// that puts it.
+        private static let maxMoves = 20
+
+        /// Where the click that opened the panel landed, which places the
+        /// window until the panel closes. Nil while the panel is closed, and
+        /// when it opened in another way than a click on its icon.
+        private var opening: (pointer: CGPoint, clickOffset: CGFloat?)?
+        private var moves = 0
+        private var observers: [NSObjectProtocol] = []
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            for observer in observers {
+                NotificationCenter.default.removeObserver(observer)
+            }
+            observers = []
+            guard let window else {
+                return
+            }
+            let center = NotificationCenter.default
+            // Each opening makes the panel the key window.
+            observers.append(center.addObserver(
+                forName: NSWindow.didBecomeKeyNotification, object: window, queue: nil
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.panelDidBecomeKey()
+                }
+            })
+            // macOS places the window again when it resizes it.
+            let placeEvents = [
+                NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification,
+            ]
+            for name in placeEvents {
+                observers.append(center.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.keepUnderIcon()
+                    }
+                })
+            }
+            observers.append(center.addObserver(
+                forName: NSWindow.didResignKeyNotification, object: window, queue: nil
+            ) { [weak self] _ in
+                // The window leaves the screen once it has resigned.
+                DispatchQueue.main.async {
+                    guard let self, self.window?.isVisible != true else {
+                        return
+                    }
+                    self.opening = nil
+                }
+            })
+        }
+
+        /// A click on the icon leaves the pointer in the menu bar: the panel
+        /// takes its place from that click, until it closes.
+        private func panelDidBecomeKey() {
+            guard let window else {
+                return
+            }
+            let pointer = NSEvent.mouseLocation
+            let offset = clickOffset()
+            if placement(of: window, pointer: pointer, clickOffset: offset) != nil {
+                opening = (pointer, offset)
+                moves = 0
+            }
+            keepUnderIcon()
+        }
+
+        private func keepUnderIcon() {
+            guard let window, window.isVisible, let opening, moves < Self.maxMoves,
+                  let placement = placement(of: window, pointer: opening.pointer, clickOffset: opening.clickOffset)
+            else {
+                return
+            }
+            let target = placement.frame
+            guard abs(window.frame.minX - target.minX) > Self.slack || abs(window.frame.maxY - target.maxY) > Self.slack
+            else {
+                return
+            }
+            moves += 1
+            Self.log.notice(
+                "Moved the panel from \(String(describing: window.frame), privacy: .public) to \(String(describing: target), privacy: .public), on the \(String(describing: placement.anchor), privacy: .public)"
+            )
+            window.setFrameTopLeftPoint(NSPoint(x: target.minX, y: target.maxY))
+        }
+
+        private func placement(of window: NSWindow, pointer: CGPoint, clickOffset: CGFloat?) -> PanelPlacement.Placement? {
+            let separateSpaces = NSScreen.screensHaveSeparateSpaces
+            let screens = NSScreen.screens.enumerated().map { index, screen in
+                // Without separate Spaces, the first screen alone shows the
+                // menu bar.
+                PanelPlacement.Screen(
+                    frame: screen.frame, visibleFrame: screen.visibleFrame, hasMenuBar: separateSpaces || index == 0
+                )
+            }
+            return PanelPlacement.placement(
+                panel: window.frame,
+                statusItem: Self.statusItemWindow?.frame,
+                pointer: pointer,
+                clickOffset: clickOffset,
+                screens: screens,
+                menuBarHeight: NSApp.mainMenu?.menuBarHeight ?? NSStatusBar.system.thickness
+            )
+        }
+
+        /// The window of the status item: AppKit gives no other way to it from
+        /// a `MenuBarExtra`.
+        private static var statusItemWindow: NSWindow? {
+            NSApp.windows.first { $0.className == "NSStatusBarWindow" }
+        }
+
+        /// Where in the status item the click that opened the panel landed.
+        private func clickOffset() -> CGFloat? {
+            guard let event = NSApp.currentEvent,
+                  event.type == .leftMouseDown || event.type == .leftMouseUp,
+                  let clicked = event.window, clicked === Self.statusItemWindow
+            else {
+                return nil
+            }
+            return event.locationInWindow.x
+        }
+
         override func setFrameSize(_ newSize: NSSize) {
             super.setFrameSize(newSize)
             // Out of the layout pass that resized this view: a window resize

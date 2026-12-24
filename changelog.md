@@ -24,6 +24,7 @@
 - Space the versions of the *About* pane evenly from their links, and put dots between its text links.
 - Name the rows of mpm in the *About* pane *mpm CLI version* and *mpm CLI binary*.
 - Bring the sidebar of the Settings back when a drag of its divider hides it, also when `0.4.0` saved it hidden.
+- Open the panel under its icon at each opening, not to the side of the icon or on the other display.
 
 ## [`0.4.0` (2026-12-24)](https://github.com/kdeldycke/mpm-app/compare/v0.3.2...v0.4.0)
 
