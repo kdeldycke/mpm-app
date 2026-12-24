@@ -3,7 +3,9 @@ import Foundation
 /// The title and the body of a notification of the app.
 ///
 /// Each event of the *Notifications* pane of the Settings has a builder here.
-/// The app posts the text only when the switch of its event is on.
+/// The app posts the text only when the switch of its event is on. The text
+/// is plain: Notification Center shows a Markdown mark, like a backtick
+/// around a name, as typed.
 public struct NotificationText: Equatable, Sendable {
     public let title: String
     public let body: String
