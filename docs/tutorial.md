@@ -272,6 +272,8 @@ A click on its row opens the update alert. The alert shows the release notes, an
 
 On a Mac with a touchscreen, a tap acts like a click. Each small control of the panel and of the Settings takes the taps in an area of at least 36 by 36 points around it, larger than its symbol. The *Touchscreen* tab of each picture draws these areas.
 
+When a finger opens the panel, each row of the panel is 36 points tall, until the panel closes. A click on the icon in the menu bar opens the panel with its rows at their usual height.
+
 A touch and hold on an upgrade opens its shortcut menu, like a right-click. The menu runs the upgrade in the panel or in a terminal, and copies its command. For a package whose row cuts the versions, it also shows the full versions. On the command line of the console, the shortcut menu copies the command.
 
 To draw the touch areas in the app, set this key:

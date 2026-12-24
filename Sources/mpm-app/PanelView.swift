@@ -903,6 +903,7 @@ struct PanelWindowAnchor: NSViewRepresentable {
                 opening = nil
                 followsStatusItem = true
             }
+            PanelInput.shared.isTouch = followsStatusItem || NSApp.currentEvent?.type == .directTouch
             keepUnderIcon()
         }
 
@@ -1163,14 +1164,20 @@ struct BandButtonStyle: ButtonStyle {
 
     private struct Band: View {
         let configuration: ButtonStyleConfiguration
+        @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets = false
         @State private var isHovered = false
 
+        /// The space above and below the label.
+        private static let padding: CGFloat = 6
+
         var body: some View {
+            // The height of a row of the list: see `PanelInput`.
+            let height = PanelInput.rowHeight(showsTouchTargets: showsTouchTargets)
             configuration.label
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: height.map { $0 - 2 * Self.padding }, alignment: .leading)
                 // The insets of the rows of the list, so the two align.
                 .padding(.horizontal, OutdatedList.margin + OutdatedList.inset)
-                .padding(.vertical, 6)
+                .padding(.vertical, Self.padding)
                 // The accent color: yellow marks the errors of a manager,
                 // and green the outcome of an upgrade.
                 .background(.tint.opacity(isHovered || configuration.isPressed ? 0.24 : 0.12))
@@ -1180,8 +1187,33 @@ struct BandButtonStyle: ButtonStyle {
     }
 }
 
+/// How the panel opened: from a click of the pointer on its icon, or in another
+/// way, like a tap of a finger. A finger gets taller rows, as a menu of macOS
+/// opened by a finger does, so each row takes taps in an area of the height of
+/// a tap target of the Human Interface Guidelines. The panel decides at each
+/// opening, from the place of the pointer: a tap leaves the pointer where it
+/// was. The rows then keep their height until the panel closes, so that no row
+/// moves under the pointer or the finger.
+@MainActor
+@Observable
+final class PanelInput {
+    static let shared = PanelInput()
+
+    /// Whether the panel opened in another way than a click of the pointer.
+    var isTouch = false
+
+    /// The smallest height of a row that takes taps, in points: the side of a
+    /// tap target, when a finger opened the panel or when the
+    /// `showsTouchTargets` user default draws the touch areas. Nil otherwise.
+    static func rowHeight(showsTouchTargets: Bool) -> CGFloat? {
+        shared.isTouch || showsTouchTargets ? TouchTarget.side : nil
+    }
+}
+
 /// A full-width row that highlights under the pointer, like a menu item. The
 /// highlight is a light tint, so the colors of a version diff stay readable.
+/// It grows to the height of a tap target when a finger opened the panel: see
+/// `PanelInput`.
 struct MenuRowButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Row(configuration: configuration)
@@ -1190,14 +1222,19 @@ struct MenuRowButtonStyle: ButtonStyle {
     private struct Row: View {
         let configuration: ButtonStyleConfiguration
         @Environment(\.isEnabled) private var isEnabled
+        @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets = false
         @State private var isHovered = false
+
+        /// The space above and below the label.
+        private static let padding: CGFloat = 2
 
         var body: some View {
             let highlighted = isEnabled && (isHovered || configuration.isPressed)
+            let height = PanelInput.rowHeight(showsTouchTargets: showsTouchTargets)
             configuration.label
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: height.map { $0 - 2 * Self.padding }, alignment: .leading)
                 .padding(.horizontal, OutdatedList.inset)
-                .padding(.vertical, 2)
+                .padding(.vertical, Self.padding)
                 .opacity(isEnabled ? 1 : 0.4)
                 .background(
                     RoundedRectangle(cornerRadius: 5)
