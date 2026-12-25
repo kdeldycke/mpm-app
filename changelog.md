@@ -32,6 +32,7 @@
 - Take an upgraded package off the list when its upgrade ends during a check, where it stayed until the next check.
 - Show errors, outcomes and versions in colors that read on a light and on a dark panel, with a black mark in the yellow triangle.
 - Say in the docs that an upgrade that replaces an app, like a cask, needs the *App Management* permission of macOS.
+- Show the dark colors of mpm in the dark picture of an upgrade in a terminal, in the tutorial, where the name of its job was black.
 
 ## [`0.4.0` (2026-12-24)](https://github.com/kdeldycke/mpm-app/compare/v0.3.2...v0.4.0)
 

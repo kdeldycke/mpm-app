@@ -6,11 +6,11 @@ Writes `docs/assets/terminal-upgrade-{light,dark}.png`, which the tutorial shows
 The app runs as `tools/desktop_screenshots_update.py` runs it, against the
 stand-in `mpm`, with `-upgradeInTerminal YES`: a click on a package row then
 opens Terminal on the `.command` script of the app, and the stand-in prints the
-transcript of a real upgrade there. The script presses the row of `ROW` with
-`AXPress`, waits for the Terminal window, then photographs that window alone
-with `screencapture -l`, at the size of its profile, on the 2x display of the
-desktop capture. The window keeps that size: a resize after the output leaves
-it empty.
+transcript of a real upgrade there. In each appearance, the script presses the
+row of `ROW` with `AXPress`, waits for the Terminal window, then photographs
+that window alone with `screencapture -l`, at the size of its profile, on the
+2x display of the desktop capture: see `capture`. The window keeps that size:
+a resize after the output leaves it empty.
 
 Terminal takes its *Basic* profile, whose colors follow the system appearance,
 where *Clear Dark*, the default that Terminal sets up, stays dark in both: see
@@ -306,9 +306,10 @@ def restart_app() -> None:
     desktop.launch_app(PREFERENCES)
 
 
-def press_row() -> str:
+def press_row(appearance: str) -> str:
     """Open the panel, and press the row of `ROW`.
 
+    :param appearance: The appearance of the press, which names the evidence.
     :return: What the press script answered.
     :raises RuntimeError: When the panel did not open.
     """
@@ -316,7 +317,7 @@ def press_row() -> str:
     width, height = desktop.display_size()
     # Evidence: the panel before the press.
     desktop.photograph(
-        desktop.DIAGNOSTICS / f"{PICTURE_STEM}-panel-screen.png",
+        desktop.DIAGNOSTICS / f"{PICTURE_STEM}-{appearance}-panel-screen.png",
         f"0,0,{width},{height}",
     )
     if bounds is None:
@@ -340,33 +341,55 @@ def brightness(path: Path, region: tuple[int, int, int, int]) -> float:
     return desktop.block_mean(path, rows, desktop.png_channels(path), region)
 
 
+def open_upgrade(lister: Path, appearance: str) -> dict:
+    """Press the row of `ROW`, then wait for the Terminal window of its upgrade.
+
+    :param lister: The program of `build_lister`.
+    :param appearance: The appearance of the press, which names the evidence.
+    :return: The number and the bounds of the new window.
+    :raises RuntimeError: When no window opens within a minute of the press.
+    """
+    before = {window["id"] for window in terminal_windows(lister)}
+    print(f"{appearance}: press: {press_row(appearance)}", flush=True)
+    deadline = time.monotonic() + 60
+    new: list[dict] = []
+    while not new:
+        if time.monotonic() > deadline:
+            msg = (
+                f"{appearance}: no Terminal window opened within a minute of the press"
+            )
+            raise RuntimeError(msg)
+        time.sleep(1.0)
+        new = [
+            window for window in terminal_windows(lister) if window["id"] not in before
+        ]
+    return new[0]
+
+
 def capture(lister: Path) -> tuple[dict[str, Path], float]:
-    """Start the upgrade in Terminal, then photograph its window in both looks.
+    """Run one upgrade in Terminal in each appearance, and photograph its window.
+
+    The `.command` script of the app asks mpm for the palette of the appearance
+    at the press. A switch of the appearance changes the background of the
+    window, not the colors that mpm asked for: the black of the light palette
+    stays black on the dark background. So each appearance takes an upgrade of
+    its own.
 
     :param lister: The program of `build_lister`.
     :return: The new frame of each appearance, and the width of the window in
         points.
     :raises RuntimeError: When a step of the capture fails.
     """
-    before = {window["id"] for window in terminal_windows(lister)}
-    print(f"press: {press_row()}", flush=True)
-    deadline = time.monotonic() + 60
-    new: list[dict] = []
-    while not new:
-        if time.monotonic() > deadline:
-            msg = "no Terminal window opened within a minute of the press"
-            raise RuntimeError(msg)
-        time.sleep(1.0)
-        new = [
-            window for window in terminal_windows(lister) if window["id"] not in before
-        ]
-    window_id = new[0]["id"]
-    points = float(new[0]["bounds"]["Width"])
-    # The stand-in prints at once: the wait lets the script reach its last line.
-    time.sleep(3.0)
     frames = {}
+    points = 0.0
     for dark, appearance in ((False, "light"), (True, "dark")):
         desktop.set_appearance(dark)
+        window = open_upgrade(lister, appearance)
+        window_id = window["id"]
+        points = float(window["bounds"]["Width"])
+        # The stand-in prints at once: the wait lets the script reach its last
+        # line.
+        time.sleep(3.0)
         width, height = desktop.display_size()
         desktop.photograph(
             desktop.DIAGNOSTICS / f"{PICTURE_STEM}-{appearance}-screen.png",
