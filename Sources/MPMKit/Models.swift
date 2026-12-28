@@ -258,8 +258,9 @@ public struct MPMConfiguration: Equatable, Sendable {
                     searchFolder = URL(fileURLWithPath: String(pattern[..<slash]), isDirectory: true)
                 }
             } else if let start = line.range(of: "Parsing /"),
-                      let end = line.range(of: " with ", options: .backwards),
-                      start.upperBound <= end.lowerBound {
+                let end = line.range(of: " with ", options: .backwards),
+                start.upperBound <= end.lowerBound
+            {
                 file = URL(fileURLWithPath: String(line[line.index(before: start.upperBound)..<end.lowerBound]))
             }
         }

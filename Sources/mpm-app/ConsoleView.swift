@@ -89,9 +89,10 @@ struct ConsoleView: View {
     /// shade is translucent, as the panel is: over a dark window, an opaque
     /// gray stays light while the panel goes dark, and the package list then
     /// looks dimmed beside it.
-    static let background = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.isDark ? .black : NSColor(white: 0, alpha: 0.05)
-    })
+    static let background = Color(
+        nsColor: NSColor(name: nil) { appearance in
+            appearance.isDark ? .black : NSColor(white: 0, alpha: 0.05)
+        })
 
     private func stop() {
         store.cancelActiveJob()

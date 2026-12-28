@@ -42,7 +42,8 @@ let SETTINGS_VIEW_PREFIX = "settings-"
 
 /// The views that a picture can draw: the panel in four states, then each pane
 /// of the Settings.
-let VIEWS = ["panel", "panel-update", "panel-upgrade-running", "panel-upgrade-done"]
+let VIEWS =
+    ["panel", "panel-update", "panel-upgrade-running", "panel-upgrade-done"]
     + SettingsPane.allCases.map { SETTINGS_VIEW_PREFIX + $0.rawValue }
 
 /// The update that the update row of the panel offers, and the version of the
@@ -319,7 +320,10 @@ func photograph(_ window: NSWindow, sidebar: NSScrollView, to output: URL) -> In
     // top.
     let frame = sidebar.convert(sidebar.bounds, to: nil)
     let columns = max(0, Int(frame.minX * scale))..<min(bitmap.pixelsWide, Int(frame.maxX * scale))
-    let rows = max(0, Int((size.height - frame.maxY) * scale))..<min(bitmap.pixelsHigh, Int((size.height - frame.minY) * scale))
+    let rows =
+        max(
+            0, Int((size.height - frame.maxY) * scale))..<min(
+            bitmap.pixelsHigh, Int((size.height - frame.minY) * scale))
     let first = bitmap.bitmapFormat.contains(.alphaFirst) ? 1 : 0
     let threshold = SATURATION * ((1 << bitmap.bitsPerSample) - 1) / 255
     var pixel = [Int](repeating: 0, count: max(4, bitmap.samplesPerPixel))

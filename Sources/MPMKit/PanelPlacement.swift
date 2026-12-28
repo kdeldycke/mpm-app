@@ -94,8 +94,8 @@ public enum PanelPlacement {
         let left: CGFloat
         let anchor: Anchor
         if let item = statusItem,
-           item.minX - tolerance <= pointer.x, pointer.x <= item.maxX + tolerance,
-           item.maxY > menuBarBottom, item.minY < screen.frame.maxY
+            item.minX - tolerance <= pointer.x, pointer.x <= item.maxX + tolerance,
+            item.maxY > menuBarBottom, item.minY < screen.frame.maxY
         {
             left = item.minX
             anchor = .statusItem
@@ -136,7 +136,7 @@ public enum PanelPlacement {
         }
         let menuBarBottom = menuBarBottom(of: screen, menuBarHeight: menuBarHeight)
         guard statusItem.maxY > menuBarBottom, statusItem.minY < screen.frame.maxY,
-              screen.frame.minX <= statusItem.midX, statusItem.midX < screen.frame.maxX
+            screen.frame.minX <= statusItem.midX, statusItem.midX < screen.frame.maxX
         else {
             return nil
         }

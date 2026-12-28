@@ -18,9 +18,10 @@ struct VersionDiffCase: Decodable, Sendable, CustomTestStringConvertible {
 }
 
 private let corpus: [VersionDiffCase] = {
-    guard let url = Bundle.module.url(forResource: "version-diff-cases", withExtension: "json", subdirectory: "Fixtures"),
-          let data = try? Data(contentsOf: url),
-          let cases = try? JSONDecoder().decode([VersionDiffCase].self, from: data)
+    guard
+        let url = Bundle.module.url(forResource: "version-diff-cases", withExtension: "json", subdirectory: "Fixtures"),
+        let data = try? Data(contentsOf: url),
+        let cases = try? JSONDecoder().decode([VersionDiffCase].self, from: data)
     else {
         return []
     }

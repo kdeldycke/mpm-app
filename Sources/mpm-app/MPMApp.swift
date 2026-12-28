@@ -135,11 +135,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Applications folder: see `LaunchAtLoginDefault`.
     private func applyLaunchAtLoginDefault() {
         let defaults = UserDefaults.standard
-        guard LaunchAtLoginDefault.shouldApply(
-            applied: defaults.bool(forKey: PrefKey.launchAtLoginDefaulted),
-            bundlePath: Bundle.main.bundlePath,
-            home: NSHomeDirectory()
-        ) else {
+        guard
+            LaunchAtLoginDefault.shouldApply(
+                applied: defaults.bool(forKey: PrefKey.launchAtLoginDefaulted),
+                bundlePath: Bundle.main.bundlePath,
+                home: NSHomeDirectory()
+            )
+        else {
             return
         }
         let service = SMAppService.mainApp

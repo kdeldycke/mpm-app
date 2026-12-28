@@ -1,6 +1,7 @@
 import AppKit
 import MPMKit
 import Observation
+
 #if canImport(Sparkle)
 import Sparkle
 #endif
@@ -122,7 +123,7 @@ final class AppUpdater {
         } else {
             UserDefaults.standard.removeObject(forKey: PrefKey.pendingUpdate)
         }
-        if case let .reminded(update) = event {
+        if case .reminded(let update) = event {
             announce(update)
         }
     }
@@ -132,7 +133,7 @@ final class AppUpdater {
     private func announce(_ update: PendingUpdate) {
         let defaults = UserDefaults.standard
         guard defaults.string(forKey: PrefKey.notifiedUpdateBuild) != update.build,
-              store.notifier.post(.appUpdate, NotificationText.appUpdate(version: update.version))
+            store.notifier.post(.appUpdate, NotificationText.appUpdate(version: update.version))
         else {
             return
         }

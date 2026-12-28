@@ -42,9 +42,9 @@ public struct PendingUpdate: Equatable, Sendable {
     /// The update that the panel offers after `event`.
     public static func offered(after event: Event) -> PendingUpdate? {
         switch event {
-        case let .found(update, automaticDownloads):
+        case .found(let update, let automaticDownloads):
             return automaticDownloads ? nil : update
-        case let .reminded(update), let .dismissed(update):
+        case .reminded(let update), .dismissed(let update):
             return update
         case .installing, .skipped, .notFound:
             return nil
@@ -79,7 +79,7 @@ public struct PendingUpdate: Equatable, Sendable {
     /// Reads the form in which the defaults hold the update.
     public init?(dictionary: [String: Any]) {
         guard let version = dictionary["version"] as? String,
-              let build = dictionary["build"] as? String
+            let build = dictionary["build"] as? String
         else {
             return nil
         }

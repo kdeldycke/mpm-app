@@ -5,7 +5,9 @@ import Testing
 /// The texts of the notifications, and the changes between two checks that
 /// they report.
 struct NotificationTextTests {
-    private static func package(_ id: String, _ installed: String? = "1.0", _ latest: String = "2.0") -> OutdatedPackage {
+    private static func package(
+        _ id: String, _ installed: String? = "1.0", _ latest: String = "2.0"
+    ) -> OutdatedPackage {
         OutdatedPackage(id: id, name: nil, installedVersion: installed, latestVersion: latest)
     }
 
@@ -93,10 +95,13 @@ struct NotificationTextTests {
     }
 
     @Test func onePackageShowsItsVersions() {
-        let manager = ManagerOutdated(id: "brew", name: "Homebrew Formulae", packages: [Self.package("curl")], errors: [])
-        #expect(NotificationText.newOutdated([manager]) == NotificationText(
-            title: "1 new outdated package", body: "curl 1.0 → 2.0"
-        ))
+        let manager = ManagerOutdated(
+            id: "brew", name: "Homebrew Formulae", packages: [Self.package("curl")], errors: [])
+        #expect(
+            NotificationText.newOutdated([manager])
+                == NotificationText(
+                    title: "1 new outdated package", body: "curl 1.0 → 2.0"
+                ))
     }
 
     @Test func onePackageWithoutInstalledVersion() {
@@ -113,7 +118,8 @@ struct NotificationTextTests {
         (["curl", "git", "jq", "tree", "wget"], "curl, git, jq and 2 more"),
     ])
     func packagesListTheirNames(ids: [String], body: String) {
-        let manager = ManagerOutdated(id: "brew", name: "Homebrew Formulae", packages: ids.map { Self.package($0) }, errors: [])
+        let manager = ManagerOutdated(
+            id: "brew", name: "Homebrew Formulae", packages: ids.map { Self.package($0) }, errors: [])
         let text = NotificationText.newOutdated([manager])
         #expect(text?.title == "\(ids.count) new outdated packages")
         #expect(text?.body == body)
@@ -121,9 +127,11 @@ struct NotificationTextTests {
 
     @Test func oneFailingManagerQuotesItsFirstError() {
         let failing = ManagerOutdated(id: "npm", name: "npm", packages: [], errors: ["timeout", "second"])
-        #expect(NotificationText.failedManagers([Self.brew, failing]) == NotificationText(
-            title: "A check failed", body: "npm: timeout"
-        ))
+        #expect(
+            NotificationText.failedManagers([Self.brew, failing])
+                == NotificationText(
+                    title: "A check failed", body: "npm: timeout"
+                ))
         #expect(NotificationText.failedManagers([Self.brew]) == nil)
     }
 
@@ -151,9 +159,10 @@ struct NotificationTextTests {
 
     @Test func upgradeOfOnePackage() {
         let report = Self.report([("npm", "typescript", "5.9.2", "5.9.3", "upgraded")])
-        #expect(NotificationText.finishedUpgrade(
-            title: "Upgrade typescript", succeeded: true, detail: nil, report: report
-        ) == NotificationText(title: "Upgrade typescript", body: "typescript 5.9.2 → 5.9.3: upgraded"))
+        #expect(
+            NotificationText.finishedUpgrade(
+                title: "Upgrade typescript", succeeded: true, detail: nil, report: report
+            ) == NotificationText(title: "Upgrade typescript", body: "typescript 5.9.2 → 5.9.3: upgraded"))
     }
 
     @Test func upgradeCountsItsOutcomes() {
@@ -164,28 +173,32 @@ struct NotificationTextTests {
             ("uvx", "pycowsay", "0.0.0.1", "0.0.0.2", "a later word"),
             ("brew", "wget", "1.0", "2.0", "cooldown"),
         ])
-        #expect(NotificationText.finishedUpgrade(
-            title: "Upgrade everything", succeeded: true, detail: nil, report: report
-        ).body == "2 upgraded, 1 cooldown, 1 still outdated, 1 a later word")
+        #expect(
+            NotificationText.finishedUpgrade(
+                title: "Upgrade everything", succeeded: true, detail: nil, report: report
+            ).body == "2 upgraded, 1 cooldown, 1 still outdated, 1 a later word")
     }
 
     @Test func upgradeThatChangedNothing() {
         let report = Self.report([])
-        #expect(NotificationText.finishedUpgrade(
-            title: "Upgrade all npm packages", succeeded: true, detail: nil, report: report
-        ).body == "No package changed.")
+        #expect(
+            NotificationText.finishedUpgrade(
+                title: "Upgrade all npm packages", succeeded: true, detail: nil, report: report
+            ).body == "No package changed.")
     }
 
     @Test func upgradeWithoutReport() {
-        #expect(NotificationText.finishedUpgrade(
-            title: "Upgrade everything", succeeded: true, detail: nil, report: nil
-        ).body == "The upgrade ended.")
+        #expect(
+            NotificationText.finishedUpgrade(
+                title: "Upgrade everything", succeeded: true, detail: nil, report: nil
+            ).body == "The upgrade ended.")
     }
 
     @Test func failedUpgradeGivesItsReason() {
-        #expect(NotificationText.finishedUpgrade(
-            title: "Upgrade typescript", succeeded: false, detail: "mpm exited with code 1.", report: nil
-        ) == NotificationText(title: "Upgrade typescript", body: "Failed: mpm exited with code 1."))
+        #expect(
+            NotificationText.finishedUpgrade(
+                title: "Upgrade typescript", succeeded: false, detail: "mpm exited with code 1.", report: nil
+            ) == NotificationText(title: "Upgrade typescript", body: "Failed: mpm exited with code 1."))
     }
 
     @Test func appUpdateNamesItsVersion() {

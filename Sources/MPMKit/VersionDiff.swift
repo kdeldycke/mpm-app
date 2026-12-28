@@ -31,7 +31,8 @@ public enum VersionDiff {
         while common < old.count, common < new.count, old[common] == new[common] {
             common += 1
         }
-        let divergesMidToken = (common < old.count && isAlphanumeric(old[common]))
+        let divergesMidToken =
+            (common < old.count && isAlphanumeric(old[common]))
             || (common < new.count && isAlphanumeric(new[common]))
         if common == 0 || common >= max(old.count, new.count) || !divergesMidToken {
             return common

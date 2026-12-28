@@ -6,17 +6,18 @@ private let update = PendingUpdate(version: "0.3.3", build: "121")
 /// The panel offers an update from the check that finds it, until the user acts
 /// on it.
 struct PendingUpdateTests {
-    @Test(arguments: [
-        (PendingUpdate.Event.found(update, automaticDownloads: false), update),
-        // Sparkle downloads the update, and installs it when the app quits.
-        (.found(update, automaticDownloads: true), nil),
-        (.reminded(update), update),
-        // Remind Me Later keeps the offer.
-        (.dismissed(update), update),
-        (.installing, nil),
-        (.skipped, nil),
-        (.notFound, nil),
-    ] as [(PendingUpdate.Event, PendingUpdate?)])
+    @Test(
+        arguments: [
+            (PendingUpdate.Event.found(update, automaticDownloads: false), update),
+            // Sparkle downloads the update, and installs it when the app quits.
+            (.found(update, automaticDownloads: true), nil),
+            (.reminded(update), update),
+            // Remind Me Later keeps the offer.
+            (.dismissed(update), update),
+            (.installing, nil),
+            (.skipped, nil),
+            (.notFound, nil),
+        ] as [(PendingUpdate.Event, PendingUpdate?)])
     func offers(event: PendingUpdate.Event, expected: PendingUpdate?) {
         #expect(PendingUpdate.offered(after: event) == expected)
     }

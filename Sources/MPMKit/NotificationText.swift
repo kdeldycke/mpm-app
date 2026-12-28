@@ -34,7 +34,8 @@ public struct NotificationText: Equatable, Sendable {
         guard let first = packages.first else {
             return nil
         }
-        let title = packages.count == 1
+        let title =
+            packages.count == 1
             ? "1 new outdated package"
             : "\(packages.count) new outdated packages"
         guard packages.count > 1 else {

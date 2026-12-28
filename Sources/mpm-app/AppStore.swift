@@ -304,33 +304,33 @@ final class AppStore {
         // the exit line shows: such a profile then also closes the window of
         // a failed upgrade, as the last line says.
         let script = """
-        #!/bin/zsh
-        rm -f -- "$0"
-        rmdir -- "${0:h}" 2>/dev/null
-        clear
-        trap \(Self.shellQuoted(removeMarker)) EXIT HUP INT TERM
-        export CLICK_EXTRA_THEME="${CLICK_EXTRA_THEME:-auto}" CLITHEME="${CLITHEME:-\(appearance)}"
-        print -r -- \(Self.shellQuoted(ShellPrompt.line(MPMService.displayCommand(arguments))))
-        \(command)
-        exit_code=$?
-        \(removeMarker)
-        print
-        # The glyphs and colors of the outcome that mpm prints for each of its
-        # operations: the `OK_GLYPH` and `KO_GLYPH` of click-extra, in the
-        # green and red of the `success` and `error` slots of its palettes.
-        # Keep them in step, so this line reads like the output of mpm.
-        if (( exit_code == 0 )); then
-          print -P -- "%F{green}✓%f mpm exited with code 0."
-        else
-          print -P -- "%F{red}✘%f mpm exited with code $exit_code."
-        fi
-        print -P -- '%F{8}If the output looks wrong, copy it into a bug report: \(Self.bugReportURL)%f'
-        print
-        print -P -- '%B⏎ Press any key to close this window.%b'
-        read -sk1
-        exit 0
+            #!/bin/zsh
+            rm -f -- "$0"
+            rmdir -- "${0:h}" 2>/dev/null
+            clear
+            trap \(Self.shellQuoted(removeMarker)) EXIT HUP INT TERM
+            export CLICK_EXTRA_THEME="${CLICK_EXTRA_THEME:-auto}" CLITHEME="${CLITHEME:-\(appearance)}"
+            print -r -- \(Self.shellQuoted(ShellPrompt.line(MPMService.displayCommand(arguments))))
+            \(command)
+            exit_code=$?
+            \(removeMarker)
+            print
+            # The glyphs and colors of the outcome that mpm prints for each of its
+            # operations: the `OK_GLYPH` and `KO_GLYPH` of click-extra, in the
+            # green and red of the `success` and `error` slots of its palettes.
+            # Keep them in step, so this line reads like the output of mpm.
+            if (( exit_code == 0 )); then
+              print -P -- "%F{green}✓%f mpm exited with code 0."
+            else
+              print -P -- "%F{red}✘%f mpm exited with code $exit_code."
+            fi
+            print -P -- '%F{8}If the output looks wrong, copy it into a bug report: \(Self.bugReportURL)%f'
+            print
+            print -P -- '%B⏎ Press any key to close this window.%b'
+            read -sk1
+            exit 0
 
-        """
+            """
         // Terminal shows the name of the script in its title: a folder of its
         // own keeps that name the same for each upgrade.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mpm-upgrade-\(id)")
@@ -524,7 +524,8 @@ final class AppStore {
     // MARK: Snapshot persistence.
 
     private static var cacheURL: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        let base =
+            FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         // Not `Application Support/mpm`: that is the configuration folder of the
         // mpm CLI, which reads every `*.json` file in it as configuration.

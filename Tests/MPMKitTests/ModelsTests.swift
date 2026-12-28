@@ -184,17 +184,17 @@ struct MPMServiceCommandTests {
 
     @Test func changeReportDecoding() throws {
         let payload = """
-        {
-          "npm": {"id": "npm", "name": "Node npm", "errors": [], "packages": [
-            {"id": "typescript", "name": "typescript", "from_version": "5.9.2",
-             "to_version": "5.9.3", "status": "upgraded", "released": null, "eligible": null}
-          ]},
-          "brew": {"id": "brew", "name": "Homebrew Formulae", "errors": ["Error: git is locked"], "packages": [
-            {"id": "git", "name": null, "from_version": "2.51.2", "to_version": "2.52.0",
-             "status": "cooldown", "released": "2026-12-05T10:00:00Z", "eligible": "2026-12-12T10:00:00Z"}
-          ]}
-        }
-        """
+            {
+              "npm": {"id": "npm", "name": "Node npm", "errors": [], "packages": [
+                {"id": "typescript", "name": "typescript", "from_version": "5.9.2",
+                 "to_version": "5.9.3", "status": "upgraded", "released": null, "eligible": null}
+              ]},
+              "brew": {"id": "brew", "name": "Homebrew Formulae", "errors": ["Error: git is locked"], "packages": [
+                {"id": "git", "name": null, "from_version": "2.51.2", "to_version": "2.52.0",
+                 "status": "cooldown", "released": "2026-12-05T10:00:00Z", "eligible": "2026-12-12T10:00:00Z"}
+              ]}
+            }
+            """
         let report = try #require(ChangeReport.decode(Data(payload.utf8)))
         // Managers sort by ID, so brew comes first.
         #expect(report.changes.map(\.id) == ["brew/git", "npm/typescript"])
@@ -208,18 +208,20 @@ struct MPMServiceCommandTests {
 
     @Test func configurationFileFromTheDebugLog() {
         let folder = "/Users/alice/Library/Application Support/mpm"
-        let found = MPMConfiguration.parse(debugLog: """
-        debug: Load configuration matching \(folder)/{*.toml,*.yaml,pyproject.toml}
-        debug: Found candidate: \(folder)/config.toml
-        debug: Parsing \(folder)/config.toml with TOML
-        """)
+        let found = MPMConfiguration.parse(
+            debugLog: """
+                debug: Load configuration matching \(folder)/{*.toml,*.yaml,pyproject.toml}
+                debug: Found candidate: \(folder)/config.toml
+                debug: Parsing \(folder)/config.toml with TOML
+                """)
         #expect(found.file == URL(fileURLWithPath: "\(folder)/config.toml"))
         #expect(found.searchFolder == URL(fileURLWithPath: folder, isDirectory: true))
 
-        let missing = MPMConfiguration.parse(debugLog: """
-        debug: Load configuration matching \(folder)/{*.toml,*.yaml,pyproject.toml}
-        debug: No configuration file found.
-        """)
+        let missing = MPMConfiguration.parse(
+            debugLog: """
+                debug: Load configuration matching \(folder)/{*.toml,*.yaml,pyproject.toml}
+                debug: No configuration file found.
+                """)
         #expect(missing.file == nil)
         #expect(missing.searchFolder == URL(fileURLWithPath: folder, isDirectory: true))
     }

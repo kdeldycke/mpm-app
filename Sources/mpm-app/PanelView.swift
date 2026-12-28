@@ -1,7 +1,7 @@
 import AppKit
 import MPMKit
-import os
 import SwiftUI
+import os
 
 /// The menubar panel: manager sections of outdated packages, upgrade actions,
 /// inline console, and footer status.
@@ -142,7 +142,8 @@ struct PanelView: View {
     private func appUpdateRow(_ update: PendingUpdate) -> some View {
         let package = updatePackage(update)
         let versions = VersionPair(package)
-        let line = listColumns.map { versions.alignedLine(name: package.displayName, columns: $0) }
+        let line =
+            listColumns.map { versions.alignedLine(name: package.displayName, columns: $0) }
             ?? versions.line(name: package.displayName)
         return Button {
             updater?.checkForUpdates()
@@ -154,7 +155,9 @@ struct PanelView: View {
         }
         .buttonStyle(BandButtonStyle())
         .font(tableRendering ? OutdatedList.monospaced : .body)
-        .help([versions.tooltip, "Self-update mpm.app to its latest version"].compactMap { $0 }.joined(separator: "\n"))
+        .help(
+            [versions.tooltip, "Self-update mpm.app to its latest version"].compactMap { $0 }.joined(separator: "\n")
+        )
         // The name that tools/sparkle_update.py presses.
         .accessibilityLabel("Update mpm.app")
     }
@@ -171,7 +174,8 @@ struct PanelView: View {
         if store.binaryPath == nil {
             messageBox(
                 "Vendored mpm binary not found.",
-                detail: "Run tools/vendor_mpm.py, or point the \(MPMBinary.overrideVariable) environment variable at an mpm binary."
+                detail:
+                    "Run tools/vendor_mpm.py, or point the \(MPMBinary.overrideVariable) environment variable at an mpm binary."
             )
         } else if let snapshot = store.snapshot {
             if snapshot.totalOutdated == 0, snapshot.totalErrors == 0 {
@@ -182,14 +186,16 @@ struct PanelView: View {
                 // collapses to nothing between the header and the footer.
                 IdealSizeLayout(minWidth: Self.minimumWidth, maxHeight: Self.maxListHeight) {
                     ScrollView {
-                        OutdatedList(snapshot: snapshot, search: search, extra: updater?.pendingUpdate.map(updatePackage))
-                            .padding(.horizontal, OutdatedList.margin)
-                            .padding(.vertical, OutdatedList.spacing)
-                            .onGeometryChange(for: CGFloat.self) { proxy in
-                                proxy.size.width
-                            } action: { width in
-                                rowsWidth = width
-                            }
+                        OutdatedList(
+                            snapshot: snapshot, search: search, extra: updater?.pendingUpdate.map(updatePackage)
+                        )
+                        .padding(.horizontal, OutdatedList.margin)
+                        .padding(.vertical, OutdatedList.spacing)
+                        .onGeometryChange(for: CGFloat.self) { proxy in
+                            proxy.size.width
+                        } action: { width in
+                            rowsWidth = width
+                        }
                     }
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.size.width
@@ -568,7 +574,8 @@ struct OutdatedList: View {
         _ package: OutdatedPackage, manager: ManagerOutdated, columns: ColumnWidths?
     ) -> some View {
         let versions = VersionPair(package)
-        let line = columns.map { versions.alignedLine(name: package.displayName, columns: $0) }
+        let line =
+            columns.map { versions.alignedLine(name: package.displayName, columns: $0) }
             ?? versions.line(name: package.displayName)
         let command = store.commandLine(
             MPMService.upgradeOneArguments(managerID: manager.id, packageID: package.id)
@@ -735,19 +742,21 @@ extension Color {
     /// plugin swaps `systemRed`, too pale there, for `#af0000`. On a dark one
     /// `#ff7b72` takes its place: `systemRed` reads at 3.5:1 at worst on the
     /// tint of the update row and of a row under the pointer.
-    static let versionOld = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.isDark
-            ? NSColor(srgbRed: 1, green: 0x7B / 255, blue: 0x72 / 255, alpha: 1)
-            : NSColor(srgbRed: 0xAF / 255, green: 0, blue: 0, alpha: 1)
-    })
+    static let versionOld = Color(
+        nsColor: NSColor(name: nil) { appearance in
+            appearance.isDark
+                ? NSColor(srgbRed: 1, green: 0x7B / 255, blue: 0x72 / 255, alpha: 1)
+                : NSColor(srgbRed: 0xAF / 255, green: 0, blue: 0, alpha: 1)
+        })
 
     /// Green of the latest version's suffix: the plugin's `#006600` on a light
     /// background and `#00ff00` on a dark one.
-    static let versionNew = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.isDark
-            ? NSColor(srgbRed: 0, green: 1, blue: 0, alpha: 1)
-            : NSColor(srgbRed: 0, green: 0x66 / 255, blue: 0, alpha: 1)
-    })
+    static let versionNew = Color(
+        nsColor: NSColor(name: nil) { appearance in
+            appearance.isDark
+                ? NSColor(srgbRed: 0, green: 1, blue: 0, alpha: 1)
+                : NSColor(srgbRed: 0, green: 0x66 / 255, blue: 0, alpha: 1)
+        })
 
     /// Red of an error, of an upgrade that failed and of a package that stays
     /// outdated: the red of `versionOld`. `systemRed` reads at 3.6:1 at best
@@ -777,9 +786,10 @@ extension Color {
     /// `system` in the dark appearance, where the system colors read on the
     /// panel and on the black console, and `light` in the light one.
     private static func readable(_ system: NSColor, light: NSColor) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            appearance.isDark ? system : light
-        })
+        Color(
+            nsColor: NSColor(name: nil) { appearance in
+                appearance.isDark ? system : light
+            })
     }
 }
 
@@ -789,7 +799,6 @@ extension NSAppearance {
         bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
     }
 }
-
 
 /// Sizes its only child to the child's ideal size, widened to `minWidth` and
 /// capped at `maxHeight`, whatever size the parent proposes. Its minimum,
@@ -856,10 +865,10 @@ struct PanelWindowAnchor: NSViewRepresentable {
         // One window for each display that shows the icon.
         for statusBarWindow in NSApp.windows where statusBarWindow.className == AnchorView.statusItemWindowClass {
             guard statusBarWindow.responds(to: statusItem),
-                  let item = statusBarWindow.perform(statusItem)?.takeUnretainedValue() as? NSObject,
-                  item.responds(to: session),
-                  let open = item.perform(session)?.takeUnretainedValue() as? NSObject,
-                  open.responds(to: cancel)
+                let item = statusBarWindow.perform(statusItem)?.takeUnretainedValue() as? NSObject,
+                item.responds(to: session),
+                let open = item.perform(session)?.takeUnretainedValue() as? NSObject,
+                open.responds(to: cancel)
             else {
                 continue
             }
@@ -910,48 +919,52 @@ struct PanelWindowAnchor: NSViewRepresentable {
             PanelWindowAnchor.window = window
             let center = NotificationCenter.default
             // Each opening makes the panel the key window.
-            observers.append(center.addObserver(
-                forName: NSWindow.didBecomeKeyNotification, object: window, queue: nil
-            ) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.panelDidBecomeKey()
-                }
-            })
+            observers.append(
+                center.addObserver(
+                    forName: NSWindow.didBecomeKeyNotification, object: window, queue: nil
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.panelDidBecomeKey()
+                    }
+                })
             // macOS places the window again when it resizes it.
             let placeEvents = [
                 NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification,
             ]
             for name in placeEvents {
-                observers.append(center.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in
-                    MainActor.assumeIsolated {
-                        self?.keepUnderIcon()
-                    }
-                })
+                observers.append(
+                    center.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in
+                        MainActor.assumeIsolated {
+                            self?.keepUnderIcon()
+                        }
+                    })
             }
             // After a tap of a finger, the frame of the status item settles
             // under the icon once the panel is open.
             for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
-                observers.append(center.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
-                    guard (note.object as? NSWindow)?.className == Self.statusItemWindowClass else {
-                        return
-                    }
-                    MainActor.assumeIsolated {
-                        self?.keepUnderIcon()
+                observers.append(
+                    center.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
+                        guard (note.object as? NSWindow)?.className == Self.statusItemWindowClass else {
+                            return
+                        }
+                        MainActor.assumeIsolated {
+                            self?.keepUnderIcon()
+                        }
+                    })
+            }
+            observers.append(
+                center.addObserver(
+                    forName: NSWindow.didResignKeyNotification, object: window, queue: nil
+                ) { [weak self] _ in
+                    // The window leaves the screen once it has resigned.
+                    DispatchQueue.main.async {
+                        guard let self, self.window?.isVisible != true else {
+                            return
+                        }
+                        self.opening = nil
+                        self.followsStatusItem = false
                     }
                 })
-            }
-            observers.append(center.addObserver(
-                forName: NSWindow.didResignKeyNotification, object: window, queue: nil
-            ) { [weak self] _ in
-                // The window leaves the screen once it has resigned.
-                DispatchQueue.main.async {
-                    guard let self, self.window?.isVisible != true else {
-                        return
-                    }
-                    self.opening = nil
-                    self.followsStatusItem = false
-                }
-            })
         }
 
         /// A click on the icon leaves the pointer in the menu bar: the panel
@@ -1005,7 +1018,9 @@ struct PanelWindowAnchor: NSViewRepresentable {
             )
         }
 
-        private func placement(of window: NSWindow, pointer: CGPoint, clickOffset: CGFloat?) -> PanelPlacement.Placement? {
+        private func placement(
+            of window: NSWindow, pointer: CGPoint, clickOffset: CGFloat?
+        ) -> PanelPlacement.Placement? {
             PanelPlacement.placement(
                 panel: window.frame,
                 statusItem: Self.statusItemWindow?.frame,
@@ -1043,8 +1058,8 @@ struct PanelWindowAnchor: NSViewRepresentable {
         /// Where in the status item the click that opened the panel landed.
         private func clickOffset() -> CGFloat? {
             guard let event = NSApp.currentEvent,
-                  event.type == .leftMouseDown || event.type == .leftMouseUp,
-                  let clicked = event.window, clicked === Self.statusItemWindow
+                event.type == .leftMouseDown || event.type == .leftMouseUp,
+                let clicked = event.window, clicked === Self.statusItemWindow
             else {
                 return nil
             }

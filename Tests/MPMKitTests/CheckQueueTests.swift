@@ -38,7 +38,7 @@ private struct Bench {
             if checks.request() {
                 start()
             }
-        case let .upgrade(package):
+        case .upgrade(let package):
             outdated.remove(package)
             if checks.requestAfterUpgrade() {
                 start()

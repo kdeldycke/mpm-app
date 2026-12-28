@@ -25,16 +25,17 @@ struct RefreshIntervalTests {
         #expect(RefreshInterval.minimumHours == RefreshInterval.presets.min())
     }
 
-    @Test(arguments: [
-        // Nothing stored.
-        (0, 7),
-        (-3, 7),
-        // Shorter than the shortest preset, as written with `defaults`.
-        (0.1, 13.0 / 60),
-        (13.0 / 60, 13.0 / 60),
-        // A value of the stepper of `0.4.0`.
-        (12, 12),
-    ] as [(Double, Double)])
+    @Test(
+        arguments: [
+            // Nothing stored.
+            (0, 7),
+            (-3, 7),
+            // Shorter than the shortest preset, as written with `defaults`.
+            (0.1, 13.0 / 60),
+            (13.0 / 60, 13.0 / 60),
+            // A value of the stepper of `0.4.0`.
+            (12, 12),
+        ] as [(Double, Double)])
     func hours(stored: Double, expected: Double) {
         #expect(RefreshInterval.hours(stored: stored) == expected)
     }
@@ -51,15 +52,16 @@ struct RefreshIntervalTests {
         #expect(choices == choices.sorted())
     }
 
-    @Test(arguments: [
-        (13.0 / 60, "13 minutes"),
-        (1, "1 hour"),
-        (7, "7 hours"),
-        (36, "36 hours"),
-        (48, "2 days"),
-        (72, "3 days"),
-        (168, "1 week"),
-    ] as [(Double, String)])
+    @Test(
+        arguments: [
+            (13.0 / 60, "13 minutes"),
+            (1, "1 hour"),
+            (7, "7 hours"),
+            (36, "36 hours"),
+            (48, "2 days"),
+            (72, "3 days"),
+            (168, "1 week"),
+        ] as [(Double, String)])
     func label(hours: Double, expected: String) {
         #expect(RefreshInterval.label(hours: hours) == expected)
     }

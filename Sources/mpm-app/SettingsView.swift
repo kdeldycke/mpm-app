@@ -529,7 +529,9 @@ struct SettingsView: View {
                 }
                 Toggle(isOn: $menuBarColor) {
                     Text("Show the states that need attention in color")
-                    Text("The box takes the accent color when packages are outdated, and the triangle of an error turns yellow.")
+                    Text(
+                        "The box takes the accent color when packages are outdated, and the triangle of an error turns yellow."
+                    )
                 }
             }
             Section("System") {
@@ -583,7 +585,8 @@ struct SettingsView: View {
                 )
             }
             if store.notifier.isDenied,
-               notifyNewOutdated || notifyFailedCheck || notifyFinishedUpgrade || notifyAppUpdate {
+                notifyNewOutdated || notifyFailedCheck || notifyFinishedUpgrade || notifyAppUpdate
+            {
                 LabeledContent {
                     if let url = store.notifier.settingsURL {
                         Button("Open System Settings") {

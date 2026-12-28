@@ -11,7 +11,8 @@ public enum MPMBinary {
     /// runs on Apple silicon only, so it bundles no other architecture.
     public static func locate(fileManager: FileManager = .default) -> URL? {
         if let override = ProcessInfo.processInfo.environment[overrideVariable],
-           !override.isEmpty {
+            !override.isEmpty
+        {
             let url = URL(fileURLWithPath: override)
             if fileManager.isExecutableFile(atPath: url.path) {
                 return url
@@ -19,7 +20,8 @@ public enum MPMBinary {
         }
 
         if let bundled = Bundle.main.url(forResource: "mpm-arm64", withExtension: "bin"),
-           fileManager.isExecutableFile(atPath: bundled.path) {
+            fileManager.isExecutableFile(atPath: bundled.path)
+        {
             return bundled
         }
 

@@ -149,11 +149,16 @@ struct PanelPlacementTests {
         CGRect(x: 1800, y: 1088, width: 57, height: 45),
     ])
     func panelStaysOffAStatusItemOutOfItsMenuBar(statusItem: CGRect) {
-        let screens = [Self.builtIn, PanelPlacement.Screen(
-            frame: Self.external.frame, visibleFrame: Self.external.visibleFrame.insetBy(dx: 0, dy: 15), hasMenuBar: true
-        )]
-        #expect(PanelPlacement.underStatusItem(
-            panel: Self.panel, statusItem: statusItem, screens: screens, menuBarHeight: 24
-        ) == nil)
+        let screens = [
+            Self.builtIn,
+            PanelPlacement.Screen(
+                frame: Self.external.frame, visibleFrame: Self.external.visibleFrame.insetBy(dx: 0, dy: 15),
+                hasMenuBar: true
+            ),
+        ]
+        #expect(
+            PanelPlacement.underStatusItem(
+                panel: Self.panel, statusItem: statusItem, screens: screens, menuBarHeight: 24
+            ) == nil)
     }
 }
