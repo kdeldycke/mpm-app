@@ -1,4 +1,5 @@
 import AppKit
+import ColorSync
 import MPMKit
 import ServiceManagement
 import SwiftUI
@@ -19,6 +20,11 @@ import SwiftUI
 /// window. mpm becomes an accessory app again once the Settings are closed
 /// and another app is active: an active app that becomes an accessory app
 /// makes macOS activate the last regular app, with the same move.
+///
+/// Over an app in full screen, mpm stays an accessory app: on macOS 27.3, the
+/// activation of a regular app whose Settings are open on a desktop Space moves
+/// the screen there. The Settings open over the app, with no Dock icon and no
+/// menus of mpm, and mpm gives the focus back to the app once they close.
 ///
 /// Settings that the user closed open fresh: at their ideal size, in the
 /// middle of the screen under the pointer, on their first pane or the pane
@@ -63,7 +69,16 @@ enum SettingsWindow {
         // Settings left open on another Space come to the current Space. Without
         // this, the activation moves the screen to the Space of the window.
         window?.collectionBehavior.insert(.moveToActiveSpace)
-        becomeRegular()
+        observe()
+        if let screen, showsFullScreenSpace(screen) {
+            NSApp.setActivationPolicy(.accessory)
+            // Open Settings come to this Space before mpm becomes active.
+            if wasOpen {
+                window?.orderFrontRegardless()
+            }
+        } else {
+            NSApp.setActivationPolicy(.regular)
+        }
         NSApp.activate()
         openSettings()
         // The action creates the window on its way out, so the window is there
@@ -102,13 +117,32 @@ enum SettingsWindow {
         window.identifier?.rawValue == identifier || window.title.hasSuffix("Settings")
     }
 
+    /// Whether `screen` shows the Space of an app in full screen. AppKit has no
+    /// public way to tell, so this asks the window server through a private part
+    /// of CoreGraphics, and answers no where macOS lacks it.
+    private static func showsFullScreenSpace(_ screen: NSScreen) -> Bool {
+        typealias MainConnection = @convention(c) () -> UInt32
+        typealias CopySpaces = @convention(c) (UInt32) -> Unmanaged<CFArray>?
+        // `RTLD_DEFAULT`: the images that the app has loaded.
+        let loaded = UnsafeMutableRawPointer(bitPattern: -2)
+        guard let mainConnection = dlsym(loaded, "CGSMainConnectionID"),
+            let copySpaces = dlsym(loaded, "CGSCopyManagedDisplaySpaces"),
+            let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+            let uuid = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue(),
+            let display = CFUUIDCreateString(nil, uuid) as String?
+        else {
+            return false
+        }
+        let connection = unsafeBitCast(mainConnection, to: MainConnection.self)()
+        let spaces = unsafeBitCast(copySpaces, to: CopySpaces.self)(connection)?.takeRetainedValue()
+        return FullScreenSpace.isShown(on: display, in: spaces as? [[String: Any]] ?? [])
+    }
+
     /// Watch for the close of the Settings and for the activation of another
     /// app, from the first opening of the Settings.
     private static var observers: [NSObjectProtocol] = []
 
-    /// Makes mpm a regular app while the Settings are open: see `SettingsWindow`.
-    private static func becomeRegular() {
-        NSApp.setActivationPolicy(.regular)
+    private static func observe() {
         guard observers.isEmpty else {
             return
         }
@@ -121,7 +155,7 @@ enum SettingsWindow {
                     }
                     // Once the window has left the screen.
                     DispatchQueue.main.async {
-                        becomeAccessoryIfDone()
+                        settingsDidClose()
                     }
                 }
             },
@@ -131,6 +165,21 @@ enum SettingsWindow {
                 }
             },
         ]
+    }
+
+    /// Gives the focus back to the app whose menu bar shows, when the Settings
+    /// of an accessory mpm close: an active accessory app has no menu bar, and
+    /// no window left to take the keys. A regular mpm waits for another app: see
+    /// `becomeAccessoryIfDone`.
+    private static func settingsDidClose() {
+        guard window?.isVisible != true, NSApp.activationPolicy() == .accessory else {
+            becomeAccessoryIfDone()
+            return
+        }
+        if NSApp.isActive, let app = NSWorkspace.shared.menuBarOwningApplication {
+            NSApp.yieldActivation(to: app)
+            app.activate(from: .current, options: [])
+        }
     }
 
     /// Makes mpm an accessory app again once the Settings are closed, and not
