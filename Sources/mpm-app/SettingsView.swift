@@ -11,6 +11,15 @@ import SwiftUI
 /// was in. The app activates itself first, then lifts the window once SwiftUI
 /// has created it.
 ///
+/// While the Settings are open, mpm is a regular app, with a Dock icon and its
+/// menus in the menu bar. An accessory app has no menu bar: the menu bar keeps
+/// the menus of the last regular app, and a click on it makes that app active.
+/// On macOS 27.3, a click on the icon of mpm does the same. That app then
+/// brings a window to the front, and the screen moves to the Space of that
+/// window. mpm becomes an accessory app again once the Settings are closed
+/// and another app is active: an active app that becomes an accessory app
+/// makes macOS activate the last regular app, with the same move.
+///
 /// Settings that the user closed open fresh: at their ideal size, in the
 /// middle of the screen under the pointer, on their first pane or the pane
 /// that the caller asks for, scrolled to the top, with the sidebar at its
@@ -54,6 +63,7 @@ enum SettingsWindow {
         // Settings left open on another Space come to the current Space. Without
         // this, the activation moves the screen to the Space of the window.
         window?.collectionBehavior.insert(.moveToActiveSpace)
+        becomeRegular()
         NSApp.activate()
         openSettings()
         // The action creates the window on its way out, so the window is there
@@ -85,8 +95,49 @@ enum SettingsWindow {
     }
 
     private static var window: NSWindow? {
-        NSApp.windows.first { window in
-            window.identifier?.rawValue == identifier || window.title.hasSuffix("Settings")
+        NSApp.windows.first(where: isSettings)
+    }
+
+    private static func isSettings(_ window: NSWindow) -> Bool {
+        window.identifier?.rawValue == identifier || window.title.hasSuffix("Settings")
+    }
+
+    /// Watch for the close of the Settings and for the activation of another
+    /// app, from the first opening of the Settings.
+    private static var observers: [NSObjectProtocol] = []
+
+    /// Makes mpm a regular app while the Settings are open: see `SettingsWindow`.
+    private static func becomeRegular() {
+        NSApp.setActivationPolicy(.regular)
+        guard observers.isEmpty else {
+            return
+        }
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: nil) { note in
+                MainActor.assumeIsolated {
+                    guard let closing = note.object as? NSWindow, isSettings(closing) else {
+                        return
+                    }
+                    // Once the window has left the screen.
+                    DispatchQueue.main.async {
+                        becomeAccessoryIfDone()
+                    }
+                }
+            },
+            center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { _ in
+                MainActor.assumeIsolated {
+                    becomeAccessoryIfDone()
+                }
+            },
+        ]
+    }
+
+    /// Makes mpm an accessory app again once the Settings are closed, and not
+    /// opened again since, and another app is active: see `SettingsWindow`.
+    private static func becomeAccessoryIfDone() {
+        if window?.isVisible != true, !NSApp.isActive {
+            NSApp.setActivationPolicy(.accessory)
         }
     }
 
