@@ -118,6 +118,9 @@ struct MPMApp: App {
         // size of the view, once `SettingsWindow` makes it resizable.
         .defaultSize(SettingsView.idealSize)
         .windowResizability(.contentMinSize)
+        .commands {
+            AboutCommand()
+        }
     }
 }
 

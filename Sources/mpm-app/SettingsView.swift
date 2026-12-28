@@ -155,6 +155,22 @@ enum SettingsWindow {
     }
 }
 
+/// Opens the *About* pane of the Settings from *About mpm* in the app menu,
+/// which shows while mpm is a regular app: see `SettingsWindow`. The standard
+/// About panel of macOS would show the version and the copyright of the app a
+/// second time.
+struct AboutCommand: Commands {
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About mpm") {
+                SettingsWindow.present(openSettings, pane: .about)
+            }
+        }
+    }
+}
+
 /// The identity of the Settings view, which grows at each fresh open of the
 /// window: SwiftUI then builds the view anew, on its first pane and scrolled to
 /// the top.
