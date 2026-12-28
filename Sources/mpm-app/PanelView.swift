@@ -356,7 +356,7 @@ struct PanelView: View {
         // Like a menu after a pick, the panel closes, so it never covers the
         // Settings. By itself, its window leaves the screen only once it is no
         // longer the key window.
-        PanelWindowAnchor.window?.orderOut(nil)
+        PanelWindowAnchor.close()
     }
 
     private func quit() {
@@ -840,6 +840,34 @@ struct PanelWindowAnchor: NSViewRepresentable {
     /// opens the Settings.
     @MainActor static weak var window: NSWindow?
 
+    /// Closes the panel the way a click on its icon does, so that the next
+    /// click on the icon opens it again.
+    ///
+    /// On macOS 27, the panel shows while its status item holds an expanded
+    /// interface session, a private part of AppKit. A window that only leaves
+    /// the screen keeps the session open: the next click on the icon then ends
+    /// the session and shows nothing, and the panel opens at the second click.
+    /// Where AppKit has no such session, as below macOS 27, the window only
+    /// leaves the screen.
+    @MainActor static func close() {
+        let statusItem = NSSelectorFromString("statusItem")
+        let session = NSSelectorFromString("expandedInterfaceSession")
+        let cancel = NSSelectorFromString("cancel")
+        // One window for each display that shows the icon.
+        for statusBarWindow in NSApp.windows where statusBarWindow.className == AnchorView.statusItemWindowClass {
+            guard statusBarWindow.responds(to: statusItem),
+                  let item = statusBarWindow.perform(statusItem)?.takeUnretainedValue() as? NSObject,
+                  item.responds(to: session),
+                  let open = item.perform(session)?.takeUnretainedValue() as? NSObject,
+                  open.responds(to: cancel)
+            else {
+                continue
+            }
+            _ = open.perform(cancel)
+        }
+        window?.orderOut(nil)
+    }
+
     func makeNSView(context: Context) -> AnchorView {
         AnchorView()
     }
@@ -1004,7 +1032,7 @@ struct PanelWindowAnchor: NSViewRepresentable {
         }
 
         /// The class of the window of the status item.
-        private static let statusItemWindowClass = "NSStatusBarWindow"
+        fileprivate static let statusItemWindowClass = "NSStatusBarWindow"
 
         /// The window of the status item: AppKit gives no other way to it from
         /// a `MenuBarExtra`.
