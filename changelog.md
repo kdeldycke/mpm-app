@@ -31,6 +31,7 @@
 - Close the panel when its gear opens the Settings, so that the panel never covers them.
 - Take an upgraded package off the list when its upgrade ends during a check, where it stayed until the next check.
 - Show errors, outcomes and versions in colors that read on a light and on a dark panel, with a black mark in the yellow triangle.
+- Open the Settings on the current Space, in place of moving the screen to the Space where they stayed open.
 - Say in the docs that an upgrade that replaces an app, like a cask, needs the *App Management* permission of macOS.
 - Show the dark colors of mpm in the dark picture of an upgrade in a terminal, in the tutorial, where the name of its job was black.
 

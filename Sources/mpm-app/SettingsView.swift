@@ -51,6 +51,9 @@ enum SettingsWindow {
         } else if let pane {
             NotificationCenter.default.post(name: showPaneNotification, object: pane)
         }
+        // Settings left open on another Space come to the current Space. Without
+        // this, the activation moves the screen to the Space of the window.
+        window?.collectionBehavior.insert(.moveToActiveSpace)
         NSApp.activate()
         openSettings()
         // The action creates the window on its way out, so the window is there
@@ -59,6 +62,7 @@ enum SettingsWindow {
             guard let window else {
                 return
             }
+            window.collectionBehavior.insert(.moveToActiveSpace)
             // SwiftUI creates the window without the resizable style, whatever
             // the `windowResizability` of the scene allows.
             window.styleMask.insert(.resizable)
