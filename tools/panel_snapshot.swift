@@ -21,7 +21,7 @@
 //
 // One picture per process: the window, the store and its refresh are built
 // once, and the footer of the panel is re-dated before the draw (see
-// FOOTER_AGE).
+// footerAge).
 //
 // Off screen, AppKit draws no glass: on macOS 26 the sidebar of the Settings
 // comes out as a blank pane, without its rows. With SNAPSHOT_ON_SCREEN set to
@@ -31,34 +31,34 @@
 // a privacy prompt instead.
 //
 // Arguments: <output PNG> <light|dark> <view> [-prefKey value ...], where the
-// view is one of VIEWS.
+// view is one of views.
 
 import AppKit
 import SwiftUI
 
 /// The start of the name of a view that draws a pane of the Settings: the raw
 /// value of the pane follows it.
-let SETTINGS_VIEW_PREFIX = "settings-"
+let settingsViewPrefix = "settings-"
 
 /// The views that a picture can draw: the panel in four states, then each pane
 /// of the Settings.
-let VIEWS =
+let views =
     ["panel", "panel-update", "panel-upgrade-running", "panel-upgrade-done"]
-    + SettingsPane.allCases.map { SETTINGS_VIEW_PREFIX + $0.rawValue }
+    + SettingsPane.allCases.map { settingsViewPrefix + $0.rawValue }
 
 /// The update that the update row of the panel offers, and the version of the
 /// app it replaces.
 ///
 /// Fixed versions, so that the picture changes with the row and not with each
 /// release of the app.
-let OFFERED_UPDATE = PendingUpdate(version: "1.0.0", build: "1")
-let INSTALLED_VERSION = "0.9.2"
+let offeredUpdate = PendingUpdate(version: "1.0.0", build: "1")
+let installedVersion = "0.9.2"
 
 /// The manager and the package that the pictures of an upgrade upgrade: the
 /// outdated fixture lists the package, and the recorded report of the stand-in
 /// `mpm` names it.
-let UPGRADED_MANAGER = "npm"
-let UPGRADED_PACKAGE = "typescript"
+let upgradedManager = "npm"
+let upgradedPackage = "typescript"
 
 /// Seconds the last check is made to look old before the panel is drawn.
 ///
@@ -66,14 +66,14 @@ let UPGRADED_PACKAGE = "typescript"
 /// the nearest minute, so 75 seconds reads `1 minute ago` and keeps reading it
 /// for any draw that lands under 14 seconds later. At the age a fresh decode
 /// carries, the reading flips between `now` and `1 second ago` from run to run.
-let FOOTER_AGE: TimeInterval = 75
+let footerAge: TimeInterval = 75
 
 /// Width of the Settings, in points: the ideal width of `SettingsView`, which
 /// its window opens at.
-let SETTINGS_WIDTH = SettingsView.idealSize.width
+let settingsWidth = SettingsView.idealSize.width
 
 /// Whether to photograph the Settings on screen: see the top of this file.
-let ON_SCREEN = ProcessInfo.processInfo.environment["SNAPSHOT_ON_SCREEN"] == "1"
+let photographOnScreen = ProcessInfo.processInfo.environment["SNAPSHOT_ON_SCREEN"] == "1"
 
 /// Smallest number of saturated pixels in the sidebar of a photograph whose
 /// rows were drawn.
@@ -81,11 +81,11 @@ let ON_SCREEN = ProcessInfo.processInfo.environment["SNAPSHOT_ON_SCREEN"] == "1"
 /// In the photographs of a macOS 26 runner, the indigo and the blue tiles give
 /// about 1200 such pixels each, and the selected row about 12000 more, in the
 /// accent color. A sidebar drawn without its rows is gray glass, with none.
-let SIDEBAR_SATURATED_PIXELS = 1000
+let sidebarSaturatedPixels = 1000
 
 /// Gap between the brightest and the darkest channel of a saturated pixel,
 /// out of 255. The brown tile is under it, the gray one far under it.
-let SATURATION = 80
+let saturation = 80
 
 /// A window that draws its controls like the key window.
 ///
@@ -184,7 +184,7 @@ func hostSettings(store: AppStore, pane: SettingsPane, in window: NSWindow) -> N
     let hosting = controller.view
     hosting.appearance = window.appearance
     window.contentView = hosting
-    window.setContentSize(NSSize(width: SETTINGS_WIDTH, height: SettingsView.idealSize.height))
+    window.setContentSize(NSSize(width: settingsWidth, height: SettingsView.idealSize.height))
     // The view reads the configuration and the managers of mpm as it appears.
     let loaded = runLoop(for: 60) {
         store.mpmConfiguration != nil && !store.managersInventory.isEmpty
@@ -215,8 +215,8 @@ func hostSettings(store: AppStore, pane: SettingsPane, in window: NSWindow) -> N
             break
         }
         height = needed
-        window.setContentSize(NSSize(width: SETTINGS_WIDTH, height: height))
-        hosting.frame = NSRect(x: 0, y: 0, width: SETTINGS_WIDTH, height: height)
+        window.setContentSize(NSSize(width: settingsWidth, height: height))
+        hosting.frame = NSRect(x: 0, y: 0, width: settingsWidth, height: height)
     }
     hosting.layoutSubtreeIfNeeded()
     RunLoop.main.run(until: Date().addingTimeInterval(0.5))
@@ -325,7 +325,7 @@ func photograph(_ window: NSWindow, sidebar: NSScrollView, to output: URL) -> In
             0, Int((size.height - frame.maxY) * scale))..<min(
             bitmap.pixelsHigh, Int((size.height - frame.minY) * scale))
     let first = bitmap.bitmapFormat.contains(.alphaFirst) ? 1 : 0
-    let threshold = SATURATION * ((1 << bitmap.bitsPerSample) - 1) / 255
+    let threshold = saturation * ((1 << bitmap.bitsPerSample) - 1) / 255
     var pixel = [Int](repeating: 0, count: max(4, bitmap.samplesPerPixel))
     var saturated = 0
     for y in rows {
@@ -338,14 +338,14 @@ func photograph(_ window: NSWindow, sidebar: NSScrollView, to output: URL) -> In
         }
     }
     print("sidebar: \(saturated) saturated pixels")
-    guard saturated >= SIDEBAR_SATURATED_PIXELS else {
-        print("the sidebar drew no rows: \(saturated) saturated pixels, under \(SIDEBAR_SATURATED_PIXELS)")
+    guard saturated >= sidebarSaturatedPixels else {
+        print("the sidebar drew no rows: \(saturated) saturated pixels, under \(sidebarSaturatedPixels)")
         return 1
     }
     return 0
 }
 
-/// Upgrades UPGRADED_PACKAGE from the panel, then waits until the upgrade runs,
+/// Upgrades upgradedPackage from the panel, then waits until the upgrade runs,
 /// or until it ended and the check that follows it ended too.
 ///
 /// - Parameters:
@@ -354,10 +354,10 @@ func photograph(_ window: NSWindow, sidebar: NSScrollView, to output: URL) -> In
 ///     first then, so the stand-in answers at once.
 @MainActor
 func upgrade(store: AppStore, gate: String, finished: Bool) -> Bool {
-    guard let manager = store.snapshot?.managers.first(where: { $0.id == UPGRADED_MANAGER }),
-        let package = manager.packages.first(where: { $0.id == UPGRADED_PACKAGE })
+    guard let manager = store.snapshot?.managers.first(where: { $0.id == upgradedManager }),
+        let package = manager.packages.first(where: { $0.id == upgradedPackage })
     else {
-        print("the snapshot lists no \(UPGRADED_PACKAGE) of \(UPGRADED_MANAGER)")
+        print("the snapshot lists no \(upgradedPackage) of \(upgradedManager)")
         return false
     }
     if finished {
@@ -370,7 +370,7 @@ func upgrade(store: AppStore, gate: String, finished: Bool) -> Bool {
     // The check after the upgrade ends with a snapshot that lists the package
     // no more.
     return runLoop(for: 90) {
-        let listed = store.snapshot?.managers.contains { $0.packages.contains { $0.id == UPGRADED_PACKAGE } }
+        let listed = store.snapshot?.managers.contains { $0.packages.contains { $0.id == upgradedPackage } }
         return store.activeJob?.isRunning == false && !store.isRefreshing && listed == false
     }
 }
@@ -380,14 +380,14 @@ func render() -> Int32 {
     let arguments = CommandLine.arguments
     let appearances: [String: NSAppearance.Name] = ["light": .aqua, "dark": .darkAqua]
     guard arguments.count >= 4, let appearanceName = appearances[arguments[2]],
-        VIEWS.contains(arguments[3])
+        views.contains(arguments[3])
     else {
-        print("usage: panel-snapshot <output PNG> <light|dark> <\(VIEWS.joined(separator: "|"))> [-prefKey value ...]")
+        print("usage: panel-snapshot <output PNG> <light|dark> <\(views.joined(separator: "|"))> [-prefKey value ...]")
         return 2
     }
     let view = arguments[3]
     let output = URL(fileURLWithPath: arguments[1])
-    let onScreen = ON_SCREEN && view.hasPrefix(SETTINGS_VIEW_PREFIX)
+    let onScreen = photographOnScreen && view.hasPrefix(settingsViewPrefix)
 
     let app = NSApplication.shared
     // An app that may not show windows cannot put the Settings on screen.
@@ -427,8 +427,8 @@ func render() -> Int32 {
         defer: false
     )
     window.appearance = NSAppearance(named: appearanceName)
-    if view.hasPrefix(SETTINGS_VIEW_PREFIX) {
-        guard let pane = SettingsPane(rawValue: String(view.dropFirst(SETTINGS_VIEW_PREFIX.count))),
+    if view.hasPrefix(settingsViewPrefix) {
+        guard let pane = SettingsPane(rawValue: String(view.dropFirst(settingsViewPrefix.count))),
             let controller = hostSettings(store: store, pane: pane, in: window)
         else {
             return 1
@@ -447,7 +447,7 @@ func render() -> Int32 {
     var updater: AppUpdater?
     if view == "panel-update" {
         updater = AppUpdater(store: store)
-        updater?.showPendingUpdateWithoutSparkle(OFFERED_UPDATE, installedVersion: INSTALLED_VERSION)
+        updater?.showPendingUpdateWithoutSparkle(offeredUpdate, installedVersion: installedVersion)
     }
     let gate = ProcessInfo.processInfo.environment["FAKE_MPM_GATE"] ?? ""
     if view.hasPrefix("panel-upgrade-") {
@@ -460,7 +460,7 @@ func render() -> Int32 {
             return 1
         }
     }
-    store.pinSnapshotDate(Date().addingTimeInterval(-FOOTER_AGE))
+    store.pinSnapshotDate(Date().addingTimeInterval(-footerAge))
     let controller = hostPanel(store: store, updater: updater, in: window)
     let status = writePNG(of: controller.view, to: output)
     // Lets a stand-in that still waits answer and exit.
