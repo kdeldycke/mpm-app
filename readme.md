@@ -1,6 +1,10 @@
-<div align="center">
+<p align="center">
+  <img src="https://raw.githubusercontent.com/kdeldycke/mpm-app/main/docs/assets/app-icon.svg" width="128" alt="">
+</p>
 
-<img src="https://raw.githubusercontent.com/kdeldycke/mpm-app/main/docs/assets/app-icon.svg" width="128" alt="">
+<!-- docs-include-start -->
+
+<div align="center">
 
 # mpm.app
 

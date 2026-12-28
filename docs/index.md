@@ -2,8 +2,11 @@
 hide-toc: true
 ---
 
+% Start after the app icon of the readme: the sidebar already shows it.
+
 ```{include} ../readme.md
 :relative-docs: docs/
+:start-after: <!-- docs-include-start -->
 ```
 
 ```{toctree}
