@@ -900,9 +900,9 @@ struct PanelWindowAnchor: NSViewRepresentable {
         /// window until the panel closes. Nil while the panel is closed, and
         /// when it opened in another way than a click on its icon.
         private var opening: (pointer: CGPoint, clickOffset: CGFloat?)?
-        /// Whether the panel opened in another way than a click on its icon,
-        /// like a tap of a finger: the window then follows the frame of the
-        /// status item until the panel closes.
+        /// Whether the panel opened in another way than a click on its icon:
+        /// the window then follows the frame of the status item until the panel
+        /// closes.
         private var followsStatusItem = false
         private var moves = 0
         private var observers: [NSObjectProtocol] = []
@@ -939,8 +939,8 @@ struct PanelWindowAnchor: NSViewRepresentable {
                         }
                     })
             }
-            // After a tap of a finger, the frame of the status item settles
-            // under the icon once the panel is open.
+            // The frame of the status item can settle under the icon once the
+            // panel is open.
             for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
                 observers.append(
                     center.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
@@ -985,7 +985,31 @@ struct PanelWindowAnchor: NSViewRepresentable {
                 followsStatusItem = true
             }
             PanelInput.shared.isTouch = followsStatusItem || NSApp.currentEvent?.type == .directTouch
+            logOpening(pointer: pointer)
             keepUnderIcon()
+        }
+
+        /// Records how the panel opened, so that a log tells a tap of a finger
+        /// from a click: the pointer, the current event, and the time since the
+        /// last event of each kind in the login session.
+        private func logOpening(pointer: CGPoint) {
+            // By raw value: the gesture and the direct touch have no case in
+            // `CGEventType`.
+            let kinds: [(String, UInt32)] = [
+                ("mouseMoved", 5), ("leftMouseDown", 1), ("leftMouseUp", 2), ("gesture", 29), ("directTouch", 37),
+            ]
+            let since = kinds.compactMap { name, rawValue in
+                CGEventType(rawValue: rawValue).map { type in
+                    let seconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: type)
+                    return "\(name) \(String(format: "%.2f", seconds)) s"
+                }
+            }
+            let opening = """
+                touch \(PanelInput.shared.isTouch), from the status item \(followsStatusItem), \
+                pointer \(NSStringFromPoint(pointer)), since \(since.joined(separator: ", ")), \
+                event \(String(describing: NSApp.currentEvent))
+                """
+            Self.log.notice("Opened the panel: \(opening, privacy: .public)")
         }
 
         private func keepUnderIcon() {
@@ -1274,9 +1298,11 @@ struct BandButtonStyle: ButtonStyle {
 /// way, like a tap of a finger. A finger gets taller rows, as a menu of macOS
 /// opened by a finger does, so each row takes taps in an area of the height of
 /// a tap target of the Human Interface Guidelines. The panel decides at each
-/// opening, from the place of the pointer: a tap leaves the pointer where it
-/// was. The rows then keep their height until the panel closes, so that no row
-/// moves under the pointer or the finger.
+/// opening, from the place of the pointer and from the current event. On macOS
+/// 27.3, a tap of a finger moves the pointer onto the icon, as a click does, and
+/// this decision takes it for one: each opening logs what might tell them apart.
+/// The rows keep their height until the panel closes, so that no row moves
+/// under the pointer or the finger.
 @MainActor
 @Observable
 final class PanelInput {
