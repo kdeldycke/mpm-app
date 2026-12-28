@@ -373,7 +373,8 @@ def capture(lister: Path) -> tuple[dict[str, Path], float]:
     at the press. A switch of the appearance changes the background of the
     window, not the colors that mpm asked for: the black of the light palette
     stays black on the dark background. So each appearance takes an upgrade of
-    its own.
+    its own, from a fresh app: `AXPress` toggles the panel, so it would close,
+    not open, a panel that the app still counts as open after the upgrade before.
 
     :param lister: The program of `build_lister`.
     :return: The new frame of each appearance, and the width of the window in
@@ -384,6 +385,7 @@ def capture(lister: Path) -> tuple[dict[str, Path], float]:
     points = 0.0
     for dark, appearance in ((False, "light"), (True, "dark")):
         desktop.set_appearance(dark)
+        restart_app()
         window = open_upgrade(lister, appearance)
         window_id = window["id"]
         points = float(window["bounds"]["Width"])
@@ -423,7 +425,6 @@ def main() -> int:
                 ["defaults", "write", "com.apple.Terminal", key, "-int", str(version)],
                 check=True,
             )
-        restart_app()
         with tempfile.TemporaryDirectory(prefix="mpm-terminal-") as name:
             lister = build_lister(Path(name))
             with desktop.display_helper().virtual_display():

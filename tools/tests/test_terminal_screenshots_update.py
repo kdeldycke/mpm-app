@@ -46,10 +46,11 @@ def test_restart_app_quits_each_copy_that_it_waits_for(
 def test_capture_runs_one_upgrade_in_each_appearance(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Press the row after each switch of the appearance, then photograph its window.
+    """Press the row of a fresh app in each appearance, then photograph its window.
 
     mpm prints in the palette of the appearance at the press. A window that
-    printed in the light appearance shows black text on the dark background.
+    printed in the light appearance shows black text on the dark background. A
+    press on the app of the appearance before can find no panel to open.
     """
     events: list[tuple[str, object]] = []
     windows: list[dict] = []
@@ -73,6 +74,10 @@ def test_capture_runs_one_upgrade_in_each_appearance(
     monkeypatch.setattr("desktop_screenshots_update.DIAGNOSTICS", tmp_path)
     monkeypatch.setattr("terminal_screenshots_update.press_row", press)
     monkeypatch.setattr(
+        "terminal_screenshots_update.restart_app",
+        lambda: events.append(("restart", None)),
+    )
+    monkeypatch.setattr(
         "terminal_screenshots_update.terminal_windows", lambda _: list(windows)
     )
     monkeypatch.setattr(
@@ -85,8 +90,10 @@ def test_capture_runs_one_upgrade_in_each_appearance(
     frames, points = capture(tmp_path / "lister")
     assert events == [
         ("appearance", False),
+        ("restart", None),
         ("press", "light"),
         ("appearance", True),
+        ("restart", None),
         ("press", "dark"),
     ]
     assert shots == ["-l1", "-l2"]
