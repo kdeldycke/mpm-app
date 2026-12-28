@@ -15,6 +15,15 @@ $ swift run mpm-app --status
 
 The suite uses Swift Testing. No test runs mpm or a package manager: the tests read the JSON output of mpm from `Tests/MPMKitTests/Fixtures/`. The Command Line Tools ship `Testing.framework` outside the folders that SwiftPM searches, so `Package.swift` adds these folders to the build. `swift test` runs the whole suite with the Command Line Tools (checked with Swift `6.4.2`), and CI runs it with the full Xcode toolchain.
 
+`swift format`, which the toolchain ships, formats and lints the Swift code in the style of `.swift-format`:
+
+```shell-session
+$ swift format --in-place --recursive --parallel .
+$ swift format lint --strict --recursive --parallel .
+```
+
+CI runs both with Swift `6.4.4`. The `lint-swift` job of the *Lint* workflow checks the style, and the `format-swift` job of the *Autofix* workflow opens a pull request that applies it.
+
 The Command Line Tools lack the `SwiftUIMacros` plugin. Under the macOS 27 SDK, SwiftUI's `@State` needs it, and the build fails with `plugin for module 'SwiftUIMacros' not found`. Build against the macOS 26 SDK that the Command Line Tools also ship, and set the same variable for `swift run`, `swift test` and `tools/package.sh`:
 
 ```shell-session

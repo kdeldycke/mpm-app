@@ -33,3 +33,21 @@ jobs:
       REPOMATIC_NOTIFICATIONS_PAT: ${{ secrets.REPOMATIC_NOTIFICATIONS_PAT }}
       REPOMATIC_PAT: ${{ secrets.REPOMATIC_PAT }}
       VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+
+  # Everything below is owned by this repository: `repomatic init` rewrites only the jobs above.
+  lint-swift:
+    name: 🐦 Lint Swift
+    runs-on: ubuntu-26.04
+    # Swift `6.4.4`, as `docs/contributing.md` names. No sync job reads an image tag: bump it by
+    # hand, with the one of `format-swift` in `autofix.yaml`.
+    container: swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
+    timeout-minutes: 15
+    # The workflow grants nothing, so the job grants the read access that its checkout uses.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint Swift
+        run: swift format lint --strict --recursive --parallel .

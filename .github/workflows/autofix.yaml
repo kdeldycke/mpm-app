@@ -27,3 +27,39 @@ jobs:
       REPOMATIC_NOTIFICATIONS_PAT: ${{ secrets.REPOMATIC_NOTIFICATIONS_PAT }}
       REPOMATIC_PAT: ${{ secrets.REPOMATIC_PAT }}
       VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+
+  # Everything below is owned by this repository: `repomatic init` rewrites only the job above.
+  format-swift:
+    name: 🔧 Format Swift
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: ${{ github.workflow }}-format-swift-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      # The supply-chain cooldown of the other workflows, as in `tests.yaml`.
+      UV_EXCLUDE_NEWER: "1 week"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+      # The image of `lint-swift` in `lint.yaml`, so what this job writes passes that job. It runs
+      # with `docker run`, as `pr-sync` needs the `git` and the `gh` of the runner. No sync job
+      # reads an image tag: bump both by hand.
+      - name: Format Swift
+        run: >
+          docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp
+          --volume "$PWD:/repo" --workdir /repo
+          swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
+          swift format --in-place --recursive --parallel .
+      - name: Sync pull request
+        env:
+          GH_TOKEN: ${{ secrets.REPOMATIC_PAT || github.token }}
+        run: >
+          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0'
+          pr-sync --template-file .github/pr-templates/format-swift.md
+          --add-path '*.swift'
