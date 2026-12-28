@@ -245,6 +245,43 @@ private struct PaneTitle: ToolbarContent {
     }
 }
 
+/// Gives the window of the Settings the unified toolbar style, which puts
+/// `PaneTitle` in the row of the traffic lights. The Settings scene opens its
+/// window in the preference style of a window of tabs, which puts the toolbar
+/// under the title bar: on macOS 27.3, the two take 88 points, with the
+/// traffic lights 44 points down, where the unified style takes 52 points.
+/// `windowToolbarStyle(_:)` on the scene leaves the preference style in place.
+///
+/// The view sets the style as it moves into the window. SwiftUI keeps the
+/// style through a change of pane and a resize.
+private struct UnifiedToolbar: NSViewRepresentable {
+    func makeNSView(context: Context) -> StyleView {
+        StyleView()
+    }
+
+    func updateNSView(_ nsView: StyleView, context: Context) {}
+
+    final class StyleView: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.toolbarStyle = .unified
+        }
+    }
+}
+
+/// Ends the form of a pane under the toolbar on macOS 26, where the toolbar
+/// has no background of its own: with the soft edge of the system, the rows
+/// that scroll under the toolbar stay readable through the title of the pane.
+private struct HardScrollEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content.scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            content
+        }
+    }
+}
+
 /// Hides the title of the window, which `PaneTitle` replaces. The window
 /// keeps the title for the Window menu and for Mission Control. Below macOS
 /// 15, `SettingsWindow` hides it.
@@ -333,11 +370,13 @@ struct SettingsView: View {
                 sections(of: pane)
             }
             .formStyle(.grouped)
+            .modifier(HardScrollEdge())
             .navigationTitle(pane.title)
             .toolbar {
                 PaneTitle(title: pane.title)
             }
             .modifier(HiddenWindowTitle())
+            .background(UnifiedToolbar())
         }
         // Like System Settings, the window has no button to show a hidden
         // sidebar. `SidebarLock` keeps a drag of the divider from hiding it:
