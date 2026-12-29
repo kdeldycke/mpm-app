@@ -1279,7 +1279,7 @@ struct BandButtonStyle: ButtonStyle {
 
         var body: some View {
             // The height of a row of the list: see `PanelInput`.
-            let height = PanelInput.rowHeight(showsTouchTargets: showsTouchTargets)
+            let height = PanelInput.shared.rowHeight(showsTouchTargets: showsTouchTargets)
             configuration.label
                 .frame(maxWidth: .infinity, minHeight: height.map { $0 - 2 * Self.padding }, alignment: .leading)
                 // The insets of the rows of the list, so the two align.
@@ -1314,8 +1314,11 @@ final class PanelInput {
     /// The smallest height of a row that takes taps, in points: the side of a
     /// tap target, when a finger opened the panel or when the
     /// `showsTouchTargets` user default draws the touch areas. Nil otherwise.
-    static func rowHeight(showsTouchTargets: Bool) -> CGFloat? {
-        shared.isTouch || showsTouchTargets ? TouchTarget.side : nil
+    ///
+    /// The panel sets `isTouch` once it is on screen, so a row reads this in
+    /// its body: the change then draws the row again, at the new height.
+    func rowHeight(showsTouchTargets: Bool) -> CGFloat? {
+        isTouch || showsTouchTargets ? TouchTarget.side : nil
     }
 }
 
@@ -1339,7 +1342,7 @@ struct MenuRowButtonStyle: ButtonStyle {
 
         var body: some View {
             let highlighted = isEnabled && (isHovered || configuration.isPressed)
-            let height = PanelInput.rowHeight(showsTouchTargets: showsTouchTargets)
+            let height = PanelInput.shared.rowHeight(showsTouchTargets: showsTouchTargets)
             configuration.label
                 .frame(maxWidth: .infinity, minHeight: height.map { $0 - 2 * Self.padding }, alignment: .leading)
                 .padding(.horizontal, OutdatedList.inset)
