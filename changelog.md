@@ -32,6 +32,7 @@
 - Take an upgraded package off the list when its upgrade ends during a check, where it stayed until the next check.
 - Show errors, outcomes and versions in colors that read on a light and on a dark panel, with a black mark in the yellow triangle.
 - Open the Settings on the current Space, in place of moving the screen to the Space where they stayed open.
+- Keep the Settings over an app in full screen, instead of moving the screen to a desktop Space.
 - Show the Dock icon and the menus of mpm while its Settings are open, so that a click on the menu bar keeps them in front.
 - Say in the docs that an upgrade that replaces an app, like a cask, needs the *App Management* permission of macOS.
 - Show the dark colors of mpm in the dark picture of an upgrade in a terminal, in the tutorial, where the name of its job was black.

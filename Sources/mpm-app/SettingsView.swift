@@ -68,24 +68,33 @@ enum SettingsWindow {
         }
         // Settings left open on another Space come to the current Space. Without
         // this, the activation moves the screen to the Space of the window.
+        let fullScreen = screen.map { showsFullScreenSpace($0) } ?? false
         window?.collectionBehavior.insert(.moveToActiveSpace)
         observe()
-        if let screen, showsFullScreenSpace(screen) {
+        if fullScreen {
             NSApp.setActivationPolicy(.accessory)
-            // Open Settings come to this Space before mpm becomes active.
+            window?.collectionBehavior.remove(.fullScreenNone)
+            window?.collectionBehavior.insert(.fullScreenAuxiliary)
+            // Do not activate mpm here: it would leave the full-screen Space.
             if wasOpen {
                 window?.orderFrontRegardless()
             }
         } else {
             NSApp.setActivationPolicy(.regular)
+            NSApp.activate()
         }
-        NSApp.activate()
         openSettings()
         // The action creates the window on its way out, so the window is there
         // on the next turn of the run loop.
         DispatchQueue.main.async {
             guard let window else {
                 return
+            }
+            if fullScreen {
+                // SwiftUI marks Settings as fullScreenNone. Replace that flag so
+                // the window can stay over a full-screen app.
+                window.collectionBehavior.remove(.fullScreenNone)
+                window.collectionBehavior.insert(.fullScreenAuxiliary)
             }
             window.collectionBehavior.insert(.moveToActiveSpace)
             // SwiftUI creates the window without the resizable style, whatever
@@ -104,7 +113,9 @@ enum SettingsWindow {
             } else if let screen, window.screen != screen {
                 center(window, on: screen)
             }
-            window.makeKeyAndOrderFront(nil)
+            if !fullScreen {
+                window.makeKeyAndOrderFront(nil)
+            }
             window.orderFrontRegardless()
         }
     }
