@@ -2,7 +2,7 @@
 
 ## The app
 
-Requires macOS 14+ and a Swift 6 toolchain (Xcode command line tools).
+Requires macOS 15.6+ and either Xcode 26+ or its Command Line Tools. The build needs the macOS 26 SDK, which older versions lack. The app itself runs on macOS 14+.
 
 ```shell-session
 $ python3 tools/vendor_mpm.py
