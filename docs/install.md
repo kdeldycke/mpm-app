@@ -47,10 +47,11 @@ Once the repository reaches 225 stars, submit mpm.app to MacPorts and nixpkgs to
 Neither sets a number, but both expect users beyond the author, so use the number that Homebrew asks of an author.
 The [rules of nixpkgs](https://github.com/NixOS/nixpkgs/blob/master/pkgs/README.md#quick-start-to-adding-a-package) ask whether other people will use the package.
 MacPorts has no written rule, and its maintainers [discuss one](https://lists.macports.org/pipermail/macports-dev/2026-December/047100.html): read what they decided first.
-MacPorts asks for a build from source, and nixpkgs prefers one. That build needs two changes:
+MacPorts asks for a build from source, and nixpkgs prefers one. That build needs three changes:
 
 - Leave Sparkle out, as the [`abendrot`](https://github.com/macports/macports-ports/tree/master/aqua/abendrot) port does. The app compiles without its two dependency lines in `Package.swift`.
 - Run the `mpm` of the `meta-package-manager` package in place of the bundled binary, as the [`syncthing-macos`](https://github.com/macports/macports-ports/tree/master/net/syncthing-macos) port does with `syncthing`. `MPMBinary.locate()` finds it only through the `MPM_APP_BINARY` variable.
+- Build against the macOS 26 SDK, as `SettingsView.swift` calls two functions that older SDKs lack. MacPorts defaults to the SDK of the running macOS, so set `configure.sdk_version` to `26`, as the [`unxip`](https://github.com/macports/macports-ports/tree/master/archivers/unxip) port does with `13`. No Xcode with the macOS 26 SDK [runs on macOS 14](https://developer.apple.com/support/xcode/), so start the port at macOS 15. nixpkgs defaults to the macOS 14 SDK, so add `apple-sdk_26`.
 ```
 
 ## From a release
