@@ -6,7 +6,7 @@
 > This version is **not released yet** and is under active development.
 
 - Add a *Notifications* pane to the Settings, with a switch for new outdated packages, failed checks, finished upgrades and updates of the app.
-- Stop a running check with a click on its spinner, which shows a stop square in its center under the pointer.
+- Stop a running check or upgrade with a click on its spinner, which shows a stop square in its center under the pointer.
 - Pick the period of the automatic checks from 13 and 31 minutes, 2, 7 and 23 hours, 3 and 5 days, and a week, in place of 1 to 48 hours.
 - Show the icon of the app in place of its name at the top of the panel, as tall as the search field.
 - Open the *About* pane of the Settings with a click on the icon of the app at the top of the panel.
@@ -38,6 +38,7 @@
 - Close the panel with a tap on its icon on a touchscreen, where the panel closed and opened again.
 - Close the panel when its gear opens the Settings, so that the panel never covers them.
 - Take an upgraded package off the list when its upgrade ends during a check, where it stayed until the next check.
+- Show *Stopped* and a red dot for an upgrade that you stop, in place of the green dot of a success.
 - Show errors, outcomes and versions in colors that read on a light and on a dark panel, with a black mark in the yellow triangle.
 - Open the Settings on the current Space, in place of moving the screen to the Space where they stayed open.
 - Keep the Settings over an app in full screen, instead of moving the screen to a desktop Space.

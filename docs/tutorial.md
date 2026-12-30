@@ -66,7 +66,7 @@ The search field is off before the first check, and when every package is up to 
 
 ## Upgrade a package in the panel
 
-Click the row of a package to upgrade it. A console opens at the bottom of the panel. It shows the command that runs, and a spinner until mpm exits:
+Click the row of a package to upgrade it. A console opens at the bottom of the panel. It shows the command that runs, and a spinner until mpm exits. A click on the spinner of the row stops the upgrade:
 
 ````````{tab-set}
 ```````{tab-item} Default

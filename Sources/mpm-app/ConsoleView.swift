@@ -148,9 +148,10 @@ struct ConsoleView: View {
         store.dismissJob()
     }
 
-    /// Open on demand, or by itself once the job ended with no report to show.
+    /// Open on demand, or by itself once the job ended with an output but no
+    /// report to show.
     private var logExpanded: Bool {
-        showsLog || (!job.isRunning && job.report == nil)
+        showsLog || (!job.isRunning && job.report == nil && !job.lines.isEmpty)
     }
 
     private func toggleLog() {

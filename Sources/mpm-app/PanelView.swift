@@ -143,7 +143,7 @@ struct PanelView: View {
                     .disabled((store.snapshot?.totalOutdated ?? 0) == 0)
             }
             if store.isRefreshing {
-                RefreshSpinner(stop: store.cancelRefresh)
+                StopSpinner(name: "Stop the check", stop: store.cancelRefresh)
             } else {
                 Button(action: refresh) {
                     Image(systemName: "arrow.clockwise")
@@ -356,7 +356,7 @@ struct PanelView: View {
             Button(action: upgradeEverything) {
                 HStack(spacing: 6) {
                     if store.isUpgrading(.everything) {
-                        UpgradeSpinner()
+                        UpgradeSpinner(stops: store.canStop(.everything))
                     } else {
                         UpgradeAllIcon()
                     }
@@ -369,6 +369,7 @@ struct PanelView: View {
                 ShellPrompt.line(store.upgradeEverythingCommandLine) + "\n"
                     + OptionClickHint.line(upgradeInTerminal: upgradeInTerminal)
             )
+            .modifier(UpgradeStop())
             .contextMenu {
                 UpgradeMenu(
                     command: store.upgradeEverythingCommandLine,
@@ -633,22 +634,25 @@ struct OutdatedList: View {
         let command = store.commandLine(
             MPMService.upgradeOneArguments(managerID: manager.id, packageID: package.id)
         )
-        let upgrading = store.isUpgrading(.package(managerID: manager.id, packageID: package.id))
+        let target = UpgradeTarget.package(managerID: manager.id, packageID: package.id)
+        let upgrading = store.isUpgrading(target)
         return Button {
             // The row of the running upgrade stays enabled, to keep its
-            // spinner out of the dimmed look: a click on it does nothing.
+            // spinner out of the dimmed look: a click beside the spinner does
+            // nothing.
             guard !upgrading else {
                 return
             }
             store.upgradePackage(package, manager: manager)
         } label: {
-            PackageRowLabel(line: line, upgrading: upgrading)
+            PackageRowLabel(line: line, upgrading: upgrading, stops: store.canStop(target))
         }
         .buttonStyle(MenuRowButtonStyle())
         .disabled(store.activeJob?.isRunning == true && !upgrading)
         // The full versions when the cut removed some, the command a click
         // runs behind the prompt, and where an Option-click runs it instead.
         .help([versions.tooltip, ShellPrompt.line(command), optionClickHint].compactMap { $0 }.joined(separator: "\n"))
+        .modifier(UpgradeStop())
         .contextMenu {
             UpgradeMenu(
                 command: command,
@@ -679,7 +683,7 @@ struct OutdatedList: View {
                 Text("Upgrade all \(manager.id) packages")
                 Spacer(minLength: 8)
                 if upgrading {
-                    UpgradeSpinner()
+                    UpgradeSpinner(stops: store.canStop(.manager(manager.id)))
                 } else {
                     // Gray like the up arrow of a package row: blue marks
                     // the *About* pane. See AGENTS.md.
@@ -692,6 +696,7 @@ struct OutdatedList: View {
         .font(.body)
         .disabled(store.activeJob?.isRunning == true && !upgrading)
         .help(ShellPrompt.line(command) + "\n" + optionClickHint)
+        .modifier(UpgradeStop())
         .contextMenu {
             UpgradeMenu(command: command, blocked: store.activeJob?.isRunning == true || upgrading) { inTerminal in
                 store.upgradeAll(manager: manager, inTerminal: inTerminal)
@@ -1299,14 +1304,21 @@ struct PanelWindowAnchor: NSViewRepresentable {
     }
 }
 
-/// The spinner of a running check: a click on it stops the check. Under the
-/// pointer, it turns around the square of the stop button of the console. A
-/// finger has no pointer to bring over it, so the square then always shows.
-private struct RefreshSpinner: View {
+/// The spinner of a check or of an upgrade that runs: a click on it stops that
+/// work. Under the pointer, it turns around the square of the stop button of
+/// the console. A finger has no pointer to bring over it, so the square then
+/// always shows.
+private struct StopSpinner: View {
+    /// What a click does, for the tooltip and for VoiceOver.
+    let name: String
+    /// The height of the touch area: see `TouchTarget`.
+    var touchHeight = TouchTarget.side
     let stop: () -> Void
 
     @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets: Bool?
     @State private var hovering = false
+    /// When the spinner took the place of the icon that starts the work.
+    @State private var shownAt = Date()
 
     /// Diameter of the hole that the spinner leaves around the square. By
     /// itself, its hole is as wide as the square, whose corners would touch
@@ -1318,9 +1330,11 @@ private struct RefreshSpinner: View {
 
     var body: some View {
         let showsStop = hovering || PanelInput.shared.drawsForTouch(showsTouchTargets: showsTouchTargets)
-        Button(action: stop) {
+        Button(action: stopOnPurpose) {
             ProgressView()
                 .controlSize(.small)
+                // VoiceOver would read a progress indicator, not a button.
+                .accessibilityHidden(true)
                 .mask {
                     Rectangle()
                         .overlay {
@@ -1341,8 +1355,54 @@ private struct RefreshSpinner: View {
         }
         .buttonStyle(.borderless)
         .onHover { hovering = $0 }
-        .touchTarget(perform: stop)
-        .help("Stop the check")
+        .touchTarget(perform: stopOnPurpose, height: touchHeight)
+        .help(name)
+        .accessibilityLabel(name)
+    }
+
+    /// Stops the work, but not on the second click of a double click on the
+    /// icon that started it: the spinner is then under the pointer.
+    private func stopOnPurpose() {
+        guard Date().timeIntervalSince(shownAt) > NSEvent.doubleClickInterval else {
+            return
+        }
+        stop()
+    }
+}
+
+/// The place of an `UpgradeSpinner` in its row or button, when the panel can
+/// stop the upgrade.
+private struct UpgradeStopKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+/// Lays the `StopSpinner` of a running upgrade over its row or its button, in
+/// the room that the `UpgradeSpinner` leaves: the label of a button gives no
+/// click to a button inside it.
+private struct UpgradeStop: ViewModifier {
+    @Environment(AppStore.self) private var store
+    @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets: Bool?
+
+    func body(content: Content) -> some View {
+        content.overlayPreferenceValue(UpgradeStopKey.self) { place in
+            if let place {
+                GeometryReader { control in
+                    // Under a pointer, a row is lower than a touch area, which
+                    // would take the clicks of the rows around it.
+                    let touches = PanelInput.shared.drawsForTouch(showsTouchTargets: showsTouchTargets)
+                    StopSpinner(
+                        name: "Stop the upgrade",
+                        touchHeight: touches ? TouchTarget.side : control.size.height,
+                        stop: store.cancelActiveJob
+                    )
+                    .position(x: control[place].midX, y: control[place].midY)
+                }
+            }
+        }
     }
 }
 
@@ -1443,6 +1503,8 @@ struct FoldChevron: View {
 struct PackageRowLabel: View {
     let line: AttributedString
     var upgrading = false
+    /// Whether a click on the spinner stops the upgrade: see `UpgradeSpinner`.
+    var stops = false
 
     /// Width of the icon column, at the right edge of the whole panel: the icon
     /// of each control, or the spinner in its place, centers in it.
@@ -1455,7 +1517,7 @@ struct PackageRowLabel: View {
                 .fixedSize(horizontal: true, vertical: false)
             Spacer(minLength: 8)
             if upgrading {
-                UpgradeSpinner()
+                UpgradeSpinner(stops: stops)
             } else {
                 Image(systemName: "arrow.up.circle")
                     .font(.body)
@@ -1488,14 +1550,20 @@ struct ErrorTriangle: View {
     }
 }
 
-/// The spinner that takes the place of an upgrade icon while the panel runs
-/// that upgrade. The frame matches the icon, so the row keeps its height.
+/// The spinner that takes the place of an upgrade icon while that upgrade
+/// runs. The frame matches the icon, so the row keeps its height.
 struct UpgradeSpinner: View {
+    /// Whether the panel can stop the upgrade: the place then stays empty, for
+    /// the spinner that `UpgradeStop` lays over it.
+    let stops: Bool
+
     var body: some View {
         ProgressView()
             .controlSize(.small)
+            .opacity(stops ? 0 : 1)
             .frame(width: PackageRowLabel.iconWidth, height: PackageRowLabel.iconWidth)
             .help("Upgrading…")
+            .anchorPreference(key: UpgradeStopKey.self, value: .bounds) { stops ? $0 : nil }
     }
 }
 
@@ -1768,13 +1836,16 @@ struct TouchTarget: ViewModifier {
     static let spacing: CGFloat = 20
 
     let action: () -> Void
+    /// The height of the area. In a row that is lower than `side`, the area
+    /// takes the height of the row, or it would cover the rows around it.
+    var height = Self.side
     @AppStorage(PrefKey.showsTouchTargets) private var shows = false
 
     func body(content: Content) -> some View {
         content
             .background {
                 Color.clear
-                    .frame(minWidth: Self.side, minHeight: Self.side)
+                    .frame(minWidth: Self.side, minHeight: height)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: action)
             }
@@ -1783,7 +1854,7 @@ struct TouchTarget: ViewModifier {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(Color.accentColor.opacity(0.15))
                         .strokeBorder(Color.accentColor.opacity(0.8))
-                        .frame(minWidth: Self.side, minHeight: Self.side)
+                        .frame(minWidth: Self.side, minHeight: height)
                         .allowsHitTesting(false)
                 }
             }
@@ -1799,7 +1870,7 @@ extension View {
 
     /// Gives a small control the touch area of the guidelines: see
     /// `TouchTarget`.
-    func touchTarget(perform action: @escaping () -> Void) -> some View {
-        modifier(TouchTarget(action: action))
+    func touchTarget(perform action: @escaping () -> Void, height: CGFloat = TouchTarget.side) -> some View {
+        modifier(TouchTarget(action: action, height: height))
     }
 }

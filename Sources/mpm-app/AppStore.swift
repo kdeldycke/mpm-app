@@ -212,10 +212,13 @@ final class AppStore {
     /// Whether the upgrade of this target runs right now, in the panel or in
     /// Terminal.
     func isUpgrading(_ target: UpgradeTarget) -> Bool {
-        if let activeJob, activeJob.isRunning, activeJob.target == target {
-            return true
-        }
-        return terminalJobs.values.contains(target)
+        canStop(target) || terminalJobs.values.contains(target)
+    }
+
+    /// Whether `cancelActiveJob()` stops the upgrade of this target: it then
+    /// runs in the panel. The app cannot stop an upgrade in a terminal.
+    func canStop(_ target: UpgradeTarget) -> Bool {
+        activeJob?.isRunning == true && activeJob?.target == target
     }
 
     /// Whether any upgrade runs right now, in the panel or in Terminal.
@@ -411,9 +414,11 @@ final class AppStore {
                 for try await line in service.upgradeStream(arguments: reported) {
                     job.append(line)
                 }
+                // The stream of a stopped upgrade ends without an error.
+                try Task.checkCancellation()
                 job.finish(success: true, detail: nil)
             } catch is CancellationError {
-                job.finish(success: false, detail: "Cancelled.")
+                job.finish(success: false, detail: "Stopped.")
             } catch {
                 job.finish(success: false, detail: Self.friendlyMessage(error))
             }
