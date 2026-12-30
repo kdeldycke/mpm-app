@@ -218,7 +218,7 @@ overrides = [
   # The GNOME Shell extension follows the coding style of GNOME, which ESLint holds in
   # tests-gnome-extension.yaml: Biome leaves its JavaScript alone. Biome reads its
   # globs from the folder of the config that repomatic generates, hence the `**/`.
-  { includes = [ "**/gnome-shell/**" ], javascript.formatter.enabled = false }
+  { includes = [ "**/gnome-shell/**" ], javascript.formatter.enabled = false },
 ]
 
 [tool.gitleaks]
