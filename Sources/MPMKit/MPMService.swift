@@ -14,6 +14,138 @@ public enum MPMServiceError: Error, LocalizedError {
             return "\(command) failed with exit code \(exitCode).\(detail)"
         }
     }
+
+    /// Whether mpm stopped because its selectors drop every manager it finds.
+    public var isNoManagerSelected: Bool {
+        if case .commandFailed(_, _, let stderr) = self {
+            return stderr.contains("No manager selected")
+        }
+        return false
+    }
+}
+
+/// What mpm does with a manager that has no rule of its own, a manager that it
+/// finds later included.
+public enum ManagerPolicy: String, Sendable {
+    /// Use the manager.
+    case acceptAll
+    /// Leave the manager out.
+    case blockAll
+
+    /// The policy when the defaults hold none: the one of mpm itself.
+    public static let appDefault = ManagerPolicy.acceptAll
+}
+
+/// What the Settings say about one manager.
+public enum ManagerRule: Sendable {
+    /// Follow the default policy.
+    case followPolicy
+    /// Use the manager, whatever the default policy.
+    case accept
+    /// Leave the manager out, whatever the default policy.
+    case block
+}
+
+/// The managers that the Settings let mpm use: the default policy, and the
+/// managers with a rule of their own.
+///
+/// The user defaults keep each set as a list of IDs, with commas.
+public struct ManagerRules: Equatable, Sendable {
+    public let policy: ManagerPolicy
+    /// The IDs of the managers on *Accept*.
+    public private(set) var accepted: Set<String>
+    /// The IDs of the managers on *Block*. A list written with `defaults` can
+    /// repeat an ID of the other one: this one wins.
+    public private(set) var blocked: Set<String>
+
+    public init(policy: ManagerPolicy, accepted: String = "", blocked: String = "") {
+        self.policy = policy
+        self.accepted = Self.ids(in: accepted)
+        self.blocked = Self.ids(in: blocked)
+    }
+
+    /// The rules of a user of `0.4.0`, which kept the managers whose switch
+    /// differed from the default policy.
+    public init(policy: ManagerPolicy, exceptions: String) {
+        switch policy {
+        case .acceptAll:
+            self.init(policy: policy, blocked: exceptions)
+        case .blockAll:
+            self.init(policy: policy, accepted: exceptions)
+        }
+    }
+
+    public subscript(managerID: String) -> ManagerRule {
+        get {
+            if blocked.contains(managerID) {
+                return .block
+            }
+            return accepted.contains(managerID) ? .accept : .followPolicy
+        }
+        set {
+            accepted.remove(managerID)
+            blocked.remove(managerID)
+            switch newValue {
+            case .followPolicy:
+                break
+            case .accept:
+                accepted.insert(managerID)
+            case .block:
+                blocked.insert(managerID)
+            }
+        }
+    }
+
+    /// The same rules, but for these managers, which all take `rule`.
+    public func setting(_ managerIDs: [String], to rule: ManagerRule) -> ManagerRules {
+        var changed = self
+        for managerID in managerIDs {
+            changed[managerID] = rule
+        }
+        return changed
+    }
+
+    /// The managers with a rule of their own.
+    public var ruled: Set<String> {
+        accepted.union(blocked)
+    }
+
+    /// Whether mpm uses a manager.
+    public func uses(_ managerID: String) -> Bool {
+        switch self[managerID] {
+        case .followPolicy:
+            return policy == .acceptAll
+        case .accept:
+            return true
+        case .block:
+            return false
+        }
+    }
+
+    /// The managers that an mpm call covers. A manager on *Accept* needs no
+    /// selector under the accept-all policy, where `--brew` would drop every
+    /// other manager.
+    public var selection: ManagerSelection {
+        switch policy {
+        case .acceptAll:
+            return blocked.isEmpty ? .all : .block(blocked.sorted())
+        case .blockAll:
+            return .allow(accepted.subtracting(blocked).sorted())
+        }
+    }
+
+    /// The list of these IDs, as the user defaults keep it.
+    public static func list(of ids: Set<String>) -> String {
+        ids.sorted().joined(separator: ",")
+    }
+
+    private static func ids(in list: String) -> Set<String> {
+        Set(
+            list.split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+        )
+    }
 }
 
 /// Which managers an mpm call covers, as chosen in the Settings.
@@ -217,9 +349,13 @@ public actor MPMService {
         return MPMConfiguration.parse(debugLog: result.stderrText)
     }
 
+    /// The managers that macOS can run, the ones that mpm does not find
+    /// included. The narrower view of mpm takes as long: it looks for the same
+    /// managers.
     public func managers() async throws -> [ManagerInfo] {
         let result = try await run(
-            ["--no-color"] + shellEnvFlags() + ["--verbosity", "ERROR", "--table-format", "json", "managers"],
+            ["--no-color"] + shellEnvFlags()
+                + ["--verbosity", "ERROR", "--table-format", "json", "managers", "--view", "supported"],
             timeout: Self.readTimeout
         )
         return try ManagerInfo.decodeInventory(result.stdout)

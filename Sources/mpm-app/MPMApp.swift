@@ -14,11 +14,15 @@ enum PrefKey {
     /// Whether a launch applied the default of *Launch at login*: see
     /// `LaunchAtLoginDefault`.
     static let launchAtLoginDefaulted = "launchAtLoginDefaulted"
-    /// Comma-separated ids of the managers whose switch differs from the
-    /// default policy.
+    /// The key that `0.4.0` kept its managers in: see
+    /// `ManagerRules.init(policy:exceptions:)`.
     static let managerExceptions = "managerExceptions"
     /// A `ManagerPolicy` raw value.
     static let managerPolicy = "managerPolicy"
+    /// Comma-separated ids of the managers on *Accept*: see `ManagerRules`.
+    static let managersAccepted = "managersAccepted"
+    /// Comma-separated ids of the managers on *Block*.
+    static let managersBlocked = "managersBlocked"
     /// Whether the menu bar shows the states that need attention in color.
     static let menuBarColor = "menuBarColor"
     /// The build of the last update of the app that a notification announced:
@@ -54,15 +58,6 @@ enum PrefKey {
     static let upgradeIndicator = "upgradeIndicator"
     /// Whether an upgrade runs in Terminal by default, rather than in the panel.
     static let upgradeInTerminal = "upgradeInTerminal"
-}
-
-/// What mpm does with a manager that the exceptions do not list, a manager
-/// it finds later included.
-enum ManagerPolicy: String {
-    /// Check every manager, except those turned off.
-    case acceptAll
-    /// Check no manager, except those turned on.
-    case blockAll
 }
 
 extension CooldownPolicy {

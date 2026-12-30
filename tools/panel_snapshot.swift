@@ -11,8 +11,10 @@
 //
 // An upgrade runs for real: the store calls the stand-in, which answers with the
 // report of the picture. The stand-in waits for the file that FAKE_MPM_GATE
-// names before it answers, so the picture of a running upgrade is drawn while
-// the stand-in waits, and the gate opens after the draw.
+// names before it answers to an upgrade or lists the managers, so the picture
+// of a running upgrade and the one of a list that loads are drawn while the
+// stand-in waits. The gate opens after the draw, or before the call for the
+// other pictures.
 //
 // To probe how the real `MenuBarExtraWindow` behaves, like how it resizes, a
 // process can open its own panel through private AppKit API: read `_statusItem`
@@ -40,15 +42,19 @@ import SwiftUI
 /// value of the pane follows it.
 let settingsViewPrefix = "settings-"
 
+/// The view that draws the *Managers* pane while mpm still lists the managers.
+let loadingView = settingsViewPrefix + SettingsPane.managers.rawValue + "-loading"
+
 /// The start of the name of a view that draws an upgrade.
 let upgradeViewPrefix = "panel-upgrade-"
 
 /// The views that a picture can draw: the panel in six states, then each pane
-/// of the Settings.
+/// of the Settings, and the first one as it loads.
 let views =
     ["panel", "panel-update"]
     + ["running", "done", "outcomes", "unchanged"].map { upgradeViewPrefix + $0 }
     + SettingsPane.allCases.map { settingsViewPrefix + $0.rawValue }
+    + [loadingView]
 
 /// The update that the update row of the panel offers, and the version of the
 /// app it replaces.
@@ -184,8 +190,11 @@ func formScrollView(in view: NSView) -> NSScrollView? {
 /// The window of the app opens shorter than the form and scrolls. The picture
 /// holds every row instead, so the window grows to the height of the scroll
 /// view that backs the grouped form.
+///
+/// - Parameter loading: Whether the picture shows the pane before mpm lists the
+///   managers. The gate of the stand-in `mpm` stays closed then.
 @MainActor
-func hostSettings(store: AppStore, pane: SettingsPane, in window: NSWindow) -> NSViewController? {
+func hostSettings(store: AppStore, pane: SettingsPane, loading: Bool, in window: NSWindow) -> NSViewController? {
     let updater = AppUpdater(store: store)
     updater.showControlsWithoutSparkle()
     let root = SettingsView(pane: pane)
@@ -198,7 +207,7 @@ func hostSettings(store: AppStore, pane: SettingsPane, in window: NSWindow) -> N
     window.setContentSize(NSSize(width: settingsWidth, height: SettingsView.idealSize.height))
     // The view reads the configuration and the managers of mpm as it appears.
     let loaded = runLoop(for: 60) {
-        store.mpmConfiguration != nil && !store.managersInventory.isEmpty
+        store.mpmConfiguration != nil && (loading || !store.managersInventory.isEmpty)
     }
     guard loaded else {
         print("the Settings did not load the configuration and the managers of mpm")
@@ -235,6 +244,10 @@ func hostSettings(store: AppStore, pane: SettingsPane, in window: NSWindow) -> N
     let visible = scrollView.contentView.bounds.height
     guard document.frame.height <= visible + 1 else {
         print("the Settings still scroll: \(Int(document.frame.height)) pt of rows in \(Int(visible)) pt")
+        return nil
+    }
+    guard !loading || store.managersInventory.isEmpty else {
+        print("the stand-in mpm listed the managers before the picture")
         return nil
     }
     return controller
@@ -280,6 +293,14 @@ func writePNG(of view: NSView, to output: URL) -> Int32 {
     return 0
 }
 
+/// Stops each spinner of `view`, which goes back to its first frame: one that
+/// turns would give another photograph at each run.
+@MainActor
+func stopSpinners(in view: NSView) {
+    (view as? NSProgressIndicator)?.stopAnimation(nil)
+    view.subviews.forEach(stopSpinners)
+}
+
 /// Photographs `window` on screen into a PNG file with `screencapture`, then
 /// checks that the photograph is at 2x and that its sidebar drew its rows.
 ///
@@ -302,6 +323,10 @@ func photograph(_ window: NSWindow, sidebar: NSScrollView, to output: URL) -> In
     window.makeFirstResponder(sidebar.documentView)
     // The window server composites the glass of the window over a few frames.
     RunLoop.main.run(until: Date().addingTimeInterval(2))
+    if let content = window.contentView {
+        stopSpinners(in: content)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+    }
     let capture = Process()
     capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
     // No sound, no shadow, and this window alone.
@@ -356,7 +381,7 @@ func photograph(_ window: NSWindow, sidebar: NSScrollView, to output: URL) -> In
     return 0
 }
 
-/// Lets the stand-in `mpm` answer to an upgrade.
+/// Lets the stand-in `mpm` answer to an upgrade, or list the managers.
 ///
 /// `FileManager.createFile` would not do: in a sandbox, it can fail without an
 /// error, and the stand-in then waits for a minute.
@@ -431,6 +456,14 @@ func render() -> Int32 {
         return 2
     }
     app.applicationIconImage = icon
+    guard let gate = ProcessInfo.processInfo.environment["FAKE_MPM_GATE"], !gate.isEmpty else {
+        print("FAKE_MPM_GATE names no gate file for the stand-in mpm")
+        return 2
+    }
+    // Lets a stand-in that still waits answer and exit.
+    defer {
+        openGate(gate)
+    }
 
     // The store refreshes on its own at start: wait for that refresh to end.
     let store = AppStore()
@@ -455,9 +488,12 @@ func render() -> Int32 {
     )
     window.appearance = NSAppearance(named: appearanceName)
     if view.hasPrefix(settingsViewPrefix) {
-        guard let pane = SettingsPane(rawValue: String(view.dropFirst(settingsViewPrefix.count))),
-            let controller = hostSettings(store: store, pane: pane, in: window)
-        else {
+        let loading = view == loadingView
+        if !loading {
+            openGate(gate)
+        }
+        let pane = loading ? .managers : SettingsPane(rawValue: String(view.dropFirst(settingsViewPrefix.count)))
+        guard let pane, let controller = hostSettings(store: store, pane: pane, loading: loading, in: window) else {
             return 1
         }
         guard onScreen else {
@@ -476,12 +512,7 @@ func render() -> Int32 {
         updater = AppUpdater(store: store)
         updater?.showPendingUpdateWithoutSparkle(offeredUpdate, installedVersion: installedVersion)
     }
-    let gate = ProcessInfo.processInfo.environment["FAKE_MPM_GATE"] ?? ""
     if view.hasPrefix(upgradeViewPrefix) {
-        guard !gate.isEmpty else {
-            print("FAKE_MPM_GATE names no gate file for the stand-in mpm")
-            return 2
-        }
         let reached = upgrade(
             store: store,
             gate: gate,
@@ -495,12 +526,7 @@ func render() -> Int32 {
     }
     store.pinSnapshotDate(Date().addingTimeInterval(-footerAge))
     let controller = hostPanel(store: store, updater: updater, in: window)
-    let status = writePNG(of: controller.view, to: output)
-    // Lets a stand-in that still waits answer and exit.
-    if !gate.isEmpty {
-        openGate(gate)
-    }
-    return status
+    return writePNG(of: controller.view, to: output)
 }
 
 exit(MainActor.assumeIsolated { render() })

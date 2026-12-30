@@ -5,7 +5,12 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- **Breaking:** Read the managers to accept and to block from the `managersAccepted` and `managersBlocked` defaults keys. The app converts `managerExceptions` at its first launch.
 - Add a *Notifications* pane to the Settings, with a switch for new outdated packages, failed checks, finished upgrades and updates of the app.
+- Set each manager of the Settings to *Default*, *Accept* or *Block* in one click, where *Default* follows the default policy and gray marks a manager left out.
+- Keep a manager on *Accept* or *Block* in the list of the Settings, in gray, when mpm does not find it.
+- Add a *Revert to Default* button to the list of managers. *Select All* and *Select None* no longer change the default policy.
+- Put the default policy of the Settings in its own group, which takes a change while mpm still lists the managers.
 - Stop a running check or upgrade with a click on its spinner, which shows a stop square in its center under the pointer.
 - Pick the period of the automatic checks from 13 and 31 minutes, 2, 7 and 23 hours, 3 and 5 days, and a week, in place of 1 to 48 hours.
 - Show the icon of the app in place of its name at the top of the panel, as tall as the search field.

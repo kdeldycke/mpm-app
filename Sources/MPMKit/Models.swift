@@ -156,6 +156,23 @@ public struct ManagerInfo: Codable, Equatable, Hashable, Identifiable, Sendable 
         let raw = try JSONDecoder().decode([String: ManagerInfo].self, from: data)
         return raw.values.sorted { $0.id < $1.id }
     }
+
+    /// The managers that the Settings list: each one that mpm finds, then each
+    /// one of `ruled` that it does not find, which shows for its rule alone.
+    ///
+    /// The inventory can lack a manager with a rule: a user wrote its ID with
+    /// `defaults`, or a later mpm dropped it. Its selector then fails each
+    /// check, so it takes a row too, under its ID.
+    public static func listed(in inventory: [ManagerInfo], ruled: Set<String>) -> [ManagerInfo] {
+        let unknown = ruled.subtracting(inventory.map(\.id)).map { id in
+            ManagerInfo(
+                id: id, name: id, supported: false, cliPath: nil, executable: false, version: nil, fresh: false,
+                available: false, errors: []
+            )
+        }
+        let missing = inventory.filter { !$0.available && ruled.contains($0.id) }
+        return inventory.filter(\.available) + (missing + unknown).sorted { $0.id < $1.id }
+    }
 }
 
 /// What an mpm command changed, as its `--table-format json` report lists it.

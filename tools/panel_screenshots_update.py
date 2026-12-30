@@ -2,11 +2,12 @@
 """Render the Settings and the panel of mpm.app into the pictures of the docs.
 
 Writes `docs/assets/settings-{pane}-{light,dark}.png`, one pair per pane of the
-Settings, which the settings page of the documentation shows, and the pictures
-of the panel that the tutorial shows: the update row of the app, then upgrades
-that run or that ended, with the report of each one (see `RENDERS`). Each
-picture has a touchscreen twin, `{name}-touch-{light,dark}.png`, that draws the
-touch area of each small control over it.
+Settings and one of the *Managers* pane as it loads, which the settings page of
+the documentation shows, and the pictures of the panel that the tutorial shows:
+the update row of the app, then upgrades that run or that ended, with the report
+of each one (see `RENDERS`). Each picture has a touchscreen twin,
+`{name}-touch-{light,dark}.png`, that draws the touch area of each small control
+over it.
 
 Opening a window of the app takes a real click or an accessibility press on the
 status item, since SwiftUI ignores a synthetic click:
@@ -91,7 +92,12 @@ The app reads these as arguments, like any user default. The photographs of
 
 SETTINGS_PANES = ("managers", "general", "upgrades", "notifications", "about")
 """The panes of the sidebar of the Settings, in its order: one picture each, with
-the default values. `SettingsPane` of the app lists the same."""
+the default values but for `MANAGER_RULES`. `SettingsPane` of the app lists the
+same."""
+
+MANAGER_RULES = ("-managersAccepted", "brew", "-managersBlocked", "npm")
+"""The managers that the *Managers* pane shows on *Accept* and on *Block*, beside
+the others on *Default*: the picture holds each state."""
 
 FOLDED = ("-groupByManager", "YES", "-tableRendering", "YES", "-expandedManagers", "")
 """Layout of the panel under the update row: every group folded, so the row
@@ -120,7 +126,15 @@ UPGRADED_EVERYTHING = (
 most packages unfolded, so the list shows what the upgrade left outdated."""
 
 POINTER_RENDERS = (
-    *((f"settings-{pane}", f"settings-{pane}", ()) for pane in SETTINGS_PANES),
+    *(
+        (
+            f"settings-{pane}",
+            f"settings-{pane}",
+            MANAGER_RULES if pane == "managers" else (),
+        )
+        for pane in SETTINGS_PANES
+    ),
+    ("settings-managers-loading", "settings-managers-loading", ()),
     ("panel-update", "panel-update", FOLDED),
     ("panel-upgrade-running", "panel-upgrade-running", UPGRADING),
     ("panel-upgrade-done", "panel-upgrade-done", UPGRADING),
@@ -207,8 +221,22 @@ write the path from `~`, so the picture reads the same from run to run.
 
 STAND_IN_MPM = """#!/bin/sh
 # Stand-in mpm: answers the calls the app makes, from captured outputs.
+
+# Holds an answer until the gate opens, for the picture of an app that waits:
+# a minute at most, so a stand-in that nobody lets go still exits.
+wait_for_gate() {
+  if [ -n "$FAKE_MPM_GATE" ]; then
+    waited=0
+    while [ ! -e "$FAKE_MPM_GATE" ] && [ "$waited" -lt 600 ]; do
+      sleep 0.1
+      waited=$((waited + 1))
+    done
+  fi
+}
+
 last=""
 upgrade=""
+managers=""
 json=""
 for arg in "$@"; do
   case "$arg" in
@@ -221,21 +249,14 @@ for arg in "$@"; do
       echo "{}"
       exit 0 ;;
     upgrade) upgrade=1 ;;
+    managers) managers=1 ;;
     json) json=1 ;;
   esac
   last="$arg"
 done
-# The upgrade of the panel asks for a JSON report. The gate holds it, for the
-# picture of a running upgrade: a minute at most, so a stand-in that nobody
-# lets go still exits.
+# The upgrade of the panel asks for a JSON report.
 if [ -n "$upgrade" ] && [ -n "$json" ]; then
-  if [ -n "$FAKE_MPM_GATE" ]; then
-    waited=0
-    while [ ! -e "$FAKE_MPM_GATE" ] && [ "$waited" -lt 600 ]; do
-      sleep 0.1
-      waited=$((waited + 1))
-    done
-  fi
+  wait_for_gate
   if [ -n "$FAKE_MPM_UPGRADED" ]; then
     touch "$FAKE_MPM_UPGRADED"
   fi
@@ -253,6 +274,10 @@ if [ -n "$upgrade" ]; then
   esac
   exec cat "$(dirname "$0")/@TRANSCRIPT_NAME@"
 fi
+if [ -n "$managers" ]; then
+  wait_for_gate
+  exec cat "$FAKE_MPM_MANAGERS"
+fi
 case "$last" in
   sync) exit 0 ;;
   outdated)
@@ -260,7 +285,6 @@ case "$last" in
       exec cat "$FAKE_MPM_OUTDATED_AFTER"
     fi
     exec cat "$FAKE_MPM_OUTDATED" ;;
-  managers) exec cat "$FAKE_MPM_MANAGERS" ;;
 esac
 echo "stand-in mpm: unsupported command: $*" >&2
 exit 2
@@ -423,7 +447,7 @@ def main(on_screen: bool = False) -> int:
                     path = home / f"{variable.lower()}.json"
                     path.write_text(json.dumps(answer, indent=2), encoding="UTF-8")
                     answers[variable] = str(path)
-                gate = home / "upgrade-gate"
+                gate = home / "gate"
                 environment = {
                     **os.environ,
                     "CFFIXED_USER_HOME": str(home),

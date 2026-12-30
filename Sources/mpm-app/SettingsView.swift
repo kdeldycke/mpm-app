@@ -426,6 +426,24 @@ private struct HiddenWindowTitle: ViewModifier {
     }
 }
 
+/// Colors the selected segment of a rule: the accent color for a manager that
+/// mpm uses, and gray for one that it leaves out. White text reads on this gray
+/// in light and in dark, and fades on `.gray`.
+///
+/// Below macOS 26, a selected segment has no color, and a tint gives the
+/// segments another shape, where the selected one is hard to tell in dark.
+private struct RuleTint: ViewModifier {
+    let used: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content.tint(used ? nil : Color(white: 0.51))
+        } else {
+            content
+        }
+    }
+}
+
 /// The symbol of a pane, white on a tile of its color, like the sidebar of
 /// System Settings.
 private struct PaneIcon: View {
@@ -457,8 +475,13 @@ struct SettingsView: View {
     @AppStorage(PrefKey.notifyFinishedUpgrade) private var notifyFinishedUpgrade = false
     @AppStorage(PrefKey.notifyAppUpdate) private var notifyAppUpdate = false
     @AppStorage(PrefKey.cooldownPolicy) private var cooldownPolicy = CooldownPolicy.appDefault
-    @AppStorage(PrefKey.managerPolicy) private var policy = ManagerPolicy.acceptAll
-    @AppStorage(PrefKey.managerExceptions) private var exceptions = ""
+    @AppStorage(PrefKey.managerPolicy) private var policy = ManagerPolicy.appDefault
+    @AppStorage(PrefKey.managersAccepted) private var managersAccepted = ""
+    @AppStorage(PrefKey.managersBlocked) private var managersBlocked = ""
+    /// The managers that had a rule as the Settings opened. One that mpm does
+    /// not find keeps its row after a click on *Default*, so another click can
+    /// set its rule again.
+    @State private var ruled: Set<String> = []
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var selection: SettingsPane?
     /// The columns of the split view: the sidebar and a pane, always.
@@ -522,11 +545,15 @@ struct SettingsView: View {
                 selection = pane
             }
         }
-        .frame(minWidth: 640, idealWidth: Self.idealSize.width, minHeight: 420, idealHeight: Self.idealSize.height)
+        // The narrowest window holds the longest name of a manager, *not found*
+        // and the segments, also on macOS 26, whose sidebar floats and takes 8
+        // points more.
+        .frame(minWidth: 700, idealWidth: Self.idealSize.width, minHeight: 420, idealHeight: Self.idealSize.height)
         .task {
             await store.loadConfiguration()
         }
         .task {
+            ruled = rules.ruled
             await store.loadManagersInventory()
         }
         // System Settings can turn the notifications of the app on or off
@@ -568,6 +595,7 @@ struct SettingsView: View {
     private func sections(of pane: SettingsPane) -> some View {
         switch pane {
         case .managers:
+            policySection
             managersSection
         case .general:
             Section("Refresh") {
@@ -802,6 +830,26 @@ struct SettingsView: View {
 
     // MARK: Manager selection.
 
+    /// The default policy, in a group of its own: it shows, and takes a change,
+    /// while mpm still lists the managers.
+    private var policySection: some View {
+        Section {
+            Picker(selection: $policy) {
+                Text("Accept all").tag(ManagerPolicy.acceptAll)
+                Text("Block all").tag(ManagerPolicy.blockAll)
+            } label: {
+                Text("Default policy")
+                Text(
+                    policy == .acceptAll
+                        ? "mpm accepts new managers that it finds later."
+                        : "mpm blocks new managers that it finds later."
+                )
+            }
+            .pickerStyle(.segmented)
+            .modifier(RuleTint(used: policy == .acceptAll))
+        }
+    }
+
     private var managersSection: some View {
         Section {
             if inventory.isEmpty {
@@ -812,118 +860,112 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Picker(selection: policyBinding) {
-                    Text("Accept all").tag(ManagerPolicy.acceptAll)
-                    Text("Block all").tag(ManagerPolicy.blockAll)
-                } label: {
-                    Text("Default policy")
-                    Text(
-                        policy == .acceptAll
-                            ? "mpm checks every manager except those turned off, and a manager that it finds later too."
-                            : "mpm checks only the managers turned on, and leaves out a manager that it finds later."
-                    )
-                }
-                .pickerStyle(.segmented)
-                HStack {
-                    // Each button sets the default policy with no exception,
-                    // so it covers the managers found later too.
-                    Button("Select All", action: selectAll)
-                        .touchTarget(perform: selectAll)
-                    Button("Select None", action: selectNone)
-                        .touchTarget(perform: selectNone)
-                }
-                ForEach(inventory) { manager in
+                rulesButtons
+                ForEach(listed) { manager in
                     managerRow(manager)
                 }
             }
         }
     }
 
-    private func managerRow(_ manager: ManagerInfo) -> some View {
-        LabeledContent {
-            HStack(spacing: 10) {
-                Text(manager.available ? (manager.version ?? "") : "not found")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Toggle(manager.name, isOn: managerBinding(manager.id))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .disabled(!manager.available)
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Text(manager.name)
-                iconLink(
-                    "info.circle", to: Self.managerPage(manager.id),
-                    help: "The \(manager.name) page of the mpm documentation"
-                )
-            }
+    /// The managers of the list: the ones that mpm finds, then the ones that
+    /// show for their rule alone.
+    private var listed: [ManagerInfo] {
+        ManagerInfo.listed(in: inventory, ruled: ruled)
+    }
+
+    /// The buttons that change the rule of each manager at once. A manager found
+    /// later gets none from them: it follows the default policy.
+    private var rulesButtons: some View {
+        let ids = listed.map(\.id)
+        return HStack {
+            rulesButton(
+                "Select All", rules.setting(ids, to: .accept),
+                help: "Put each manager of the list on Accept"
+            )
+            rulesButton(
+                "Select None", rules.setting(ids, to: .block),
+                help: "Put each manager of the list on Block"
+            )
+            rulesButton(
+                "Revert to Default", ManagerRules(policy: policy),
+                help: "Let each manager follow the default policy"
+            )
         }
     }
 
-    private func selectAll() {
-        policy = .acceptAll
-        exceptions = ""
+    private func rulesButton(_ title: String, _ changed: ManagerRules, help: String) -> some View {
+        let apply = {
+            rules = changed
+        }
+        return Button(title, action: apply)
+            .touchTarget(perform: apply)
+            .disabled(changed == rules)
+            .help(help)
     }
 
-    private func selectNone() {
-        policy = .blockAll
-        exceptions = ""
-    }
+    /// Height that the segments of a manager take above and under the line of
+    /// their row, in points. The row of a plain `Picker` leaves it out: without
+    /// this, the rows of the table are taller than the ones of the other panes.
+    private static let segmentOverhang: CGFloat = 3.5
 
-    private var exceptionSet: Set<String> {
-        Self.idSet(exceptions)
-    }
-
-    /// Whether mpm checks a manager: the default policy, flipped by an
-    /// exception.
-    private func isOn(_ id: String) -> Bool {
-        (policy == .acceptAll) != exceptionSet.contains(id)
-    }
-
-    /// A switch is on when mpm checks its manager. A switch that differs from
-    /// the default policy is an exception.
-    private func managerBinding(_ id: String) -> Binding<Bool> {
-        Binding(
-            get: {
-                isOn(id)
-            },
-            set: { turnOn in
-                let differs = turnOn != (policy == .acceptAll)
-                exceptions = Self.joined(differs ? exceptionSet.union([id]) : exceptionSet.subtracting([id]))
-            }
-        )
-    }
-
-    /// A change of policy keeps every known manager as it is: the exceptions
-    /// are recomputed, and only a manager found later follows the new default.
-    private var policyBinding: Binding<ManagerPolicy> {
-        Binding(
-            get: {
-                policy
-            },
-            set: { newPolicy in
-                guard newPolicy != policy else {
-                    return
+    /// One line of the table: a manager, its version, and a segment for each
+    /// rule. The name and the segment of a manager that mpm does not use are
+    /// gray, whether a rule or the default policy blocks it, or mpm does not
+    /// find it.
+    private func managerRow(_ manager: ManagerInfo) -> some View {
+        let used = manager.available && rules.uses(manager.id)
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(manager.name)
+                    .foregroundStyle(used ? .primary : .secondary)
+                // The documentation has no page for an ID that mpm does not know.
+                if manager.supported {
+                    iconLink(
+                        "info.circle", to: Self.managerPage(manager.id),
+                        help: "The \(manager.name) page of the mpm documentation"
+                    )
                 }
-                let known = Set(inventory.map(\.id))
-                let on = Set(known.filter(isOn))
-                exceptions = Self.joined(newPolicy == .acceptAll ? known.subtracting(on) : on)
-                policy = newPolicy
+            }
+            .fixedSize()
+            // A version too long for the room left ends on an ellipsis.
+            Text(manager.available ? (manager.version ?? "") : "not found")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            Picker(manager.name, selection: ruleBinding(manager.id)) {
+                Text("Default").tag(ManagerRule.followPolicy)
+                Text("Accept").tag(ManagerRule.accept)
+                Text("Block").tag(ManagerRule.block)
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .modifier(RuleTint(used: used))
+            .padding(.vertical, -Self.segmentOverhang)
+        }
+    }
+
+    private var rules: ManagerRules {
+        get {
+            ManagerRules(policy: policy, accepted: managersAccepted, blocked: managersBlocked)
+        }
+        nonmutating set {
+            managersAccepted = ManagerRules.list(of: newValue.accepted)
+            managersBlocked = ManagerRules.list(of: newValue.blocked)
+        }
+    }
+
+    private func ruleBinding(_ id: String) -> Binding<ManagerRule> {
+        Binding(
+            get: {
+                rules[id]
+            },
+            set: { rule in
+                rules[id] = rule
             }
         )
-    }
-
-    private static func idSet(_ stored: String) -> Set<String> {
-        Set(
-            stored.split(separator: ",")
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-        )
-    }
-
-    private static func joined(_ ids: Set<String>) -> String {
-        ids.sorted().joined(separator: ",")
     }
 
     // MARK: About.

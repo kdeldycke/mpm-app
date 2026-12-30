@@ -63,6 +63,26 @@ struct ModelsTests {
         #expect(composer.version == nil)
     }
 
+    /// The fixture holds `composer` as a manager that mpm does not find, and
+    /// no `apple` nor `pear`.
+    @Test(arguments: [
+        ([], []),
+        (["gem"], []),
+        (["composer"], ["composer"]),
+        (["pear", "composer", "apple", "gem"], ["apple", "composer", "pear"]),
+    ])
+    func managersWithARuleAreListedWhenMissing(ruled: [String], missing: [String]) throws {
+        let inventory = try ManagerInfo.decodeInventory(fixture("managers"))
+        let listed = ManagerInfo.listed(in: inventory, ruled: Set(ruled))
+        #expect(listed.map(\.id) == ["brew", "cask", "gem", "mas"] + missing)
+        #expect(listed.filter { !$0.available }.map(\.id) == missing)
+        // An ID that mpm does not know stands for the name, and has no page.
+        for manager in listed where !inventory.contains(manager) {
+            #expect(manager.name == manager.id)
+            #expect(!manager.supported)
+        }
+    }
+
     @Test(arguments: [nil, ""])
     func displayNameFallsBackToID(name: String?) {
         let package = OutdatedPackage(id: "pkg-id", name: name, installedVersion: "1.0", latestVersion: "2.0")
@@ -168,6 +188,89 @@ struct MPMServiceCommandTests {
         #expect(ManagerSelection.allow([]).coversNothing)
         #expect(!ManagerSelection.block([]).coversNothing)
         #expect(!ManagerSelection.all.coversNothing)
+    }
+
+    /// Whether an mpm call with this selection covers a manager.
+    private func covers(_ selection: ManagerSelection, _ managerID: String) -> Bool {
+        switch selection {
+        case .all:
+            return true
+        case .allow(let managerIDs):
+            return managerIDs.contains(managerID)
+        case .block(let managerIDs):
+            return !managerIDs.contains(managerID)
+        }
+    }
+
+    @Test(arguments: [
+        (ManagerPolicy.acceptAll, ManagerRule.followPolicy, true),
+        (.acceptAll, .accept, true),
+        (.acceptAll, .block, false),
+        (.blockAll, .followPolicy, false),
+        (.blockAll, .accept, true),
+        (.blockAll, .block, false),
+    ])
+    func managerRuleDecidesBeforeThePolicy(policy: ManagerPolicy, rule: ManagerRule, used: Bool) {
+        var rules = ManagerRules(policy: policy, accepted: "cask", blocked: "gem")
+        rules["npm"] = rule
+        #expect(rules["npm"] == rule)
+        #expect(rules.uses("npm") == used)
+        #expect(covers(rules.selection, "npm") == used)
+        // The other managers keep their rules, and a manager found later
+        // follows the policy.
+        #expect(covers(rules.selection, "cask"))
+        #expect(!covers(rules.selection, "gem"))
+        #expect(covers(rules.selection, "uv") == (policy == .acceptAll))
+    }
+
+    @Test func managerRulesSelection() {
+        #expect(ManagerRules(policy: .acceptAll).selection == .all)
+        // `--brew` would drop the managers that follow the policy.
+        #expect(ManagerRules(policy: .acceptAll, accepted: "brew").selection == .all)
+        #expect(ManagerRules(policy: .acceptAll, blocked: "gem, cpan").selection == .block(["cpan", "gem"]))
+        #expect(ManagerRules(policy: .blockAll, accepted: "npm,brew").selection == .allow(["brew", "npm"]))
+        #expect(ManagerRules(policy: .blockAll, blocked: "brew").selection.coversNothing)
+    }
+
+    @Test(arguments: [ManagerPolicy.acceptAll, .blockAll])
+    func managerInBothListsIsBlocked(policy: ManagerPolicy) {
+        let rules = ManagerRules(policy: policy, accepted: "brew,npm", blocked: "npm")
+        #expect(rules["npm"] == .block)
+        #expect(!rules.uses("npm"))
+        #expect(!covers(rules.selection, "npm"))
+        #expect(covers(rules.selection, "brew"))
+    }
+
+    @Test func rulesOfSeveralManagers() {
+        let rules = ManagerRules(policy: .acceptAll, accepted: "brew", blocked: "gem,npm")
+        #expect(rules.ruled == ["brew", "gem", "npm"])
+        let accepted = rules.setting(["brew", "npm"], to: .accept)
+        #expect(ManagerRules.list(of: accepted.accepted) == "brew,npm")
+        // A manager that the call does not name keeps its rule.
+        #expect(ManagerRules.list(of: accepted.blocked) == "gem")
+        #expect(accepted.setting(["brew", "gem", "npm"], to: .followPolicy) == ManagerRules(policy: .acceptAll))
+    }
+
+    /// `0.4.0` flipped the policy for each manager of `managerExceptions`: the
+    /// rules made from them cover the same managers.
+    @Test(arguments: [
+        (ManagerPolicy.acceptAll, "", ManagerSelection.all),
+        (.acceptAll, "cpan,gem", .block(["cpan", "gem"])),
+        (.blockAll, "", .allow([])),
+        (.blockAll, "brew,npm", .allow(["brew", "npm"])),
+    ])
+    func managerExceptionsBecomeRules(policy: ManagerPolicy, exceptions: String, selection: ManagerSelection) {
+        #expect(ManagerRules(policy: policy, exceptions: exceptions).selection == selection)
+    }
+
+    @Test func noManagerSelected() {
+        func failure(_ stderr: String) -> MPMServiceError {
+            .commandFailed(arguments: ["--no-brew", "outdated"], exitCode: 2, stderr: stderr)
+        }
+        // What mpm `8.3.1` prints when its selectors drop each manager.
+        #expect(failure("critical: No manager selected.").isNoManagerSelected)
+        #expect(!failure("Error: No such option: --no-kiwi").isNoManagerSelected)
+        #expect(!MPMServiceError.emptyOutput.isNoManagerSelected)
     }
 
     @Test func cooldownPolicyFlags() {

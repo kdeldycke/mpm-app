@@ -62,7 +62,7 @@ def listings(tmp_path: Path) -> dict[str, Path]:
 
 @pytest.fixture
 def upgrade_environment(tmp_path: Path, listings: dict[str, Path]) -> dict[str, str]:
-    """Name the report, the later listing, the marker and the gate of an upgrade.
+    """Name the listings, the report, the marker and the gate of an upgrade.
 
     Only the report and the later listing exist.
     """
@@ -122,8 +122,15 @@ def test_stand_in_answers_version(stand_in: Path, arguments: tuple[str, ...]) ->
         (("--output-format", "json", "outdated"), "outdated"),
         (("managers",), "managers"),
         (("--output-format", "json", "managers"), "managers"),
+        (("managers", "--view", "supported"), "managers"),
     ],
-    ids=["outdated", "outdated with options", "managers", "managers with options"],
+    ids=[
+        "outdated",
+        "outdated with options",
+        "managers",
+        "managers with options",
+        "managers with a view",
+    ],
 )
 def test_stand_in_prints_the_listing_of_its_command(
     stand_in: Path, listings: dict[str, Path], arguments: tuple[str, ...], command: str
@@ -157,12 +164,27 @@ def test_stand_in_reports_an_upgrade_then_lists_the_packages_left(
     assert after.stdout == '{"apple": "1.2.4"}\n'
 
 
-def test_stand_in_holds_an_upgrade_until_its_gate_opens(
-    stand_in: Path, upgrade_environment: dict[str, str]
+@pytest.mark.parametrize(
+    ("arguments", "answer", "upgraded"),
+    [
+        (UPGRADE, '{"orchard": {"packages": []}}\n', True),
+        (("managers", "--view", "supported"), '{"pear": "4.5.6"}\n', False),
+    ],
+    ids=["upgrade", "managers"],
+)
+def test_stand_in_holds_its_answer_until_its_gate_opens(
+    stand_in: Path,
+    upgrade_environment: dict[str, str],
+    arguments: tuple[str, ...],
+    answer: str,
+    upgraded: bool,
 ) -> None:
-    """Answer an upgrade only once the file of `FAKE_MPM_GATE` exists."""
+    """Answer only once the file of `FAKE_MPM_GATE` exists.
+
+    An upgrade leaves its marker with its answer, and no other call leaves one.
+    """
     process = subprocess.Popen(
-        ["sh", str(stand_in), *UPGRADE],
+        ["sh", str(stand_in), *arguments],
         stdout=subprocess.PIPE,
         encoding="UTF-8",
         env={**os.environ, **upgrade_environment},
@@ -176,8 +198,8 @@ def test_stand_in_holds_an_upgrade_until_its_gate_opens(
         stdout, _ = process.communicate(timeout=10)
     finally:
         process.kill()
-    assert (process.returncode, stdout) == (0, '{"orchard": {"packages": []}}\n')
-    assert Path(upgrade_environment["FAKE_MPM_UPGRADED"]).exists()
+    assert (process.returncode, stdout) == (0, answer)
+    assert Path(upgrade_environment["FAKE_MPM_UPGRADED"]).exists() == upgraded
 
 
 @pytest.mark.parametrize(

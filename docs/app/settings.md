@@ -2,7 +2,7 @@
 
 To open the Settings, click the gear button at the bottom of the panel. The panel closes, and the Settings open on its screen. Once closed, they open again on the *Managers* pane, at their default size and place, scrolled to the top. Over an app in full screen, they stay over that app. The screen does not move to a desktop Space.
 
-The sidebar groups the Settings in five panes. The pictures show the default values, as the current sources of the app draw them: see [the contributing guide](contributing.md#the-app).
+The sidebar groups the Settings in five panes. The pictures show the default values, with a manager on *Accept* and one on *Block*, as the current sources of the app draw them: see [the contributing guide](contributing.md#the-app).
 
 ## Managers
 
@@ -15,7 +15,7 @@ The sidebar groups the Settings in five panes. The pictures show the default val
 :sync: light
 
 ```{image} ../assets/settings-managers-light.png
-:alt: The Managers pane of the Settings of mpm.app: the default policy, then a switch for each manager
+:alt: The Managers pane of the Settings of mpm.app: the default policy, then a table of the managers, each on Default, Accept or Block
 :align: center
 :scale: 50
 ```
@@ -25,7 +25,7 @@ The sidebar groups the Settings in five panes. The pictures show the default val
 :sync: dark
 
 ```{image} ../assets/settings-managers-dark.png
-:alt: The Managers pane of the Settings of mpm.app: the default policy, then a switch for each manager
+:alt: The Managers pane of the Settings of mpm.app: the default policy, then a table of the managers, each on Default, Accept or Block
 :align: center
 :scale: 50
 ```
@@ -41,7 +41,7 @@ The sidebar groups the Settings in five panes. The pictures show the default val
 :sync: light
 
 ```{image} ../assets/settings-managers-touch-light.png
-:alt: The Managers pane of the Settings of mpm.app: the default policy, then a switch for each manager, and the touch area of each small control drawn over it
+:alt: The Managers pane of the Settings of mpm.app: the default policy, then a table of the managers, each on Default, Accept or Block, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
 ```
@@ -51,7 +51,7 @@ The sidebar groups the Settings in five panes. The pictures show the default val
 :sync: dark
 
 ```{image} ../assets/settings-managers-touch-dark.png
-:alt: The Managers pane of the Settings of mpm.app: the default policy, then a switch for each manager, and the touch area of each small control drawn over it
+:alt: The Managers pane of the Settings of mpm.app: the default policy, then a table of the managers, each on Default, Accept or Block, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
 ```
@@ -60,14 +60,78 @@ The sidebar groups the Settings in five panes. The pictures show the default val
 ```````
 ````````
 
-The list holds each manager that mpm detects on the Mac, with its version and a link to its page in the mpm documentation. The app asks mpm for this list each time the Settings open. The app checks and upgrades only the managers whose switch is on.
+The list holds each manager that mpm finds on the Mac, with its version and a link to its page in the mpm documentation. Pick one of three rules for each manager:
 
-*Default policy* decides for a manager that mpm detects later:
+- *Default*: the manager follows the default policy.
+- *Accept*: the app checks and upgrades the packages of the manager, whatever the default policy.
+- *Block*: the app leaves the manager out, whatever the default policy.
 
-- *Accept all*: mpm checks each manager except those turned off.
-- *Block all*: mpm checks only the managers turned on.
+*Default policy* decides for each manager on *Default*, and for a manager that mpm finds later:
 
-A change of the default policy leaves each switch as it is. *Select All* and *Select None* turn every switch on or off, and set the default policy to match.
+- *Accept all*: the app checks and upgrades its packages.
+- *Block all*: the app leaves it out.
+
+The name of a manager that the app leaves out is gray. From macOS 26 on, its rule is gray too, and the rule of a manager that the app uses takes the accent color. So a manager on *Default* shows what the default policy decides for it.
+
+*Select All* puts each manager of the list on *Accept*, *Select None* puts each one on *Block*, and *Revert to Default* puts each one back on *Default*. None of them changes the default policy.
+
+A manager on *Accept* or *Block* stays in the list when mpm does not find it. It comes after the other managers, in gray, and shows *not found* in place of its version. Its rule applies again once mpm finds the manager. To take the manager off the list, put it on *Default*: it is gone the next time the Settings open.
+
+The app asks mpm for the list each time the Settings open, and shows the last list until mpm answers. The first time after a launch, the pane shows that the list loads. You can change the default policy during that time.
+
+````````{tab-set}
+```````{tab-item} Default
+:sync: default
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} ../assets/settings-managers-loading-light.png
+:alt: The Managers pane of the Settings of mpm.app as it loads: the default policy, then a spinner in the place of the list of managers
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} ../assets/settings-managers-loading-dark.png
+:alt: The Managers pane of the Settings of mpm.app as it loads: the default policy, then a spinner in the place of the list of managers
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+
+```````{tab-item} Touchscreen
+:sync: touchscreen
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} ../assets/settings-managers-loading-touch-light.png
+:alt: The Managers pane of the Settings of mpm.app as it loads: the default policy, then a spinner in the place of the list of managers, with no touch area drawn: the default policy takes the touch area of the system
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} ../assets/settings-managers-loading-touch-dark.png
+:alt: The Managers pane of the Settings of mpm.app as it loads: the default policy, then a spinner in the place of the list of managers, with no touch area drawn: the default policy takes the touch area of the system
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+````````
 
 ## General
 
@@ -371,20 +435,21 @@ The app keeps the settings in the `run.mpm.app` defaults domain. A key appears t
 $ defaults read run.mpm.app
 ```
 
-| Setting                                        | Key                       | Values                                                                            | Default       |
-| :--------------------------------------------- | :------------------------ | :-------------------------------------------------------------------------------- | :------------ |
-| *Default policy*                               | `managerPolicy`           | `acceptAll` or `blockAll`                                                         | `acceptAll`   |
-| The switch of each manager                     | `managerExceptions`       | The IDs of the managers whose switch differs from the default policy, with commas | Empty         |
-| *Check every*                                  | `refreshIntervalHours`    | A number of hours, 13 minutes or more                                             | `7`           |
-| *Group packages by manager*                    | `groupByManager`          | Boolean                                                                           | `false`       |
-| *Align versions in a table*                    | `tableRendering`          | Boolean                                                                           | `true`        |
-| *Icon during an upgrade*                       | `upgradeIndicator`        | `spinner` or `hourglass`                                                          | `spinner`     |
-| *Show the states that need attention in color* | `menuBarColor`            | Boolean                                                                           | `false`       |
-| *New outdated packages*                        | `notifyNewOutdated`       | Boolean                                                                           | `false`       |
-| *Failed checks*                                | `notifyFailedCheck`       | Boolean                                                                           | `false`       |
-| *Finished upgrades*                            | `notifyFinishedUpgrade`   | Boolean                                                                           | `false`       |
-| *Updates of mpm.app*                           | `notifyAppUpdate`         | Boolean                                                                           | `false`       |
-| *Run an upgrade*                               | `upgradeInTerminal`       | `false` in the panel, `true` in a terminal                                        | `false`       |
-| *Cooldown policy*                              | `cooldownPolicy`          | `best-effort`, `enforce`, `off` or `configuration`                                | `best-effort` |
-| *Check for updates automatically*              | `SUEnableAutomaticChecks` | Boolean                                                                           | `true`        |
-| *Download and install updates automatically*   | `SUAutomaticallyUpdate`   | Boolean                                                                           | `false`       |
+| Setting                                        | Key                       | Values                                             | Default       |
+| :--------------------------------------------- | :------------------------ | :------------------------------------------------- | :------------ |
+| *Default policy*                               | `managerPolicy`           | `acceptAll` or `blockAll`                          | `acceptAll`   |
+| The managers on *Accept*                       | `managersAccepted`        | The IDs of the managers, with commas               | Empty         |
+| The managers on *Block*                        | `managersBlocked`         | The IDs of the managers, with commas               | Empty         |
+| *Check every*                                  | `refreshIntervalHours`    | A number of hours, 13 minutes or more              | `7`           |
+| *Group packages by manager*                    | `groupByManager`          | Boolean                                            | `false`       |
+| *Align versions in a table*                    | `tableRendering`          | Boolean                                            | `true`        |
+| *Icon during an upgrade*                       | `upgradeIndicator`        | `spinner` or `hourglass`                           | `spinner`     |
+| *Show the states that need attention in color* | `menuBarColor`            | Boolean                                            | `false`       |
+| *New outdated packages*                        | `notifyNewOutdated`       | Boolean                                            | `false`       |
+| *Failed checks*                                | `notifyFailedCheck`       | Boolean                                            | `false`       |
+| *Finished upgrades*                            | `notifyFinishedUpgrade`   | Boolean                                            | `false`       |
+| *Updates of mpm.app*                           | `notifyAppUpdate`         | Boolean                                            | `false`       |
+| *Run an upgrade*                               | `upgradeInTerminal`       | `false` in the panel, `true` in a terminal         | `false`       |
+| *Cooldown policy*                              | `cooldownPolicy`          | `best-effort`, `enforce`, `off` or `configuration` | `best-effort` |
+| *Check for updates automatically*              | `SUEnableAutomaticChecks` | Boolean                                            | `true`        |
+| *Download and install updates automatically*   | `SUAutomaticallyUpdate`   | Boolean                                            | `false`       |

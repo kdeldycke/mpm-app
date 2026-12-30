@@ -44,6 +44,7 @@ final class AppStore {
         service = binary.map { MPMService(binary: $0) }
         notifier = Notifier()
         snapshot = Self.loadCachedSnapshot()
+        convertManagerExceptions()
         scheduleNextCheck()
         observeWake()
         observeDefaultsChanges()
@@ -107,7 +108,7 @@ final class AppStore {
         lastAttempt = Date()
         let selection = managerSelection()
         guard !selection.coversNothing else {
-            lastRefreshError = "No manager is turned on in Settings."
+            lastRefreshError = Self.noManagerMessage
             scheduleNextCheck()
             return
         }
@@ -451,18 +452,31 @@ final class AppStore {
 
     // MARK: Preferences plumbing.
 
-    /// The managers that the Settings turn on: under the block-all policy, the
-    /// exceptions alone; under the accept-all policy, every manager but the
-    /// exceptions.
+    private func managerPolicy() -> ManagerPolicy {
+        defaults.string(forKey: PrefKey.managerPolicy).flatMap(ManagerPolicy.init) ?? .appDefault
+    }
+
+    /// The managers that the Settings let mpm use.
     private func managerSelection() -> ManagerSelection {
-        let exceptions = (defaults.string(forKey: PrefKey.managerExceptions) ?? "")
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        if defaults.string(forKey: PrefKey.managerPolicy) == ManagerPolicy.blockAll.rawValue {
-            return .allow(exceptions)
+        ManagerRules(
+            policy: managerPolicy(),
+            accepted: defaults.string(forKey: PrefKey.managersAccepted) ?? "",
+            blocked: defaults.string(forKey: PrefKey.managersBlocked) ?? ""
+        ).selection
+    }
+
+    /// Gives the managers of a user of `0.4.0` their rules, at the first launch
+    /// of a later version. The old key stays, for a user who goes back.
+    private func convertManagerExceptions() {
+        guard defaults.object(forKey: PrefKey.managersAccepted) == nil,
+            defaults.object(forKey: PrefKey.managersBlocked) == nil,
+            let exceptions = defaults.string(forKey: PrefKey.managerExceptions)
+        else {
+            return
         }
-        return exceptions.isEmpty ? .all : .block(exceptions)
+        let rules = ManagerRules(policy: managerPolicy(), exceptions: exceptions)
+        defaults.set(ManagerRules.list(of: rules.accepted), forKey: PrefKey.managersAccepted)
+        defaults.set(ManagerRules.list(of: rules.blocked), forKey: PrefKey.managersBlocked)
     }
 
     private func refreshInterval() -> TimeInterval {
@@ -555,7 +569,13 @@ final class AppStore {
         }
     }
 
+    /// The error of a check that has no manager to check.
+    private static let noManagerMessage = "The Settings block every manager."
+
     private static func friendlyMessage(_ error: Error) -> String {
+        if let failure = error as? MPMServiceError, failure.isNoManagerSelected {
+            return noManagerMessage
+        }
         if let localized = error as? LocalizedError, let description = localized.errorDescription {
             return description
         }
