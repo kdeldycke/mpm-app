@@ -1,6 +1,6 @@
 # Agent instructions
 
-The commands to build the app, to run its tests and to render its pictures are on the [contributing page](docs/contributing.md).
+The commands to build the app, to run its tests and to render its pictures are on the [contributing page](docs/app/contributing.md).
 
 ## Interface
 
@@ -19,3 +19,8 @@ The commands to build the app, to run its tests and to render its pictures are o
 - **The Settings follow System Settings.** A sidebar of panes, grouped forms, the description of an option under its label, and the version, links and copyright of the app under its icon in *About*.
 - **Each color reads in light and in dark.** Check both pictures of a change. Where a color can vanish on one background, like the bright white of a terminal palette on a white window, use the text color of that background. On a light panel, `.red`, `.green`, `.orange` and `.teal` read at 3.6:1 or less: give a text or a symbol of the panel the `readable` colors of the `Color` extension in `PanelView.swift`.
 - **A small control takes taps in an area of at least 36 by 36 points.** Give each button and link smaller than that `.touchTarget(perform:)`, and keep the size of the control: the guidelines for a touchscreen ask for bigger tap targets, not bigger controls. Keep `TouchTarget.spacing` between two small controls. A row as wide as the panel, like a package or the log of an upgrade, takes no wider touch area, since it would cover the next row: the row itself grows to 36 points when a finger opened the panel, as `PanelInput` decides. A toggle or a picker takes the touch area of the system. What only a tooltip or the Option key gives also has a route by touch: the shortcut menu of the control.
+
+## Landing page
+
+- **The page at the root of mpm.run is written by hand.** Sphinx only fills in the versions of `docs/_templates/landing.html`. Its pictures start from the root of the host, and the ones under `/cli/_static/` come from the documentation of the mpm CLI. To preview the page, serve a built tree over HTTP, with `/cli/` replaced by `https://mpm.run/cli/` in the page.
+- **The size of each capture card comes from its capture.** The width and the menu bar stop of the card are measured from the picture, so a new capture moves both together. To measure a card, render the page headless and read `getBoundingClientRect()` from the dumped DOM.

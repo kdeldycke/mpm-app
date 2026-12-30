@@ -960,11 +960,15 @@ def test_captures_are_referenced_by_the_docs():
     card sizes its image to the card and needs none.
     """
     driver = _capture_driver()
-    page = (PROJECT_ROOT.parent / "docs" / "bar-plugin.md").read_text(encoding="UTF-8")
+    page = (PROJECT_ROOT.parent / "docs" / "app" / "bar-plugin.md").read_text(
+        encoding="UTF-8"
+    )
     produced = {path for shot in driver.SHOTS for path in shot.paths}
     for path in produced:
         assert f"assets/{path.name}" in page, path.name
-    images = re.findall(r"^```\{image\} assets/(?:swiftbar|xbar)-", page, re.MULTILINE)
+    images = re.findall(
+        r"^```\{image\} \.\./assets/(?:swiftbar|xbar)-", page, re.MULTILINE
+    )
     assert page.count(f":scale: {100 // driver.DISPLAY_SCALE}") == len(images)
     # The same globs the capture workflow stages, so a committed file the driver
     # no longer produces is reported here rather than lingering.

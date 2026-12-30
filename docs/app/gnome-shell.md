@@ -6,7 +6,7 @@
 
 The Meta Package Manager project maintains a GNOME Shell extension.
 
-A top bar indicator lists the outdated packages reported by `mpm outdated` across every package manager on the system, and lets you upgrade them one by one or per manager. The `mpm` CLI is installed separately: see [its installation page](https://mpm.run/install/).
+A top bar indicator lists the outdated packages reported by `mpm outdated` across every package manager on the system, and lets you upgrade them one by one or per manager. The `mpm` CLI is installed separately: see [its installation page](https://mpm.run/cli/install/).
 
 Each outdated package carries its version diff colored with the same convention as `mpm outdated`: unchanged prefix in gray, installed-version suffix in red, latest-version suffix in green.
 
@@ -29,7 +29,7 @@ The stable channel. The extension is published at [extensions.gnome.org/extensio
 
 The Install button on that page needs GNOME Shell integration on the host. The site describes it as "two parts: browser extension and native host messaging application". Most distributions package the second part as [`gnome-browser-connector`](https://gitlab.gnome.org/GNOME/gnome-browser-connector). Without both, the button reports the integration as missing.
 
-Two other routes reach the same catalog and need neither part. [Extension Manager](https://github.com/mattjakeman/ExtensionManager) browses and installs it from a desktop application. [`gext`](https://mpm.run/managers/gext/), one of the managers `mpm` wraps, installs it from a shell:
+Two other routes reach the same catalog and need neither part. [Extension Manager](https://github.com/mattjakeman/ExtensionManager) browses and installs it from a desktop application. [`gext`](https://mpm.run/cli/managers/gext/), one of the managers `mpm` wraps, installs it from a shell:
 
 ```shell-session
 $ gext install mpm@kdeldycke.github.io
@@ -110,7 +110,7 @@ Settings live in the extension preferences window, also reachable from the indic
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/gnome-shell-preferences-light.png
+```{image} ../assets/gnome-shell-preferences-light.png
 :alt: The preferences window of the GNOME Shell extension
 :align: center
 :scale: 50
@@ -120,7 +120,7 @@ Settings live in the extension preferences window, also reachable from the indic
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/gnome-shell-preferences-dark.png
+```{image} ../assets/gnome-shell-preferences-dark.png
 :alt: The preferences window of the GNOME Shell extension
 :align: center
 :scale: 50
@@ -144,7 +144,7 @@ Settings live in the extension preferences window, also reachable from the indic
 | `terminal-command`     | Custom terminal emulator, empty to autodetect.                  | String  | Empty   |
 | `post-upgrade-recheck` | Seconds before refreshing the list after an upgrade is started. | Integer | `300`   |
 
-These settings drive the menu layout, the check cadence and how `mpm` is called: everything else comes from `mpm`'s own configuration file, which applies to every run the extension triggers. See [the configuration page of `mpm`](https://mpm.run/configuration/) for the search paths and the full schema.
+These settings drive the menu layout, the check cadence and how `mpm` is called: everything else comes from `mpm`'s own configuration file, which applies to every run the extension triggers. See [the configuration page of `mpm`](https://mpm.run/cli/configuration/) for the search paths and the full schema.
 
 `mpm-options` goes after the extension's own options, so an option set twice takes the value given here. That includes `--verbosity`, which the extension sets to `CRITICAL` to list the outdated packages. A raised level never hides that list: only the exit status of `mpm` marks a check as failed. A successful check drops what `mpm` wrote to standard error. An upgrade run in a terminal shows its log there.
 
@@ -152,7 +152,7 @@ The *About* group at the foot of the window names two versions. The first is the
 
 ## The `PATH` the extension sees
 
-GNOME Shell starts the extension with the environment of the session, which the systemd user manager builds from `environment.d` and, on some distributions, `~/.profile`: it never reads `.bashrc` or `.zshrc`. A manager installed under the home directory, or a `PATH` entry exported from those files, is then invisible to `mpm`, and so is the global bin directory of [`pnpm`](https://mpm.run/managers/pnpm/), without which `pnpm` refuses its global commands.
+GNOME Shell starts the extension with the environment of the session, which the systemd user manager builds from `environment.d` and, on some distributions, `~/.profile`: it never reads `.bashrc` or `.zshrc`. A manager installed under the home directory, or a `PATH` entry exported from those files, is then invisible to `mpm`, and so is the global bin directory of [`pnpm`](https://mpm.run/cli/managers/pnpm/), without which `pnpm` refuses its global commands.
 
 The extension therefore passes `--shell-env` to any `mpm` from `8.0.0` on, for the checks and for the upgrade actions alike. `mpm` runs the login shell once, as an interactive login shell, adopts the environment it exports, and only then looks for managers. The shell has ten seconds to answer, past which `mpm` keeps the environment it started with. Add `--no-shell-env` to `mpm-options` to opt out.
 
@@ -175,15 +175,15 @@ These icons are previews of two desktop icon themes, displayed from their own re
 
 ## Menu actions
 
-Clicking a package runs `mpm --<manager-id> upgrade pkg:<manager-id>/<package-id>`, and a section's *Upgrade all* entry runs `mpm --<manager-id> upgrade --all`. The pURL ties the package to its section's manager, so `mpm` upgrades it without first looking for it in the installed packages. Neither command invokes the package manager directly, so a click is subject to the same policy as the `mpm` run that rendered the menu: manager selection, [`sudo` escalation](https://mpm.run/sudo/), [per-manager overrides](https://mpm.run/overrides/) and the [release-age cooldown](https://mpm.run/cooldown/) all apply. The terminal window a click opens closes on the report of what moved: each package upgraded with its versions, and each one left behind (see [augmentations](https://mpm.run/augmentations/)).
+Clicking a package runs `mpm --<manager-id> upgrade pkg:<manager-id>/<package-id>`, and a section's *Upgrade all* entry runs `mpm --<manager-id> upgrade --all`. The pURL ties the package to its section's manager, so `mpm` upgrades it without first looking for it in the installed packages. Neither command invokes the package manager directly, so a click is subject to the same policy as the `mpm` run that rendered the menu: manager selection, [`sudo` escalation](https://mpm.run/cli/sudo/), [per-manager overrides](https://mpm.run/cli/overrides/) and the [release-age cooldown](https://mpm.run/cli/cooldown/) all apply. The terminal window a click opens closes on the report of what moved: each package upgraded with its versions, and each one left behind (see [augmentations](https://mpm.run/cli/augmentations/)).
 
 With a `cooldown` set, clicking a package of a manager that cannot enforce it natively skips it with a warning instead of upgrading it ungated. Set `policy = "best-effort"` in the `[mpm.cooldown]` table to let those managers run anyway, without the safeguard.
 
-By default the command opens in a terminal window, so the run can be followed and `sudo` can prompt for a password. Turning `upgrade-in-terminal` off runs upgrades silently in the background: system package managers then need passwordless escalation, as `mpm` cannot prompt without a terminal. See the `NOPASSWD` guidance on [the `sudo` page of `mpm`](https://mpm.run/sudo/).
+By default the command opens in a terminal window, so the run can be followed and `sudo` can prompt for a password. Turning `upgrade-in-terminal` off runs upgrades silently in the background: system package managers then need passwordless escalation, as `mpm` cannot prompt without a terminal. See the `NOPASSWD` guidance on [the `sudo` page of `mpm`](https://mpm.run/cli/sudo/).
 
 Since a terminal window detaches from the process actually running the upgrade, the extension cannot tell when it completes: it refreshes the package list a few minutes after launching one (`post-upgrade-recheck`), and a *Check now* entry forces a refresh at any time. A package stays clickable while its upgrade runs: an upgrade you cancelled, or whose terminal you closed too early, can be started again at once, and clicking one that already succeeded is a no-op every manager absorbs. An upgrade run with *Run upgrades in a terminal* off needs none of this waiting: nothing detaches there, so the list refreshes as soon as the upgrade exits. That entry greys out and reads *Checking…* while a check runs, which is the menu half of the panel state above.
 
-A missing `mpm` puts a bootstrap pair in place of the package list: an *Install mpm with uv* entry running `uv tool install --upgrade meta-package-manager`, and an *Open mpm installation instructions* entry opening [the installation page of `mpm`](https://mpm.run/install/) for the systems `uv` does not answer for. Both open through the same terminal path as an upgrade.
+A missing `mpm` puts a bootstrap pair in place of the package list: an *Install mpm with uv* entry running `uv tool install --upgrade meta-package-manager`, and an *Open mpm installation instructions* entry opening [the installation page of `mpm`](https://mpm.run/cli/install/) for the systems `uv` does not answer for. Both open through the same terminal path as an upgrade.
 
 ## Screenshots
 
@@ -197,27 +197,27 @@ The report scrolls past a set height instead of growing the menu to the screen, 
 
 ````{grid} 1 2 2 2
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>group-by-manager = true</code></span><br/><span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>align-columns = true</code></span><br/>(default)
-:img-top: assets/gnome-shell-grouped-table-rendering-light.png
+:img-top: ../assets/gnome-shell-grouped-table-rendering-light.png
 :img-alt: The extension's menu with one section per package manager, the first one unfolded, the failing one carrying a warning icon, each version pair centered on its arrow in a monospaced font
-:link: ../_images/gnome-shell-grouped-table-rendering-light.png
+:link: ../../_images/gnome-shell-grouped-table-rendering-light.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>group-by-manager = true</code></span><br/><span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>align-columns = false</code></span>
-:img-top: assets/gnome-shell-grouped-standard-rendering-light.png
+:img-top: ../assets/gnome-shell-grouped-standard-rendering-light.png
 :img-alt: The extension's menu with one section per package manager, the first one unfolded, the failing one carrying a warning icon, each version pair flush right in the menu font
-:link: ../_images/gnome-shell-grouped-standard-rendering-light.png
+:link: ../../_images/gnome-shell-grouped-standard-rendering-light.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>group-by-manager = false</code></span><br/><span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>align-columns = true</code></span>
-:img-top: assets/gnome-shell-flat-table-rendering-light.png
+:img-top: ../assets/gnome-shell-flat-table-rendering-light.png
 :img-alt: The extension's menu listing outdated packages inline, one header per package manager, with one manager's error shown in red, each version pair centered on its arrow in a monospaced font
-:link: ../_images/gnome-shell-flat-table-rendering-light.png
+:link: ../../_images/gnome-shell-flat-table-rendering-light.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>group-by-manager = false</code></span><br/><span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>align-columns = false</code></span>
-:img-top: assets/gnome-shell-flat-standard-rendering-light.png
+:img-top: ../assets/gnome-shell-flat-standard-rendering-light.png
 :img-alt: The extension's menu listing outdated packages inline, one header per package manager, with one manager's error shown in red, each version pair flush right in the menu font
-:link: ../_images/gnome-shell-flat-standard-rendering-light.png
+:link: ../../_images/gnome-shell-flat-standard-rendering-light.png
 ```
 ````
 `````
@@ -227,27 +227,27 @@ The report scrolls past a set height instead of growing the menu to the screen, 
 
 ````{grid} 1 2 2 2
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>group-by-manager = true</code></span><br/><span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>align-columns = true</code></span><br/>(default)
-:img-top: assets/gnome-shell-grouped-table-rendering-dark.png
+:img-top: ../assets/gnome-shell-grouped-table-rendering-dark.png
 :img-alt: The extension's menu with one section per package manager, the first one unfolded, the failing one carrying a warning icon, each version pair centered on its arrow in a monospaced font
-:link: ../_images/gnome-shell-grouped-table-rendering-dark.png
+:link: ../../_images/gnome-shell-grouped-table-rendering-dark.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>group-by-manager = true</code></span><br/><span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>align-columns = false</code></span>
-:img-top: assets/gnome-shell-grouped-standard-rendering-dark.png
+:img-top: ../assets/gnome-shell-grouped-standard-rendering-dark.png
 :img-alt: The extension's menu with one section per package manager, the first one unfolded, the failing one carrying a warning icon, each version pair flush right in the menu font
-:link: ../_images/gnome-shell-grouped-standard-rendering-dark.png
+:link: ../../_images/gnome-shell-grouped-standard-rendering-dark.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>group-by-manager = false</code></span><br/><span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>align-columns = true</code></span>
-:img-top: assets/gnome-shell-flat-table-rendering-dark.png
+:img-top: ../assets/gnome-shell-flat-table-rendering-dark.png
 :img-alt: The extension's menu listing outdated packages inline, one header per package manager, with one manager's error shown in red, each version pair centered on its arrow in a monospaced font
-:link: ../_images/gnome-shell-flat-table-rendering-dark.png
+:link: ../../_images/gnome-shell-flat-table-rendering-dark.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>group-by-manager = false</code></span><br/><span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>align-columns = false</code></span>
-:img-top: assets/gnome-shell-flat-standard-rendering-dark.png
+:img-top: ../assets/gnome-shell-flat-standard-rendering-dark.png
 :img-alt: The extension's menu listing outdated packages inline, one header per package manager, with one manager's error shown in red, each version pair flush right in the menu font
-:link: ../_images/gnome-shell-flat-standard-rendering-dark.png
+:link: ../../_images/gnome-shell-flat-standard-rendering-dark.png
 ```
 ````
 `````

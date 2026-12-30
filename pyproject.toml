@@ -249,6 +249,11 @@ workflow.paths."tests.yaml" = [
   "Sources/**",
   "Tests/**",
 ]
+# The landing page of the docs shows the version that each of these files holds.
+workflow.extend-paths."docs.yaml" = [
+  "gnome-shell/mpm@kdeldycke.github.io/metadata.json",
+  "vendor/mpm.json",
+]
 # Not `swiftpackagemanager`: its `*.xcodeproj` rule ignores an Xcode project
 # whole, which the re-includes of the `xcode` template cannot undo. `swiftpm` is
 # an empty template.
@@ -280,12 +285,11 @@ dist/
 # mpm binaries that tools/vendor_mpm.py downloads.
 vendor/bin/
 '''
-# Publish the site to the Cloudflare Worker named after the repository. mpm.run
-# serves it under `/app/`, beside the documentation of the mpm CLI: the Docs
-# workflow moves the built tree into an `app` folder, and the Worker holds the
-# routes of that prefix.
+# Publish the site to the Cloudflare Worker named after the repository, which
+# holds `mpm.run` as its custom domain: the landing page at the root, and the
+# mpm.app documentation under `/app/`. The Worker of meta-package-manager answers
+# under `/cli/`. `docs/infrastructure.md` records the whole setup.
 site.deploy = "cloudflare-workers"
-site.path-prefix = "app"
 # Publish every page as `<name>/index.html`, like the rest of mpm.run, so the
 # site serves `/app/install/` instead of `/app/install.html`.
 sphinx.builder = "dirhtml"

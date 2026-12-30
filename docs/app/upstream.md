@@ -2,7 +2,7 @@
 
 The bar plugin and the GNOME Shell extension run inside hosts of their own: Xbar, SwiftBar and GNOME Shell. The app updates itself with Sparkle. This page records what the project sends back to those projects: merged contributions, bug reports, and the workarounds it carries where an upstream declined or has not moved yet.
 
-The entries from before each frontend moved here come from [the upstream page of Meta Package Manager](https://mpm.run/upstream/), which keeps the contributions of the `mpm` CLI.
+The entries from before each frontend moved here come from [the upstream page of Meta Package Manager](https://mpm.run/cli/upstream/), which keeps the contributions of the `mpm` CLI.
 
 ## Code contributed upstream
 

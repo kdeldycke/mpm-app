@@ -14,7 +14,7 @@ The sidebar groups the Settings in five panes. The pictures show the default val
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/settings-managers-light.png
+```{image} ../assets/settings-managers-light.png
 :alt: The Managers pane of the Settings of mpm.app: the default policy, then a switch for each manager
 :align: center
 :scale: 50
@@ -24,7 +24,7 @@ The sidebar groups the Settings in five panes. The pictures show the default val
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/settings-managers-dark.png
+```{image} ../assets/settings-managers-dark.png
 :alt: The Managers pane of the Settings of mpm.app: the default policy, then a switch for each manager
 :align: center
 :scale: 50
@@ -40,7 +40,7 @@ The sidebar groups the Settings in five panes. The pictures show the default val
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/settings-managers-touch-light.png
+```{image} ../assets/settings-managers-touch-light.png
 :alt: The Managers pane of the Settings of mpm.app: the default policy, then a switch for each manager, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -50,7 +50,7 @@ The sidebar groups the Settings in five panes. The pictures show the default val
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/settings-managers-touch-dark.png
+```{image} ../assets/settings-managers-touch-dark.png
 :alt: The Managers pane of the Settings of mpm.app: the default policy, then a switch for each manager, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -79,7 +79,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/settings-general-light.png
+```{image} ../assets/settings-general-light.png
 :alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login
 :align: center
 :scale: 50
@@ -89,7 +89,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/settings-general-dark.png
+```{image} ../assets/settings-general-dark.png
 :alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login
 :align: center
 :scale: 50
@@ -105,7 +105,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/settings-general-touch-light.png
+```{image} ../assets/settings-general-touch-light.png
 :alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login, with no touch area drawn: its controls take the touch area of the system
 :align: center
 :scale: 50
@@ -115,7 +115,7 @@ A change of the default policy leaves each switch as it is. *Select All* and *Se
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/settings-general-touch-dark.png
+```{image} ../assets/settings-general-touch-dark.png
 :alt: The General pane of the Settings of mpm.app: the period of the checks, the layout of the panel, the menu bar and the launch at login, with no touch area drawn: its controls take the touch area of the system
 :align: center
 :scale: 50
@@ -157,7 +157,7 @@ The footer of the panel shows when the last check ran and when the next one runs
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/settings-upgrades-light.png
+```{image} ../assets/settings-upgrades-light.png
 :alt: The Upgrades pane of the Settings of mpm.app: where an upgrade runs, the cooldown policy and the configuration of mpm
 :align: center
 :scale: 50
@@ -167,7 +167,7 @@ The footer of the panel shows when the last check ran and when the next one runs
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/settings-upgrades-dark.png
+```{image} ../assets/settings-upgrades-dark.png
 :alt: The Upgrades pane of the Settings of mpm.app: where an upgrade runs, the cooldown policy and the configuration of mpm
 :align: center
 :scale: 50
@@ -183,7 +183,7 @@ The footer of the panel shows when the last check ran and when the next one runs
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/settings-upgrades-touch-light.png
+```{image} ../assets/settings-upgrades-touch-light.png
 :alt: The Upgrades pane of the Settings of mpm.app: where an upgrade runs, the cooldown policy and the configuration of mpm, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -193,7 +193,7 @@ The footer of the panel shows when the last check ran and when the next one runs
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/settings-upgrades-touch-dark.png
+```{image} ../assets/settings-upgrades-touch-dark.png
 :alt: The Upgrades pane of the Settings of mpm.app: where an upgrade runs, the cooldown policy and the configuration of mpm, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -212,14 +212,14 @@ To run one upgrade the other way, hold Option while you click it, or pick the pl
 
 An upgrade that replaces an app, like the upgrade of a Homebrew cask, needs the *App Management* permission of macOS. In the panel, mpm.app needs it. In a terminal, the terminal app needs it. Without it, macOS stops the upgrade and shows *mpm.app was prevented from modifying apps on your Mac*. A click on that notification opens *System Settings* > *Privacy & Security* > *App Management*: turn on mpm.app there, then run the upgrade again.
 
-*Cooldown policy* tells mpm what to do with a manager that cannot hold back the releases younger than the [cooldown](https://mpm.run/cooldown/) period:
+*Cooldown policy* tells mpm what to do with a manager that cannot hold back the releases younger than the [cooldown](https://mpm.run/cli/cooldown/) period:
 
 - *Best effort* upgrades such a manager anyway.
 - *Enforce* skips it.
 - *Off* ignores the cooldown for every manager.
 - *From the mpm configuration* lets the `policy` key of `[mpm.cooldown]` decide.
 
-*mpm configuration* shows the [configuration file](https://mpm.run/configuration/) that mpm loads, with a button to open it and a button to show it in the Finder. Without a file, it shows the folder where mpm looks for one. The file applies to each mpm call of the app.
+*mpm configuration* shows the [configuration file](https://mpm.run/cli/configuration/) that mpm loads, with a button to open it and a button to show it in the Finder. Without a file, it shows the folder where mpm looks for one. The file applies to each mpm call of the app.
 
 ## Notifications
 
@@ -231,7 +231,7 @@ An upgrade that replaces an app, like the upgrade of a Homebrew cask, needs the 
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/settings-notifications-light.png
+```{image} ../assets/settings-notifications-light.png
 :alt: The Notifications pane of the Settings of mpm.app: a switch for new outdated packages, failed checks, finished upgrades and updates of mpm.app
 :align: center
 :scale: 50
@@ -241,7 +241,7 @@ An upgrade that replaces an app, like the upgrade of a Homebrew cask, needs the 
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/settings-notifications-dark.png
+```{image} ../assets/settings-notifications-dark.png
 :alt: The Notifications pane of the Settings of mpm.app: a switch for new outdated packages, failed checks, finished upgrades and updates of mpm.app
 :align: center
 :scale: 50
@@ -257,7 +257,7 @@ An upgrade that replaces an app, like the upgrade of a Homebrew cask, needs the 
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/settings-notifications-touch-light.png
+```{image} ../assets/settings-notifications-touch-light.png
 :alt: The Notifications pane of the Settings of mpm.app: a switch for new outdated packages, failed checks, finished upgrades and updates of mpm.app, with no touch area drawn: its controls take the touch area of the system
 :align: center
 :scale: 50
@@ -267,7 +267,7 @@ An upgrade that replaces an app, like the upgrade of a Homebrew cask, needs the 
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/settings-notifications-touch-dark.png
+```{image} ../assets/settings-notifications-touch-dark.png
 :alt: The Notifications pane of the Settings of mpm.app: a switch for new outdated packages, failed checks, finished upgrades and updates of mpm.app, with no touch area drawn: its controls take the touch area of the system
 :align: center
 :scale: 50
@@ -301,7 +301,7 @@ A click on the icon of the app, at the top left of the panel, opens the Settings
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/settings-about-light.png
+```{image} ../assets/settings-about-light.png
 :alt: The About pane of the Settings of mpm.app: its icon, version and links, the updates of the app, then the version and the path of its mpm
 :align: center
 :scale: 50
@@ -311,7 +311,7 @@ A click on the icon of the app, at the top left of the panel, opens the Settings
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/settings-about-dark.png
+```{image} ../assets/settings-about-dark.png
 :alt: The About pane of the Settings of mpm.app: its icon, version and links, the updates of the app, then the version and the path of its mpm
 :align: center
 :scale: 50
@@ -327,7 +327,7 @@ A click on the icon of the app, at the top left of the panel, opens the Settings
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/settings-about-touch-light.png
+```{image} ../assets/settings-about-touch-light.png
 :alt: The About pane of the Settings of mpm.app: its icon, version and links, the updates of the app, then the version and the path of its mpm, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -337,7 +337,7 @@ A click on the icon of the app, at the top left of the panel, opens the Settings
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/settings-about-touch-dark.png
+```{image} ../assets/settings-about-touch-dark.png
 :alt: The About pane of the Settings of mpm.app: its icon, version and links, the updates of the app, then the version and the path of its mpm, and the touch area of each small control drawn over it
 :align: center
 :scale: 50

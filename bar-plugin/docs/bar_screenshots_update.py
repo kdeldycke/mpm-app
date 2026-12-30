@@ -78,8 +78,8 @@ a macOS menu bar would make no sense of.
 """
 
 ASSET_DIR = PROJECT_ROOT.parent / "docs" / "assets"
-"""The assets of the documentation site, beside `bar-plugin.md`, the page that
-shows the captures.
+"""The assets of the documentation site. `docs/app/bar-plugin.md` shows the
+captures.
 """
 
 PLUGIN_SOURCE = PROJECT_ROOT / "bar_plugin.py"

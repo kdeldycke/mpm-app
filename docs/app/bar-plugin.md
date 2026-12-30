@@ -6,7 +6,7 @@
 
 The Meta Package Manager project is actively maintaining a plugin that is both compatible with [SwiftBar](https://github.com/swiftbar/SwiftBar) and [Xbar](https://github.com/matryer/xbar).
 
-The plugin is written in Python and is a small wrapper around the `mpm` CLI: the menu it puts in the macOS menu bar lists the outdated packages `mpm outdated` reports across every package manager on the system, and upgrades them one by one or per manager. `mpm` `6.4.0` or newer is required, and is installed separately: see [its installation page](https://mpm.run/install/).
+The plugin is written in Python and is a small wrapper around the `mpm` CLI: the menu it puts in the macOS menu bar lists the outdated packages `mpm outdated` reports across every package manager on the system, and upgrades them one by one or per manager. `mpm` `6.4.0` or newer is required, and is installed separately: see [its installation page](https://mpm.run/cli/install/).
 
 Each outdated package carries its version diff colored with the same convention as `mpm outdated`: unchanged prefix in gray, installed-version suffix in red, latest-version suffix in green. SwiftBar renders the colors natively (package lines carry the `ansi=true` parameter); Xbar strips the color codes and shows plain text. On the translucent menus of recent macOS releases the suffixes adapt to the menu appearance, since the default system colors lose contrast against the material: a light menu darkens both suffixes, and a dark menu brightens the green.
 
@@ -38,7 +38,7 @@ The plugin is configurable with these environment variables:
 SwiftBar renders two things differently from Xbar: the outdated count sits in a native badge on each manager header rather than in its label, and the grouped layout folds every section into an inline accordion ([swiftbar/SwiftBar#480](https://github.com/swiftbar/SwiftBar/pull/480)) that expands in place without dismissing the menu. Both are visible in the screenshots below, where the count on each accordion header sits right of its badge's center ([swiftbar/SwiftBar#557](https://github.com/swiftbar/SwiftBar/issues/557)).
 ```
 
-These variables drive the menu layout and the options passed to `mpm`: everything else comes from `mpm`'s own configuration file, which applies to every run the plugin triggers. See [the configuration page of `mpm`](https://mpm.run/configuration/) for the search paths and the full schema.
+These variables drive the menu layout and the options passed to `mpm`: everything else comes from `mpm`'s own configuration file, which applies to every run the plugin triggers. See [the configuration page of `mpm`](https://mpm.run/cli/configuration/) for the search paths and the full schema.
 
 SwiftBar exposes them in its preferences, under *Code Plugins*, in a pane that cannot be resized and opens on the plugin's metadata ([swiftbar/SwiftBar#555](https://github.com/swiftbar/SwiftBar/issues/555)).
 
@@ -48,13 +48,13 @@ SwiftBar exposes them in its preferences, under *Code Plugins*, in a pane that c
 
 ````{grid} 1 2 2 2
 ```{grid-item-card} As the pane opens
-:img-top: assets/swiftbar-preferences-light.png
-:link: ../_images/swiftbar-preferences-light.png
+:img-top: ../assets/swiftbar-preferences-light.png
+:link: ../../_images/swiftbar-preferences-light.png
 ```
 
 ```{grid-item-card} Scrolled down to the variables
-:img-top: assets/swiftbar-preferences-variables-light.png
-:link: ../_images/swiftbar-preferences-variables-light.png
+:img-top: ../assets/swiftbar-preferences-variables-light.png
+:link: ../../_images/swiftbar-preferences-variables-light.png
 ```
 ````
 `````
@@ -64,13 +64,13 @@ SwiftBar exposes them in its preferences, under *Code Plugins*, in a pane that c
 
 ````{grid} 1 2 2 2
 ```{grid-item-card} As the pane opens
-:img-top: assets/swiftbar-preferences-dark.png
-:link: ../_images/swiftbar-preferences-dark.png
+:img-top: ../assets/swiftbar-preferences-dark.png
+:link: ../../_images/swiftbar-preferences-dark.png
 ```
 
 ```{grid-item-card} Scrolled down to the variables
-:img-top: assets/swiftbar-preferences-variables-dark.png
-:link: ../_images/swiftbar-preferences-variables-dark.png
+:img-top: ../assets/swiftbar-preferences-variables-dark.png
+:link: ../../_images/swiftbar-preferences-variables-dark.png
 ```
 ````
 `````
@@ -82,7 +82,7 @@ A macOS menu cannot scroll sideways, so `VAR_MAX_VERSION_WIDTH` keeps a row from
 
 ## Menu actions
 
-Clicking a package runs `mpm --<manager-id> upgrade pkg:<manager-id>/<package-id>`, and a section's *Upgrade all* entry runs `mpm --<manager-id> upgrade --all`. The pURL ties the package to its section's manager, so `mpm` upgrades it without first looking for it in the installed packages. Neither command invokes the package manager directly, so a click is subject to the same policy as the `mpm` run that rendered the menu: manager selection, [`sudo` escalation](https://mpm.run/sudo/), [per-manager overrides](https://mpm.run/overrides/) and the [release-age cooldown](https://mpm.run/cooldown/) all apply. The terminal window a click opens closes on the report of what moved: each package upgraded with its versions, and each one left behind (see [augmentations](https://mpm.run/augmentations/)).
+Clicking a package runs `mpm --<manager-id> upgrade pkg:<manager-id>/<package-id>`, and a section's *Upgrade all* entry runs `mpm --<manager-id> upgrade --all`. The pURL ties the package to its section's manager, so `mpm` upgrades it without first looking for it in the installed packages. Neither command invokes the package manager directly, so a click is subject to the same policy as the `mpm` run that rendered the menu: manager selection, [`sudo` escalation](https://mpm.run/cli/sudo/), [per-manager overrides](https://mpm.run/cli/overrides/) and the [release-age cooldown](https://mpm.run/cli/cooldown/) all apply. The terminal window a click opens closes on the report of what moved: each package upgraded with its versions, and each one left behind (see [augmentations](https://mpm.run/cli/augmentations/)).
 
 With a `cooldown` set, clicking a package of a manager that cannot enforce it natively skips it with a warning instead of upgrading it ungated. Set `policy = "best-effort"` in the `[mpm.cooldown]` table to let those managers run anyway, without the safeguard.
 
@@ -117,23 +117,23 @@ Each layout is captured in both system appearances, and the tabs are synchronize
 
 ````{grid} 1 2 2 2
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_GROUP_BY_MANAGER = True</code></span><br/><span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_ALIGN_COLUMNS = True</code></span><br/>(default)
-:img-top: assets/swiftbar-grouped-table-rendering-light.png
-:link: ../_images/swiftbar-grouped-table-rendering-light.png
+:img-top: ../assets/swiftbar-grouped-table-rendering-light.png
+:link: ../../_images/swiftbar-grouped-table-rendering-light.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_GROUP_BY_MANAGER = True</code></span><br/><span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_ALIGN_COLUMNS = False</code></span>
-:img-top: assets/swiftbar-grouped-standard-rendering-light.png
-:link: ../_images/swiftbar-grouped-standard-rendering-light.png
+:img-top: ../assets/swiftbar-grouped-standard-rendering-light.png
+:link: ../../_images/swiftbar-grouped-standard-rendering-light.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_GROUP_BY_MANAGER = False</code></span><br/><span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_ALIGN_COLUMNS = True</code></span>
-:img-top: assets/swiftbar-flat-table-rendering-light.png
-:link: ../_images/swiftbar-flat-table-rendering-light.png
+:img-top: ../assets/swiftbar-flat-table-rendering-light.png
+:link: ../../_images/swiftbar-flat-table-rendering-light.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_GROUP_BY_MANAGER = False</code></span><br/><span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_ALIGN_COLUMNS = False</code></span>
-:img-top: assets/swiftbar-flat-standard-rendering-light.png
-:link: ../_images/swiftbar-flat-standard-rendering-light.png
+:img-top: ../assets/swiftbar-flat-standard-rendering-light.png
+:link: ../../_images/swiftbar-flat-standard-rendering-light.png
 ```
 ````
 `````
@@ -143,23 +143,23 @@ Each layout is captured in both system appearances, and the tabs are synchronize
 
 ````{grid} 1 2 2 2
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_GROUP_BY_MANAGER = True</code></span><br/><span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_ALIGN_COLUMNS = True</code></span><br/>(default)
-:img-top: assets/swiftbar-grouped-table-rendering-dark.png
-:link: ../_images/swiftbar-grouped-table-rendering-dark.png
+:img-top: ../assets/swiftbar-grouped-table-rendering-dark.png
+:link: ../../_images/swiftbar-grouped-table-rendering-dark.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_GROUP_BY_MANAGER = True</code></span><br/><span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_ALIGN_COLUMNS = False</code></span>
-:img-top: assets/swiftbar-grouped-standard-rendering-dark.png
-:link: ../_images/swiftbar-grouped-standard-rendering-dark.png
+:img-top: ../assets/swiftbar-grouped-standard-rendering-dark.png
+:link: ../../_images/swiftbar-grouped-standard-rendering-dark.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_GROUP_BY_MANAGER = False</code></span><br/><span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_ALIGN_COLUMNS = True</code></span>
-:img-top: assets/swiftbar-flat-table-rendering-dark.png
-:link: ../_images/swiftbar-flat-table-rendering-dark.png
+:img-top: ../assets/swiftbar-flat-table-rendering-dark.png
+:link: ../../_images/swiftbar-flat-table-rendering-dark.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_GROUP_BY_MANAGER = False</code></span><br/><span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_ALIGN_COLUMNS = False</code></span>
-:img-top: assets/swiftbar-flat-standard-rendering-dark.png
-:link: ../_images/swiftbar-flat-standard-rendering-dark.png
+:img-top: ../assets/swiftbar-flat-standard-rendering-dark.png
+:link: ../../_images/swiftbar-flat-standard-rendering-dark.png
 ```
 ````
 `````
@@ -173,23 +173,23 @@ Each layout is captured in both system appearances, and the tabs are synchronize
 
 ````{grid} 1 2 2 2
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_GROUP_BY_MANAGER = True</code></span><br/><span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_ALIGN_COLUMNS = True</code></span><br/>(default)
-:img-top: assets/xbar-grouped-table-rendering-light.png
-:link: ../_images/xbar-grouped-table-rendering-light.png
+:img-top: ../assets/xbar-grouped-table-rendering-light.png
+:link: ../../_images/xbar-grouped-table-rendering-light.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_GROUP_BY_MANAGER = True</code></span><br/><span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_ALIGN_COLUMNS = False</code></span>
-:img-top: assets/xbar-grouped-standard-rendering-light.png
-:link: ../_images/xbar-grouped-standard-rendering-light.png
+:img-top: ../assets/xbar-grouped-standard-rendering-light.png
+:link: ../../_images/xbar-grouped-standard-rendering-light.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_GROUP_BY_MANAGER = False</code></span><br/><span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_ALIGN_COLUMNS = True</code></span>
-:img-top: assets/xbar-flat-table-rendering-light.png
-:link: ../_images/xbar-flat-table-rendering-light.png
+:img-top: ../assets/xbar-flat-table-rendering-light.png
+:link: ../../_images/xbar-flat-table-rendering-light.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_GROUP_BY_MANAGER = False</code></span><br/><span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_ALIGN_COLUMNS = False</code></span>
-:img-top: assets/xbar-flat-standard-rendering-light.png
-:link: ../_images/xbar-flat-standard-rendering-light.png
+:img-top: ../assets/xbar-flat-standard-rendering-light.png
+:link: ../../_images/xbar-flat-standard-rendering-light.png
 ```
 ````
 `````
@@ -199,23 +199,23 @@ Each layout is captured in both system appearances, and the tabs are synchronize
 
 ````{grid} 1 2 2 2
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_GROUP_BY_MANAGER = True</code></span><br/><span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_ALIGN_COLUMNS = True</code></span><br/>(default)
-:img-top: assets/xbar-grouped-table-rendering-dark.png
-:link: ../_images/xbar-grouped-table-rendering-dark.png
+:img-top: ../assets/xbar-grouped-table-rendering-dark.png
+:link: ../../_images/xbar-grouped-table-rendering-dark.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_GROUP_BY_MANAGER = True</code></span><br/><span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_ALIGN_COLUMNS = False</code></span>
-:img-top: assets/xbar-grouped-standard-rendering-dark.png
-:link: ../_images/xbar-grouped-standard-rendering-dark.png
+:img-top: ../assets/xbar-grouped-standard-rendering-dark.png
+:link: ../../_images/xbar-grouped-standard-rendering-dark.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_GROUP_BY_MANAGER = False</code></span><br/><span class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success"><code>VAR_ALIGN_COLUMNS = True</code></span>
-:img-top: assets/xbar-flat-table-rendering-dark.png
-:link: ../_images/xbar-flat-table-rendering-dark.png
+:img-top: ../assets/xbar-flat-table-rendering-dark.png
+:link: ../../_images/xbar-flat-table-rendering-dark.png
 ```
 
 ```{grid-item-card} <span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_GROUP_BY_MANAGER = False</code></span><br/><span class="sd-sphinx-override sd-badge sd-outline-success sd-text-success"><code>VAR_ALIGN_COLUMNS = False</code></span>
-:img-top: assets/xbar-flat-standard-rendering-dark.png
-:link: ../_images/xbar-flat-standard-rendering-dark.png
+:img-top: ../assets/xbar-flat-standard-rendering-dark.png
+:link: ../../_images/xbar-flat-standard-rendering-dark.png
 ```
 ````
 `````
@@ -340,7 +340,7 @@ The menu answers that in place, in its *About* row. The plugin and the `mpm` it 
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/swiftbar-about-light.png
+```{image} ../assets/swiftbar-about-light.png
 :alt: The About submenu of the plugin, naming the mpm it resolved
 :align: center
 :scale: 50
@@ -350,7 +350,7 @@ The menu answers that in place, in its *About* row. The plugin and the `mpm` it 
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/swiftbar-about-dark.png
+```{image} ../assets/swiftbar-about-dark.png
 :alt: The About submenu of the plugin, naming the mpm it resolved
 :align: center
 :scale: 50
@@ -358,7 +358,7 @@ The menu answers that in place, in its *About* row. The plugin and the `mpm` it 
 `````
 ``````
 
-When no candidate answers, or the one that answers is older than the version the plugin requires, the menu carries a bootstrap pair in place of the package list: an *Install mpm >= 6.4.0 with uv* entry running `uv tool install --upgrade meta-package-manager`, which reads *Upgrade* in place of *Install* when an `mpm` answers but is too old, and an *Open mpm installation instructions* entry opening [the installation page of `mpm`](https://mpm.run/install/) for the systems `uv` does not answer for.
+When no candidate answers, or the one that answers is older than the version the plugin requires, the menu carries a bootstrap pair in place of the package list: an *Install mpm >= 6.4.0 with uv* entry running `uv tool install --upgrade meta-package-manager`, which reads *Upgrade* in place of *Install* when an `mpm` answers but is too old, and an *Open mpm installation instructions* entry opening [the installation page of `mpm`](https://mpm.run/cli/install/) for the systems `uv` does not answer for.
 
 To see every candidate it considered, and not the winner alone, ask the plugin. It prints each one it found, in the order it ranked them, with the version it answered and the error it failed with:
 
@@ -368,7 +368,7 @@ $ python3 ~/.swiftbar/meta_package_manager.7h.py --search-mpm
 
 ## The `PATH` the menu sees
 
-A menu bar app starts its plugins outside a terminal, so the `PATH` they get is not the one a terminal builds. SwiftBar runs each plugin through the user's login shell, as `$SHELL -l -c`: `.zprofile` is read, `.zshrc` is not. Xbar runs the plugin directly, with the `PATH` of the desktop session, which is `/usr/bin:/bin:/usr/sbin:/sbin`. A manager installed under the home directory is then invisible to `mpm`, and [`pnpm`](https://mpm.run/managers/pnpm/) refuses its global commands until its bin directory is on that `PATH`.
+A menu bar app starts its plugins outside a terminal, so the `PATH` they get is not the one a terminal builds. SwiftBar runs each plugin through the user's login shell, as `$SHELL -l -c`: `.zprofile` is read, `.zshrc` is not. Xbar runs the plugin directly, with the `PATH` of the desktop session, which is `/usr/bin:/bin:/usr/sbin:/sbin`. A manager installed under the home directory is then invisible to `mpm`, and [`pnpm`](https://mpm.run/cli/managers/pnpm/) refuses its global commands until its bin directory is on that `PATH`.
 
 The plugin therefore passes `--shell-env` to any `mpm` from `8.0.0` on. `mpm` runs the login shell once more, as an interactive login shell this time, adopts the environment it exports, and only then looks for managers: the menu lists what a terminal would. The shell has ten seconds to answer, past which `mpm` keeps the `PATH` it started with and says so at the `WARNING` level. Set `VAR_MPM_OPTIONS` to `--no-shell-env` to opt out.
 
@@ -458,7 +458,7 @@ Open a pull request on [matryer/xbar-plugins](https://github.com/matryer/xbar-pl
 
 ## Changelog
 
-The changes made while the plugin lived in Meta Package Manager are in [its changelog](https://mpm.run/changelog/), under `[bar-plugin]`.
+The changes made while the plugin lived in Meta Package Manager are in [its changelog](https://mpm.run/cli/changelog/), under `[bar-plugin]`.
 
 [^1]: Source: [https://endoflife.date/macos](https://endoflife.date/macos)
 

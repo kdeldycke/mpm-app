@@ -1,6 +1,6 @@
 # {octicon}`milestone` History
 
-mpm.app descends from the [Xbar and SwiftBar plugin](bar-plugin.md) of [Meta Package Manager](https://github.com/kdeldycke/meta-package-manager). The [history of Meta Package Manager](https://mpm.run/history/) tells where that plugin comes from.
+mpm.app descends from the [Xbar and SwiftBar plugin](bar-plugin.md) of [Meta Package Manager](https://github.com/kdeldycke/meta-package-manager). The [history of Meta Package Manager](https://mpm.run/cli/history/) tells where that plugin comes from.
 
 The plugin is a Python script that Xbar or SwiftBar runs on a schedule. It prints the outdated packages that `mpm` reports as a menu in the macOS menu bar, and each item of the menu upgrades one package.
 

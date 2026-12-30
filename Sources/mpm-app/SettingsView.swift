@@ -795,10 +795,10 @@ struct SettingsView: View {
     }
 
     /// Where the mpm documentation describes its configuration file.
-    private static let configurationPage = URL(string: "https://mpm.run/configuration/")!
+    private static let configurationPage = URL(string: "https://mpm.run/cli/configuration/")!
 
     /// Where the mpm documentation describes the release-age cooldown.
-    private static let cooldownPage = URL(string: "https://mpm.run/cooldown/")!
+    private static let cooldownPage = URL(string: "https://mpm.run/cli/cooldown/")!
 
     // MARK: Manager selection.
 
@@ -1080,7 +1080,7 @@ struct SettingsView: View {
     /// anchors each release on its version: `#v8-3-1` for `8.3.1`.
     private static func changelogURL(_ version: String) -> URL {
         let anchor = "v" + version.replacingOccurrences(of: ".", with: "-")
-        return URL(string: "https://mpm.run/changelog/#\(anchor)") ?? URL(fileURLWithPath: "/")
+        return URL(string: "https://mpm.run/cli/changelog/#\(anchor)") ?? URL(fileURLWithPath: "/")
     }
 
     private static func releaseURL(_ version: String) -> URL {
@@ -1090,7 +1090,7 @@ struct SettingsView: View {
     /// The page of a manager in the mpm documentation, which links to the
     /// manager's own homepage.
     private static func managerPage(_ managerID: String) -> URL {
-        URL(string: "https://mpm.run/managers/\(managerID)/") ?? URL(fileURLWithPath: "/")
+        URL(string: "https://mpm.run/cli/managers/\(managerID)/") ?? URL(fileURLWithPath: "/")
     }
 
     // MARK: Launch at login.

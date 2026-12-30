@@ -133,7 +133,7 @@ INSTALL_ARGV = ("uv", "tool", "install", "--upgrade", "meta-package-manager")
 """Install command offered when no runnable `mpm` is found.
 
 A global [`uv tool`](https://docs.astral.sh/uv/concepts/tools/) install is the
-first method on the [installation page](https://mpm.run/install/). It puts
+first method on the [installation page](https://mpm.run/cli/install/). It puts
 `mpm` on the `PATH` of every shell. A `pip install` puts it in one
 interpreter, which may not be the one that runs this plugin. `--upgrade` also
 covers an `mpm` that is too old, so the command needs no version specifier:
@@ -145,7 +145,7 @@ The GNOME Shell extension offers the same command in its own menu for a missing
 `mpm`, and `gnome-shell/tests/test_gnome_extension.py` holds the two equal.
 """
 
-INSTALL_DOCS_URL = "https://mpm.run/install/"
+INSTALL_DOCS_URL = "https://mpm.run/cli/install/"
 """Installation page, offered beside {data}`INSTALL_ARGV`.
 
 `uv` may be missing too, and it is not the only method: a distribution

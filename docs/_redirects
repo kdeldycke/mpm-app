@@ -1,0 +1,221 @@
+# Redirect rules of Cloudflare, copied to the root of the site by `html_extra_path`
+# in `conf.py`.
+#
+# mpm.run opened as the documentation of the mpm CLI, which now answers under
+# `/cli/`: kdeldycke/meta-package-manager publishes it there. The rules below send
+# each address that it had at the root to its page under `/cli/`, with the ones that
+# it had already retired. Keep them while old links exist: released builds of the
+# CLI, the app, the bar plugin and the GNOME Shell extension link to those addresses.
+#
+# Three hosts published that documentation:
+#
+#   2016-12-25 to 2021-10-08   Read the Docs, `meta-package-manager.readthedocs.io`
+#   2021-10-08 to 2026-08-15   GitHub Pages, `kdeldycke.github.io/meta-package-manager`
+#   since 2026-08-15           Cloudflare, `mpm.run`
+#
+# GitHub Pages still answers each `kdeldycke.github.io/meta-package-manager/` address
+# with a `301` to the same path of mpm.run, so its links reach the rules below. The
+# Read the Docs project is deleted and its host answers `404`: no link of that time
+# can arrive.
+#
+# A page answered at `/<name>.html` until 2026-08-15, then at `/<name>/`.
+#
+# The order of the rules matters. Cloudflare counts a rule as static only above the
+# first rule that holds a `*` or a `:placeholder`. From there on, each line uses the
+# budget of 100 dynamic rules, and Cloudflare drops every rule past it. So:
+#
+#   1. The exact rules come first, then the ones with a `*` or a `:placeholder`.
+#   2. The second part stays under 100 rules.
+#
+# `repomatic lint-repo` checks both. `check_redirects` in `conf.py` checks that no
+# rule hides a page of this site or leads to a missing one.
+#
+# A rule matches the whole path: `:name` never crosses a slash and never matches an
+# empty text, and `*` can match one. `/a` and `/a/` are two sources.
+# See https://kevin.deldycke.com/2022/cloudflare-commands#pages-redirects
+
+# The home of the documentation answered at `/cli/` already.
+/cli.html                                               /cli/                                           301
+
+# The pages.
+/add-new-manager                                        /cli/add-new-manager/                           301
+/add-new-manager/                                       /cli/add-new-manager/                           301
+/add-packaging-channel                                  /cli/add-packaging-channel/                     301
+/add-packaging-channel/                                 /cli/add-packaging-channel/                     301
+/augmentations                                          /cli/augmentations/                             301
+/augmentations/                                         /cli/augmentations/                             301
+/benchmark                                              /cli/benchmark/                                 301
+/benchmark/                                             /cli/benchmark/                                 301
+/binaries                                               /cli/binaries/                                  301
+/binaries/                                              /cli/binaries/                                  301
+/changelog                                              /cli/changelog/                                 301
+/changelog/                                             /cli/changelog/                                 301
+/cli-parameters                                         /cli/cli-parameters/                            301
+/cli-parameters/                                        /cli/cli-parameters/                            301
+/code-of-conduct                                        /cli/code-of-conduct/                           301
+/code-of-conduct/                                       /cli/code-of-conduct/                           301
+/concurrency                                            /cli/concurrency/                               301
+/concurrency/                                           /cli/concurrency/                               301
+/configuration                                          /cli/configuration/                             301
+/configuration/                                         /cli/configuration/                             301
+/contributing                                           /cli/contributing/                              301
+/contributing/                                          /cli/contributing/                              301
+/cooldown                                               /cli/cooldown/                                  301
+/cooldown/                                              /cli/cooldown/                                  301
+/distributions                                          /cli/distributions/                             301
+/distributions/                                         /cli/distributions/                             301
+/dump                                                   /cli/dump/                                      301
+/dump/                                                  /cli/dump/                                      301
+/duplicates                                             /cli/duplicates/                                301
+/duplicates/                                            /cli/duplicates/                                301
+/falsehoods                                             /cli/falsehoods/                                301
+/falsehoods/                                            /cli/falsehoods/                                301
+/genindex                                               /cli/genindex/                                  301
+/genindex/                                              /cli/genindex/                                  301
+/history                                                /cli/history/                                   301
+/history/                                               /cli/history/                                   301
+/install                                                /cli/install/                                   301
+/install/                                               /cli/install/                                   301
+/license                                                /cli/license/                                   301
+/license/                                               /cli/license/                                   301
+/man                                                    /cli/man/                                       301
+/man/                                                   /cli/man/                                       301
+/managers                                               /cli/managers/                                  301
+/managers/                                              /cli/managers/                                  301
+/output-formats                                         /cli/output-formats/                            301
+/output-formats/                                        /cli/output-formats/                            301
+/overrides                                              /cli/overrides/                                 301
+/overrides/                                             /cli/overrides/                                 301
+/packaging                                              /cli/packaging/                                 301
+/packaging/                                             /cli/packaging/                                 301
+/py-modindex                                            /cli/py-modindex/                               301
+/py-modindex/                                           /cli/py-modindex/                               301
+/releasing                                              /cli/releasing/                                 301
+/releasing/                                             /cli/releasing/                                 301
+/sbom                                                   /cli/sbom/                                      301
+/sbom/                                                  /cli/sbom/                                      301
+/security                                               /cli/security/                                  301
+/security/                                              /cli/security/                                  301
+/sudo                                                   /cli/sudo/                                      301
+/sudo/                                                  /cli/sudo/                                      301
+/todolist                                               /cli/todolist/                                  301
+/todolist/                                              /cli/todolist/                                  301
+/unsupported                                            /cli/unsupported/                               301
+/unsupported/                                           /cli/unsupported/                               301
+/upstream                                               /cli/upstream/                                  301
+/upstream/                                              /cli/upstream/                                  301
+
+# The files that other sites, shared links and published packages name: the
+# inventory of Sphinx, the list of pages, the icon of the Chocolatey package and
+# the preview image of a link.
+/objects.inv                                            /cli/objects.inv                                301
+/sitemap.xml                                            /cli/sitemap.xml                                301
+/_static/banner-social-dark.png                         /cli/_static/banner-social-dark.png             301
+/_static/icon.png                                       /cli/_static/icon.png                           301
+
+# Pages of this site: without these rules, the one for each `.html` address below
+# sends them to `/cli/`.
+/index.html                                             /                                               301
+/infrastructure.html                                    /infrastructure/                                301
+
+# The search page answered under `/app/` while this site was that folder alone.
+/app/search                                             /search/                                        301
+/app/search/                                            /search/                                        301
+
+# Pages that were renamed.
+# `usage` became `cli-help` (2021-10-09), then `cli-parameters` (2022-11-26).
+/usage.html                                             /cli/cli-parameters/                            301
+/usage                                                  /cli/cli-parameters/                            301
+/usage/                                                 /cli/cli-parameters/                            301
+/cli-help.html                                          /cli/cli-parameters/                            301
+/cli-help                                               /cli/cli-parameters/                            301
+/cli-help/                                              /cli/cli-parameters/                            301
+# `alternatives` became `benchmark` (2022-04-28).
+/alternatives.html                                      /cli/benchmark/                                 301
+/alternatives                                           /cli/benchmark/                                 301
+/alternatives/                                          /cli/benchmark/                                 301
+# `features` became `augmentations` (2026-07-01).
+/features.html                                          /cli/augmentations/                             301
+/features                                               /cli/augmentations/                             301
+/features/                                              /cli/augmentations/                             301
+# `bitbar` became `xbar` (2021-04-25), then `bar-plugin` (2022-04-17), with the two
+# renames of the menu bar host. The page then moved here with the plugin
+# (2026-12-07).
+/bitbar.html                                            /app/bar-plugin/                                301
+/bitbar                                                 /app/bar-plugin/                                301
+/bitbar/                                                /app/bar-plugin/                                301
+/xbar.html                                              /app/bar-plugin/                                301
+/xbar                                                   /app/bar-plugin/                                301
+/xbar/                                                  /app/bar-plugin/                                301
+/bar-plugin.html                                        /app/bar-plugin/                                301
+/bar-plugin                                             /app/bar-plugin/                                301
+/bar-plugin/                                            /app/bar-plugin/                                301
+# The page of the GNOME Shell extension moved here with the extension (2026-12-09).
+/gnome-shell.html                                       /app/gnome-shell/                               301
+/gnome-shell                                            /app/gnome-shell/                               301
+/gnome-shell/                                           /app/gnome-shell/                               301
+
+# Pages that were split into several others.
+# The use cases went to `duplicates`, `output-formats`, `dump` and `augmentations`
+# (2026-06-12 and 2026-07-01), and their introduction to the readme. The home page
+# of the CLI shows that readme and links to the four pages.
+/usecase.html                                           /cli/                                           301
+/usecase                                                /cli/                                           301
+/usecase/                                               /cli/                                           301
+# The development guide became the instructions of the coding agents (2026-03-23).
+# The contributing page holds its part for contributors.
+/development.html                                       /cli/contributing/                              301
+/development                                            /cli/contributing/                              301
+/development/                                           /cli/contributing/                              301
+# The page of the desktop menus answered for two weeks, then became the page of the
+# bar plugin and the one of the GNOME Shell extension. The landing page has a card
+# for each.
+/desktop-menus.html                                     /                                               301
+/desktop-menus                                          /                                               301
+/desktop-menus/                                         /                                               301
+
+# Pages of the API reference that no longer exist.
+# `modules` was the index of the modules, which the page of the package lists.
+/modules.html                                           /cli/meta_package_manager/                      301
+/modules                                                /cli/meta_package_manager/                      301
+/modules/                                               /cli/meta_package_manager/                      301
+# `setup` and `meta_package_manager.bitbar` answered on Read the Docs alone.
+/setup.html                                             /cli/meta_package_manager/                      301
+/setup                                                  /cli/meta_package_manager/                      301
+/setup/                                                 /cli/meta_package_manager/                      301
+/meta_package_manager.bitbar.html                       /cli/meta_package_manager/                      301
+/meta_package_manager.bitbar                            /cli/meta_package_manager/                      301
+/meta_package_manager.bitbar/                           /cli/meta_package_manager/                      301
+# The module of the bar plugin was renamed with its page (2022-04-17). Its renderer
+# left with the plugin (2026-12-07).
+/meta_package_manager.xbar.html                         /cli/meta_package_manager.bar_plugin/           301
+/meta_package_manager.xbar                              /cli/meta_package_manager.bar_plugin/           301
+/meta_package_manager.xbar/                             /cli/meta_package_manager.bar_plugin/           301
+/meta_package_manager.bar_plugin_renderer.html          /cli/meta_package_manager.bar_plugin/           301
+/meta_package_manager.bar_plugin_renderer               /cli/meta_package_manager.bar_plugin/           301
+/meta_package_manager.bar_plugin_renderer/              /cli/meta_package_manager.bar_plugin/           301
+# The tests left the reference of the package (2024-11-23). Their own page lists
+# them.
+/meta_package_manager.tests.html                        /cli/tests/                                     301
+/meta_package_manager.tests                             /cli/tests/                                     301
+/meta_package_manager.tests/                            /cli/tests/                                     301
+
+# Each rule below uses the budget of dynamic rules.
+
+# The pictures answered under `/app/` while this site was that folder alone.
+/app/_images/*                                          /_images/:splat                                 301
+/app/_static/*                                          /_static/:splat                                 301
+
+# The API reference answered under `/api/` from 2017-01-28 to 2021-01-24, under other
+# names. The page of the package lists every module.
+/api/*                                                  /cli/meta_package_manager/                      301
+
+# Each other page of the CLI documentation, from its `.html` address first.
+/managers/:manager.html                                 /cli/managers/:manager/                         301
+/managers/*                                             /cli/managers/:splat                            301
+/:page.html                                             /cli/:page/                                     301
+/meta_package_manager*                                  /cli/meta_package_manager:splat                 301
+/tests*                                                 /cli/tests:splat                                301
+/_downloads/*                                           /cli/_downloads/:splat                          301
+/_modules/*                                             /cli/_modules/:splat                            301
+/man/*                                                  /cli/man/:splat                                 301

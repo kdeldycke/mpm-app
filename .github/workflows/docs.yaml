@@ -18,6 +18,8 @@ name: 📚 Docs
       - readme.md
       - uv.lock
       - "**/*.py"
+      - "gnome-shell/mpm@kdeldycke.github.io/metadata.json"
+      - vendor/mpm.json
   pull_request:
     branches-ignore:
       - major-version-increment
@@ -36,6 +38,8 @@ name: 📚 Docs
       - readme.md
       - uv.lock
       - "**/*.py"
+      - "gnome-shell/mpm@kdeldycke.github.io/metadata.json"
+      - vendor/mpm.json
   schedule:
     - cron: "43 6 15 * *"
 

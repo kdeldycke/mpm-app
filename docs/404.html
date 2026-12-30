@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <!--
   The Cloudflare Worker of the site serves this page, with a `404` status, for
-  any path under /app/ that the site does not publish. The Worker has no default
-  page of its own. Copied verbatim into the build by `html_extra_path` in
-  `conf.py`.
+  any path of mpm.run that the site does not publish. The Worker has no default
+  page of its own, and the one of the mpm CLI documentation answers under /cli/.
+  Copied verbatim into the build by `html_extra_path` in `conf.py`.
 
   Deliberately self-contained: no theme, no stylesheet, no script. A 404 is
-  reached from arbitrary depth, so every link starts from the root of mpm.run.
+  reached from arbitrary depth, so every link starts from the root of the site.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Page not found - mpm.app</title>
+<title>Page not found - Meta Package Manager</title>
 <style>
   :root { color-scheme: light dark; }
   body {
@@ -44,12 +44,12 @@
   <h1>This page does not exist</h1>
   <p>
     The documentation of mpm.app lives under <code>/app/</code>, and the
-    documentation of the mpm CLI at the root of mpm.run.
+    documentation of the mpm CLI under <code>/cli/</code>.
   </p>
   <ul>
+    <li><a href="/">Home</a></li>
     <li><a href="/app/">mpm.app</a></li>
-    <li><a href="/app/install/">Installation</a></li>
-    <li><a href="/">mpm CLI</a></li>
+    <li><a href="/cli/">mpm CLI</a></li>
   </ul>
 </main>
 </body>

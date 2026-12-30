@@ -12,7 +12,7 @@ name: 🧩 Test bar plugin
       - bar-plugin/**
       - docs/assets/swiftbar-*.png
       - docs/assets/xbar-*.png
-      - docs/bar-plugin.md
+      - docs/app/bar-plugin.md
   pull_request:
     paths:
       - .github/workflows/bar-plugin-screenshots.yaml
@@ -21,7 +21,7 @@ name: 🧩 Test bar plugin
       - bar-plugin/**
       - docs/assets/swiftbar-*.png
       - docs/assets/xbar-*.png
-      - docs/bar-plugin.md
+      - docs/app/bar-plugin.md
 
 permissions: {}
 

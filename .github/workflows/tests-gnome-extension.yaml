@@ -11,7 +11,7 @@ name: 🐚 Test GNOME Shell extension
       - Tests/MPMKitTests/Fixtures/version-diff-cases.json
       - bar-plugin/bar_plugin.py
       - docs/assets/gnome-shell-*.png
-      - docs/gnome-shell.md
+      - docs/app/gnome-shell.md
       - gnome-shell/**
       - license
   pull_request:
@@ -21,7 +21,7 @@ name: 🐚 Test GNOME Shell extension
       - Tests/MPMKitTests/Fixtures/version-diff-cases.json
       - bar-plugin/bar_plugin.py
       - docs/assets/gnome-shell-*.png
-      - docs/gnome-shell.md
+      - docs/app/gnome-shell.md
       - gnome-shell/**
       - license
 
@@ -189,8 +189,8 @@ jobs:
       # shexli exits 0 whatever it finds, errors included, so its exit code
       # cannot gate anything: the JSON summary is the only usable signal.
       #
-      # XXX `tree-sitter` is capped below `0.26`, which crashes the analyzer: see the todo of docs/gnome-shell.md and
-      # https://gitlab.gnome.org/Infrastructure/extensions-web/-/issues/398.
+      # XXX `tree-sitter` is capped below `0.26`, which crashes the analyzer: see the todo of docs/app/gnome-shell.md
+      # and https://gitlab.gnome.org/Infrastructure/extensions-web/-/issues/398.
       #
       # The cap is a range on purpose: `sync-workflow-pins` moves every `==`
       # literal to the newest release past the cooldown, a ceiling included. An

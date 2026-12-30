@@ -14,7 +14,7 @@ Click the icon of mpm.app in the menu bar: a box, or a triangle after an error. 
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/desktop-light.png
+```{image} ../assets/desktop-light.png
 :alt: The panel of mpm.app open below its icon in the menu bar, with the outdated packages of four managers
 :align: center
 ```
@@ -23,7 +23,7 @@ Click the icon of mpm.app in the menu bar: a box, or a triangle after an error. 
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/desktop-dark.png
+```{image} ../assets/desktop-dark.png
 :alt: The panel of mpm.app open below its icon in the menu bar, with the outdated packages of four managers
 :align: center
 ```
@@ -38,7 +38,7 @@ Click the icon of mpm.app in the menu bar: a box, or a triangle after an error. 
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/desktop-touch-light.png
+```{image} ../assets/desktop-touch-light.png
 :alt: The panel of mpm.app open below its icon in the menu bar, with the outdated packages of four managers, and the touch area of each small control drawn over it
 :align: center
 ```
@@ -47,7 +47,7 @@ Click the icon of mpm.app in the menu bar: a box, or a triangle after an error. 
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/desktop-touch-dark.png
+```{image} ../assets/desktop-touch-dark.png
 :alt: The panel of mpm.app open below its icon in the menu bar, with the outdated packages of four managers, and the touch area of each small control drawn over it
 :align: center
 ```
@@ -76,7 +76,7 @@ Click the row of a package to upgrade it. A console opens at the bottom of the p
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/panel-upgrade-running-light.png
+```{image} ../assets/panel-upgrade-running-light.png
 :alt: The panel during the upgrade of typescript, with a spinner on its row and in the console
 :align: center
 :scale: 50
@@ -86,7 +86,7 @@ Click the row of a package to upgrade it. A console opens at the bottom of the p
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/panel-upgrade-running-dark.png
+```{image} ../assets/panel-upgrade-running-dark.png
 :alt: The panel during the upgrade of typescript, with a spinner on its row and in the console
 :align: center
 :scale: 50
@@ -102,7 +102,7 @@ Click the row of a package to upgrade it. A console opens at the bottom of the p
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/panel-upgrade-running-touch-light.png
+```{image} ../assets/panel-upgrade-running-touch-light.png
 :alt: The panel during the upgrade of typescript, with a spinner on its row and in the console, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -112,7 +112,7 @@ Click the row of a package to upgrade it. A console opens at the bottom of the p
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/panel-upgrade-running-touch-dark.png
+```{image} ../assets/panel-upgrade-running-touch-dark.png
 :alt: The panel during the upgrade of typescript, with a spinner on its row and in the console, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -132,7 +132,7 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/panel-upgrade-done-light.png
+```{image} ../assets/panel-upgrade-done-light.png
 :alt: The console of the panel after the upgrade, which reports typescript as upgraded from 5.9.2 to 5.9.3
 :align: center
 :scale: 50
@@ -142,7 +142,7 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/panel-upgrade-done-dark.png
+```{image} ../assets/panel-upgrade-done-dark.png
 :alt: The console of the panel after the upgrade, which reports typescript as upgraded from 5.9.2 to 5.9.3
 :align: center
 :scale: 50
@@ -158,7 +158,7 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/panel-upgrade-done-touch-light.png
+```{image} ../assets/panel-upgrade-done-touch-light.png
 :alt: The console of the panel after the upgrade, which reports typescript as upgraded from 5.9.2 to 5.9.3, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -168,7 +168,7 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/panel-upgrade-done-touch-dark.png
+```{image} ../assets/panel-upgrade-done-touch-dark.png
 :alt: The console of the panel after the upgrade, which reports typescript as upgraded from 5.9.2 to 5.9.3, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -188,7 +188,7 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/panel-upgrade-outcomes-light.png
+```{image} ../assets/panel-upgrade-outcomes-light.png
 :alt: The console of the panel after an upgrade of everything, which reports seven packages, each with another outcome, then the errors of two managers
 :align: center
 :scale: 50
@@ -198,7 +198,7 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/panel-upgrade-outcomes-dark.png
+```{image} ../assets/panel-upgrade-outcomes-dark.png
 :alt: The console of the panel after an upgrade of everything, which reports seven packages, each with another outcome, then the errors of two managers
 :align: center
 :scale: 50
@@ -214,7 +214,7 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/panel-upgrade-outcomes-touch-light.png
+```{image} ../assets/panel-upgrade-outcomes-touch-light.png
 :alt: The console of the panel after an upgrade of everything, which reports seven packages, each with another outcome, then the errors of two managers, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -224,7 +224,7 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/panel-upgrade-outcomes-touch-dark.png
+```{image} ../assets/panel-upgrade-outcomes-touch-dark.png
 :alt: The console of the panel after an upgrade of everything, which reports seven packages, each with another outcome, then the errors of two managers, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -244,7 +244,7 @@ The list dates from the last check, so it can show a package that you upgraded i
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/panel-upgrade-unchanged-light.png
+```{image} ../assets/panel-upgrade-unchanged-light.png
 :alt: The console of the panel after the upgrade of typescript, which reports that nothing changed
 :align: center
 :scale: 50
@@ -254,7 +254,7 @@ The list dates from the last check, so it can show a package that you upgraded i
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/panel-upgrade-unchanged-dark.png
+```{image} ../assets/panel-upgrade-unchanged-dark.png
 :alt: The console of the panel after the upgrade of typescript, which reports that nothing changed
 :align: center
 :scale: 50
@@ -270,7 +270,7 @@ The list dates from the last check, so it can show a package that you upgraded i
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/panel-upgrade-unchanged-touch-light.png
+```{image} ../assets/panel-upgrade-unchanged-touch-light.png
 :alt: The console of the panel after the upgrade of typescript, which reports that nothing changed, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -280,7 +280,7 @@ The list dates from the last check, so it can show a package that you upgraded i
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/panel-upgrade-unchanged-touch-dark.png
+```{image} ../assets/panel-upgrade-unchanged-touch-dark.png
 :alt: The console of the panel after the upgrade of typescript, which reports that nothing changed, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -298,7 +298,7 @@ Hold Option while you click a row, or choose *Upgrade in a Terminal* in its shor
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/terminal-upgrade-light.png
+```{image} ../assets/terminal-upgrade-light.png
 :alt: A Terminal.app window that runs the upgrade of typescript, then waits for a key
 :align: center
 :scale: 50
@@ -308,7 +308,7 @@ Hold Option while you click a row, or choose *Upgrade in a Terminal* in its shor
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/terminal-upgrade-dark.png
+```{image} ../assets/terminal-upgrade-dark.png
 :alt: A Terminal.app window that runs the upgrade of typescript, then waits for a key
 :align: center
 :scale: 50
@@ -330,7 +330,7 @@ When a new version of mpm.app is out, the panel shows it at the top, until you i
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/panel-update-light.png
+```{image} ../assets/panel-update-light.png
 :alt: The panel with a tinted row above the managers, which offers a new version of mpm.app
 :align: center
 :scale: 50
@@ -340,7 +340,7 @@ When a new version of mpm.app is out, the panel shows it at the top, until you i
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/panel-update-dark.png
+```{image} ../assets/panel-update-dark.png
 :alt: The panel with a tinted row above the managers, which offers a new version of mpm.app
 :align: center
 :scale: 50
@@ -356,7 +356,7 @@ When a new version of mpm.app is out, the panel shows it at the top, until you i
 `````{tab-item} Light
 :sync: light
 
-```{image} assets/panel-update-touch-light.png
+```{image} ../assets/panel-update-touch-light.png
 :alt: The panel with a tinted row above the managers, which offers a new version of mpm.app, and the touch area of each small control drawn over it
 :align: center
 :scale: 50
@@ -366,7 +366,7 @@ When a new version of mpm.app is out, the panel shows it at the top, until you i
 `````{tab-item} Dark
 :sync: dark
 
-```{image} assets/panel-update-touch-dark.png
+```{image} ../assets/panel-update-touch-dark.png
 :alt: The panel with a tinted row above the managers, which offers a new version of mpm.app, and the touch area of each small control drawn over it
 :align: center
 :scale: 50

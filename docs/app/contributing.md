@@ -155,19 +155,8 @@ The certificate expires on 2028-01-20. To replace it:
 
 ## The documentation
 
+The pages of mpm.app are in `docs/app/`. The rest of `docs/` is the root of [mpm.run](https://mpm.run/), with its landing page and its redirects: see [its infrastructure](../infrastructure.md). Build both with:
+
 ```shell-session
 $ uv run --frozen --group docs -- sphinx-build -b dirhtml docs docs/_build
-```
-
-```{todo}
-Serve the root of `mpm.run` from this repository, once `mpm.run` and `mpm.run/app/` both serve from their own Worker.
-The documentation of the CLI then moves under `/cli/`, and [the infrastructure page of mpm.run](https://mpm.run/infrastructure/) holds that half of the move.
-In this repository:
-
-- Move the pages into `docs/app/`, so that they keep their `/app/` URLs, set `root_doc` to `app/index`, and remove `site.path-prefix`.
-- Take over the landing page, the infrastructure page at its current URL, and a `robots.txt` that lists the sitemap of `/cli/`.
-- Write a `_redirects` table that sends each page path of the CLI site at the cutover to its `/cli/` path. Keep it while old links exist: released builds of the app, the bar plugin, the GNOME Shell extension and the CLI link to those paths.
-- Keep serving `/_static/icon.png` and the social image of the CLI at their old paths, which published packages and shared links name.
-- Fill in the version on each card of the landing page at build time: the app from `docs/appcast.xml`, the CLI from `vendor/mpm.json`, the GNOME Shell extension from its `metadata.json`, and the bar plugin from its `<xbar.version>` header. A bump of the bundled mpm then also moves the CLI card.
-- Move the custom domain `mpm.run` to the Worker of this repository, delete the `mpm.run/app/*` and `mpm.run/app` routes that it replaces, and point the redirect rule of `*.mpm.run` at `/cli/managers/<label>/`.
 ```

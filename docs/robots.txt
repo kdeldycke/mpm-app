@@ -1,0 +1,7 @@
+# Copied to the root of the site by `html_extra_path` in docs/conf.py. A crawler
+# reads this file at the root of a host only, so it also covers `/cli/`.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://mpm.run/cli/sitemap.xml

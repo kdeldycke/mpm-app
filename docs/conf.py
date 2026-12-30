@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import json
 import re
+import shutil
 import tomllib
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 from pathlib import Path
+from urllib.parse import urljoin
 
 from extra_platforms import is_github_ci
 from sphinx.util import logging
@@ -10,9 +15,6 @@ from sphinx.util import logging
 TYPE_CHECKING = False
 if TYPE_CHECKING:
     from sphinx.application import Sphinx
-
-ROOT_RELATIVE_URL = re.compile(r'(?:href|src)="(/(?!/)[^"]*)"')
-"""A link or an image of a page body that starts at the root of the host."""
 
 logger = logging.getLogger(__name__)
 
@@ -26,11 +28,13 @@ toml_config = tomllib.loads(toml_path.read_text(encoding="UTF-8"))
 project_id = toml_config["project"]["name"]
 author = ", ".join(a["name"] for a in toml_config["project"]["authors"])
 
-# Canonical origin of the published site, read from the one place that declares
-# it. mpm.run serves this tree under `/app/`, beside the documentation of the
-# mpm CLI at its root. The trailing slash is mandatory: Sphinx joins page paths
-# onto this verbatim to build each `<link rel="canonical">`.
-docs_site_url = toml_config["project"]["urls"]["Documentation"].rstrip("/") + "/"
+# Root of the published site, read from the one place that declares its address.
+# `Documentation` names `https://mpm.run/app/`, the home of the mpm.app pages in
+# `docs/app/`. This build also publishes what sits above them: the landing page,
+# and the redirects of the mpm CLI documentation, which moved from the root to
+# `/cli/`. Sphinx joins page paths onto this verbatim to build each
+# `<link rel="canonical">`.
+site_url = urljoin(toml_config["project"]["urls"]["Documentation"], "/")
 
 # The name of the app, which a title-cased project ID would spell `Mpm App`.
 project = "mpm.app"
@@ -67,6 +71,10 @@ myst_heading_slug_func = "docutils"
 # without `--fail-on-warning`.
 click_extra_fail_on_warnings = ["myst.xref_missing"]
 
+# The mpm.app documentation opens at `/app/`, which leaves the root of the site to
+# the landing page.
+root_doc = "app/index"
+
 exclude_patterns = ["_build", "_linkcheck", "html", "Thumbs.db", ".DS_Store"]
 
 nitpicky = True
@@ -77,7 +85,7 @@ autosectionlabel_prefix_document = True
 
 # Where these pages are published, which is what makes Sphinx emit a
 # `<link rel="canonical">` on each one.
-html_baseurl = docs_site_url
+html_baseurl = site_url
 
 # Theme config.
 html_theme = "furo"
@@ -111,7 +119,7 @@ todo_include_todos = True
 # OpenGraph / social previews.
 # Absolute base URL for OpenGraph, so the `og:url` a crawler gets names the same
 # host as the canonical link beside it.
-ogp_site_url = docs_site_url
+ogp_site_url = site_url
 # The preview image of a link to the docs, as a PNG: social networks take no SVG.
 # The path is relative to the site root, where its `html_static_path` entry
 # copies the file.
@@ -129,20 +137,19 @@ html_show_sphinx = False
 html_copy_source = False
 html_show_sourcelink = False
 
-# Copied verbatim to the root of the build. The Docs workflow then moves that
-# tree into an `app` folder, as `site.path-prefix` asks, and `_headers` back to
-# the root of the upload, the only place Cloudflare reads it. The Worker answers
-# an unmatched route with the nearest `404.html`, and has no page of its own.
-# `appcast.xml` is the Sparkle update feed that mpm.app reads from
-# https://mpm.run/app/appcast.xml. Do not move or rename it: every shipped copy
-# of the app keeps that URL. It sits under `docs/` so that a push that changes it
-# matches the `paths:` filter of the docs workflow, which then deploys it.
-html_extra_path = ["404.html", "_headers", "appcast.xml"]
+# Copied verbatim to the root of the site, the only place where each of these
+# works. Cloudflare reads `_headers` and `_redirects` there, a crawler reads
+# `robots.txt` there, and the Worker answers an unmatched path with `404.html`.
+html_extra_path = ["404.html", "_headers", "_redirects", "robots.txt"]
+
+# The pages have no index entry. Without this setting, Sphinx still writes a
+# `/genindex/` page, the former address of the index of the mpm CLI, which
+# `_redirects` sends to `/cli/`.
+html_use_index = False
 
 # Copied to `_static/` under their own names, so each keeps a stable URL. The
-# landing page of https://mpm.run/, built by meta-package-manager, shows them from
-# `/app/_static/`: dropping or renaming an entry breaks a picture there, or the
-# preview image that `ogp_image` names.
+# landing page shows them: dropping or renaming an entry breaks a picture there,
+# or the preview image that `ogp_image` names.
 html_static_path = [
     "assets/app-icon-1024.png",
     "assets/desktop-dark.png",
@@ -153,6 +160,50 @@ html_static_path = [
     "assets/swiftbar-grouped-standard-rendering-light.png",
 ]
 
+
+def newest_app_release() -> dict[str, str]:
+    """Read the newest release of mpm.app from its update feed.
+
+    Sparkle offers the item with the highest build number, whatever the order of
+    the feed.
+    """
+    sparkle = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+    items = ET.parse(project_path / "docs" / "appcast.xml").iter("item")
+    newest = max(items, key=lambda item: int(item.findtext(f"{sparkle}version", "")))
+    enclosure = newest.find("enclosure")
+    assert enclosure is not None
+    return {
+        "version": newest.findtext(f"{sparkle}shortVersionString", ""),
+        "month": f"{parsedate_to_datetime(newest.findtext('pubDate', '')):%B %Y}",
+        "url": enclosure.attrib["url"],
+    }
+
+
+def file_version(path: str, key: str) -> str:
+    """Return the string that `key` holds in a JSON file of the repository."""
+    return json.loads((project_path / path).read_text(encoding="UTF-8"))[key]
+
+
+# The landing page of the host, `docs/_templates/landing.html`. Each card shows the
+# version that this repository ships or bundles, so a release or a bump updates the
+# page with no edit. `[tool.repomatic] workflow.extend-paths` makes the docs
+# workflow run on a change of the two JSON files.
+templates_path = ["_templates"]
+html_additional_pages = {"index": "landing.html"}
+html_context = {
+    "landing": {
+        "app": newest_app_release(),
+        "bar_plugin": re.findall(
+            r"<xbar\.version>(.+)</xbar\.version>",
+            (project_path / "bar-plugin" / "bar_plugin.py").read_text(encoding="UTF-8"),
+        )[0],
+        "cli": file_version("vendor/mpm.json", "version"),
+        "gnome_shell": file_version(
+            "gnome-shell/mpm@kdeldycke.github.io/metadata.json", "version-name"
+        ),
+    }
+}
+
 # Copy only the commands of a session block, without their prompt: `$ ` for a
 # shell, `>>> ` and `... ` for Python. A block holding no prompt is copied whole.
 copybutton_prompt_text = r"\$ |>>> |\.\.\. "
@@ -161,29 +212,31 @@ copybutton_prompt_is_regexp = True
 copybutton_line_continuation_character = "\\"
 
 
-def reject_root_relative_urls(
-    app: Sphinx,
-    pagename: str,
-    templatename: str,
-    context: dict[str, object],
-    doctree: object,
-) -> None:
-    """Warn on each URL of a page body that starts at the root of the host.
+def check_redirects(app: Sphinx, exception: Exception | None) -> None:
+    """Warn on each rule of `_redirects` that hides a page, or that leads to none.
 
-    mpm.run serves this site under `/app/`, so `/_images/…` lands on the site of
-    the mpm CLI instead of on an image of this one. Write such a link relative to
-    the page, like `../_images/…`. The build runs with warnings as errors, so the
-    warning fails it.
+    The Worker reads the rules before it looks for a file, so a rule that matches
+    a page of this site hides it. A target under `/cli/` is a page of the mpm CLI
+    documentation, which another repository publishes: this build cannot check it.
+    The build runs with warnings as errors, so a warning fails it.
     """
-    body = context.get("body")
-    if not isinstance(body, str):
+    if exception or app.builder.format != "html":
         return
-    for url in sorted(set(ROOT_RELATIVE_URL.findall(body))):
-        logger.warning(
-            "%s starts at the root of mpm.run, which serves this site under /app/.",
-            url,
-            location=pagename,
-        )
+    outdir = Path(app.outdir)
+    pages = {
+        f"/{page.parent.relative_to(outdir).as_posix()}/".replace("/./", "/")
+        for page in outdir.rglob("index.html")
+    }
+    for line in (outdir / "_redirects").read_text(encoding="UTF-8").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        source, target, _ = line.split()
+        pattern = re.sub(r":[a-z]+", "[^/]+", re.escape(source).replace(r"\*", ".*"))
+        for page in sorted(pages):
+            if re.fullmatch(pattern, page):
+                logger.warning("The redirect of %s hides the page %s.", source, page)
+        if target not in pages and not target.startswith(("/cli/", "/_")):
+            logger.warning("The redirect of %s leads to no page: %s.", source, target)
 
 
 def prune_build_artifacts(app: Sphinx, exception: Exception | None) -> None:
@@ -216,12 +269,29 @@ def prune_build_artifacts(app: Sphinx, exception: Exception | None) -> None:
         sources.rmdir()
 
 
+def publish_update_feed(app: Sphinx, exception: Exception | None) -> None:
+    """Copy the Sparkle update feed to `/app/appcast.xml`.
+
+    Every shipped copy of mpm.app reads the feed at that address, so it never
+    moves. `html_extra_path` copies a file to the root of the site only. The feed
+    sits under `docs/` so that a push that changes it matches the `paths:` filter
+    of the docs workflow, which then deploys it.
+    """
+    if exception or app.builder.format != "html":
+        return
+    shutil.copyfile(
+        project_path / "docs" / "appcast.xml",
+        Path(app.outdir) / "app" / "appcast.xml",
+    )
+
+
 def setup(app: Sphinx) -> None:
     """Sphinx extension entry point.
 
-    Warns on each URL that starts at the root of the host, with
-    :func:`reject_root_relative_urls`, and removes what the build leaves in the
-    output tree that is not content, with :func:`prune_build_artifacts`.
+    Checks the redirects with :func:`check_redirects`, adds the update feed of
+    mpm.app with :func:`publish_update_feed`, and removes what the build leaves in
+    the output tree that is not content, with :func:`prune_build_artifacts`.
     """
-    app.connect("html-page-context", reject_root_relative_urls)
+    app.connect("build-finished", check_redirects)
+    app.connect("build-finished", publish_update_feed)
     app.connect("build-finished", prune_build_artifacts)
