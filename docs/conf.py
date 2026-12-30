@@ -162,10 +162,12 @@ html_use_index = False
 # Copied to `_static/` under their own names, so each keeps a stable URL. The
 # landing page shows them: dropping or renaming an entry breaks a picture there,
 # or the preview image that `ogp_image` names. The documentation of the mpm CLI
-# loads `app-banner.css`, which shows the two pictures of the panel.
+# loads `app-banner.css`, which shows the two pictures of the panel. `custom.css`
+# is for the pages of this site alone.
 html_static_path = [
     "assets/app-banner.css",
     "assets/app-icon-1024.png",
+    "assets/custom.css",
     "assets/desktop-dark.png",
     "assets/desktop-light.png",
     "assets/gnome-shell-grouped-standard-rendering-dark.png",
@@ -175,7 +177,7 @@ html_static_path = [
     "assets/swiftbar-grouped-standard-rendering-dark.png",
     "assets/swiftbar-grouped-standard-rendering-light.png",
 ]
-html_css_files = ["app-banner.css"]
+html_css_files = ["app-banner.css", "custom.css"]
 
 
 def newest_app_release() -> dict[str, str]:

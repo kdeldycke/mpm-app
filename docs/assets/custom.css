@@ -1,0 +1,18 @@
+/* The name of the app stands in the middle of the sidebar, under its icon, and in
+ * the middle of the home page, which opens on the centered block of the readme.
+ */
+.sidebar-brand-text {
+  text-align: center;
+}
+
+/* Furo floats the icons of a page beside its title, and ends the title with a
+ * hidden link. Both take room at the right, which moves a centered title to the
+ * left. With a margin as wide as the page, the float takes no room.
+ */
+.content-icon-container:has(+ article > [align="center"]:first-child) {
+  margin-left: -100%;
+}
+
+[align="center"] .headerlink {
+  position: absolute;
+}
