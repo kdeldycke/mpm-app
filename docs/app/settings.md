@@ -263,6 +263,15 @@ The footer of the panel shows when the last check ran and when the next one runs
 
 *Show the states that need attention in color* draws the box of the menu bar in the accent color when packages are outdated, and its triangle in yellow after an error. It is off by default. The other states always keep the color of the menu bar. With *Group packages by manager* on, the panel draws the same yellow triangle on the header of a manager that fails.
 
+```{todo}
+For much later: let the menu bar show the outdated packages as a ticker, in place of the number beside the box.
+Each package scrolls by with its manager and its two versions, like `brew git 2.51.2 → 2.52.0`, in the colors that the panel gives to versions.
+Add it as a choice of this section of the Settings, off by default.
+`Sources/mpm-app/MenuBarLabel.swift` says what the menu bar allows: it draws still images only, and it keeps the colors of an image that is no template. The ticker then draws each step as an image, like the spinner.
+Give the ticker a fixed width, as a wide item leaves less room for the icons of other apps.
+Measure its energy use, as it moves all day, where the spinner stops with the upgrade.
+```
+
 ### System
 
 *Launch at login* starts the app when you log in. It is on by default: the app turns it on at its first launch from the Applications folder.
