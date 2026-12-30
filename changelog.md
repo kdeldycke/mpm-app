@@ -56,6 +56,7 @@
 - Say in the docs that an upgrade that replaces an app, like a cask, needs the *App Management* permission of macOS.
 - Show a banner for mpm.app at the top of each page of the docs, and of the docs of the mpm CLI.
 - Center the name of the app on the home page of the docs, and under its icon in the sidebar.
+- Open the readme with *40+ package managers, one icon in your menu bar*, and describe the bar plugin with the same sentence.
 - Show in the tutorial the report of an upgrade with each outcome, and the one of an upgrade that changed nothing.
 - Show the dark colors of mpm in the dark picture of an upgrade in a terminal, in the tutorial, where the name of its job was black.
 - Point the links to the documentation of the mpm CLI at its new address, under `https://mpm.run/cli/`.

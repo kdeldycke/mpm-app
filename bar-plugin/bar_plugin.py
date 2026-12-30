@@ -5,7 +5,7 @@
 # <xbar.version>9.0.0</xbar.version>
 # <xbar.author>Kevin Deldycke</xbar.author>
 # <xbar.author.github>kdeldycke</xbar.author.github>
-# <xbar.desc>List outdated packages and manage upgrades.</xbar.desc>
+# <xbar.desc>40+ package managers, one icon in your menu bar.</xbar.desc>
 # <xbar.dependencies>python,mpm</xbar.dependencies>
 # <xbar.image>https://raw.githubusercontent.com/kdeldycke/mpm-app/refs/heads/main/docs/assets/xbar-grouped-table-rendering-light.png</xbar.image>
 # <xbar.abouturl>https://mpm.run/app/bar-plugin/</xbar.abouturl>
