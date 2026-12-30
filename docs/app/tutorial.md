@@ -178,7 +178,7 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 ```````
 ````````
 
-*Log* opens the output of mpm. The *Upgrade all* row of each manager, like *Upgrade all npm packages*, and the *Upgrade everything* button at the bottom of the panel run the same way. The report then gives the [outcome](https://mpm.run/augmentations/#a-report-of-what-each-command-changed) of each package, and the errors of the managers under the packages:
+*Log* opens the output of mpm. The *Upgrade all* row of each manager, like *Upgrade all npm packages*, and the *Upgrade everything* button at the bottom of the panel run the same way. The report then gives the [outcome](https://mpm.run/cli/augmentations/#a-report-of-what-each-command-changed) of each package, and the errors of the managers under the packages:
 
 ````````{tab-set}
 ```````{tab-item} Default

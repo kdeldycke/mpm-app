@@ -71,6 +71,12 @@ A change in the output of mpm then fails the tests before it reaches a release.
 In CI, also verify the attestation of the binary with `gh attestation verify --repo kdeldycke/meta-package-manager`.
 ```
 
+```{todo}
+Give the `kept` outcome a symbol and a label in `Sources/mpm-app/ConsoleView.swift`, and a place in the `outcomeOrder` of `Sources/MPMKit/NotificationText.swift`, once `vendor/mpm.json` pins a release of mpm that holds [kdeldycke/meta-package-manager@fd2b452](https://github.com/kdeldycke/meta-package-manager/commit/fd2b45252ee64d44c46f6c461c0ac41782238164).
+With that commit, the report of an upgrade also lists each version that stays installed beside the one that changed. The console shows an outcome that it does not know with a question mark and the word of mpm.
+Add a `kept` package to `tools/upgrade-outcomes-sample.json` too, for the picture of the tutorial.
+```
+
 ## The bar plugin
 
 The plugin is its own uv project, in `bar-plugin/`. Run its tests with:
