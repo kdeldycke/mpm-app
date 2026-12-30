@@ -18,7 +18,7 @@ import pytest
 from panel_screenshots_update import (
     ASSETS,
     BANNER_RENDER,
-    MANAGERS_ERROR,
+    CONFIGURATION_ERROR,
     OUTCOMES_REPORT,
     POINTER_RENDERS,
     RENDERS,
@@ -161,13 +161,29 @@ def test_stand_in_fails_to_list_the_managers(
     environment = {
         "FAKE_MPM_OUTDATED": str(listings["outdated"]),
         "FAKE_MPM_MANAGERS": str(listings["managers"]),
-        "FAKE_MPM_MANAGERS_ERROR": MANAGERS_ERROR,
+        "FAKE_MPM_MANAGERS_ERROR": CONFIGURATION_ERROR,
     }
     result = run(stand_in, ("managers", "--view", "supported"), environment)
     assert (result.returncode, result.stdout) == (2, "")
-    assert result.stderr == MANAGERS_ERROR
+    assert result.stderr == CONFIGURATION_ERROR
     outdated = run(stand_in, ("outdated",), environment)
     assert (outdated.returncode, outdated.stdout) == (0, '{"apple": "1.2.3"}\n')
+
+
+def test_stand_in_fails_a_check_once_its_gate_is_open(
+    stand_in: Path, upgrade_environment: dict[str, str]
+) -> None:
+    """List the packages, then print `FAKE_MPM_OUTDATED_ERROR` as an error."""
+    environment = {
+        **upgrade_environment,
+        "FAKE_MPM_OUTDATED_ERROR": CONFIGURATION_ERROR,
+    }
+    first = run(stand_in, ("outdated",), environment)
+    assert (first.returncode, first.stdout) == (0, '{"apple": "1.2.3"}\n')
+    Path(environment["FAKE_MPM_GATE"]).touch()
+    second = run(stand_in, ("outdated",), environment)
+    assert (second.returncode, second.stdout) == (2, "")
+    assert second.stderr == CONFIGURATION_ERROR
 
 
 def test_stand_in_reports_an_upgrade_then_lists_the_packages_left(

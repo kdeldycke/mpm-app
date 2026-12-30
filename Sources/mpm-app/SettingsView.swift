@@ -852,8 +852,13 @@ struct SettingsView: View {
 
     private var managersSection: some View {
         Section {
-            if inventory.isEmpty, let error = store.managersInventoryError {
-                inventoryError(error)
+            if inventory.isEmpty, let failure = store.managersInventoryError {
+                // At the size of the text of a pane, the triangle takes the width
+                // of an icon.
+                CommandFailureView(
+                    title: "mpm failed to list the managers", failure: failure,
+                    markWidth: PackageRowLabel.iconWidth, iconInset: OutdatedList.inset
+                )
             } else if inventory.isEmpty {
                 HStack(spacing: 8) {
                     ProgressView()
@@ -866,21 +871,6 @@ struct SettingsView: View {
                 ForEach(listed) { manager in
                     managerRow(manager)
                 }
-            }
-        }
-    }
-
-    /// The error of mpm in the place of the list, with a text to copy into a
-    /// bug report.
-    private func inventoryError(_ error: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            ErrorTriangle()
-            VStack(alignment: .leading, spacing: 4) {
-                Text("mpm failed to list the managers")
-                Text(error)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
             }
         }
     }

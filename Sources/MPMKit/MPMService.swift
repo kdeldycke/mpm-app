@@ -274,6 +274,12 @@ public actor MPMService {
             .joined(separator: " ")
     }
 
+    /// How a call of mpm ended, in the words of the script that runs an upgrade
+    /// in a terminal.
+    public nonisolated static func exitLine(_ exitCode: Int32) -> String {
+        "mpm exited with code \(exitCode)."
+    }
+
     /// Extracts a dotted version number from `mpm --version` output,
     /// tolerating prefixes and suffixes (like `.dev0`), same spirit as
     /// bar_plugin.py.

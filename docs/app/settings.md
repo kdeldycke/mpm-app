@@ -133,7 +133,7 @@ The app asks mpm for the list each time the Settings open, and shows the last li
 ```````
 ````````
 
-When mpm fails and the app has no list yet, the pane shows the error of mpm in place of the list. One cause is a wrong value in the [configuration file](https://mpm.run/cli/configuration/) of mpm, like a word where mpm needs a number. Close the Settings and open them again to ask mpm once more.
+When mpm fails and the app has no list yet, the pane shows the command, the exit code and the output of mpm in place of the list, as the panel does after a [failed check](tutorial.md#read-the-error-of-a-failed-check). One cause is a wrong value in the [configuration file](https://mpm.run/cli/configuration/) of mpm, like a word where mpm needs a number. Close the Settings and open them again to ask mpm once more.
 
 ````````{tab-set}
 ```````{tab-item} Default
@@ -144,7 +144,7 @@ When mpm fails and the app has no list yet, the pane shows the error of mpm in p
 :sync: light
 
 ```{image} ../assets/settings-managers-error-light.png
-:alt: The Managers pane of the Settings of mpm.app after a failure of mpm: the default policy, then the error of mpm in the place of the list of managers
+:alt: The Managers pane of the Settings of mpm.app after a failure of mpm: the default policy, then the command, the exit code and the output of mpm in the place of the list of managers
 :align: center
 :scale: 50
 ```
@@ -154,7 +154,7 @@ When mpm fails and the app has no list yet, the pane shows the error of mpm in p
 :sync: dark
 
 ```{image} ../assets/settings-managers-error-dark.png
-:alt: The Managers pane of the Settings of mpm.app after a failure of mpm: the default policy, then the error of mpm in the place of the list of managers
+:alt: The Managers pane of the Settings of mpm.app after a failure of mpm: the default policy, then the command, the exit code and the output of mpm in the place of the list of managers
 :align: center
 :scale: 50
 ```
@@ -170,7 +170,7 @@ When mpm fails and the app has no list yet, the pane shows the error of mpm in p
 :sync: light
 
 ```{image} ../assets/settings-managers-error-touch-light.png
-:alt: The Managers pane of the Settings of mpm.app after a failure of mpm: the default policy, then the error of mpm in the place of the list of managers, with no touch area drawn: the default policy takes the touch area of the system
+:alt: The Managers pane of the Settings of mpm.app after a failure of mpm: the default policy, then the command, the exit code and the output of mpm in the place of the list of managers, and the touch area of both copy buttons drawn over it
 :align: center
 :scale: 50
 ```
@@ -180,7 +180,7 @@ When mpm fails and the app has no list yet, the pane shows the error of mpm in p
 :sync: dark
 
 ```{image} ../assets/settings-managers-error-touch-dark.png
-:alt: The Managers pane of the Settings of mpm.app after a failure of mpm: the default policy, then the error of mpm in the place of the list of managers, with no touch area drawn: the default policy takes the touch area of the system
+:alt: The Managers pane of the Settings of mpm.app after a failure of mpm: the default policy, then the command, the exit code and the output of mpm in the place of the list of managers, and the touch area of both copy buttons drawn over it
 :align: center
 :scale: 50
 ```

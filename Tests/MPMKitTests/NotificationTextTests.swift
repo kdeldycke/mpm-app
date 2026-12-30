@@ -135,6 +135,24 @@ struct NotificationTextTests {
         #expect(NotificationText.failedManagers([Self.brew]) == nil)
     }
 
+    /// The last line of mpm names the cause, after a usage or a traceback.
+    @Test func failedCheckNamesItsCause() {
+        let usage = "Usage: mpm [OPTIONS] COMMAND [ARGS]...\n\nError: 'soon' is not a valid integer range."
+        let failure = CommandFailure(
+            MPMServiceError.commandFailed(arguments: ["outdated"], exitCode: 2, stderr: usage))
+        #expect(
+            NotificationText.failedCheck(failure)
+                == NotificationText(
+                    title: "A check failed",
+                    body: "mpm exited with code 2.\nError: 'soon' is not a valid integer range."
+                ))
+    }
+
+    @Test func failedCheckWithoutOutputGivesItsReason() {
+        let failure = CommandFailure(MPMServiceError.emptyOutput)
+        #expect(NotificationText.failedCheck(failure).body == "mpm produced no output.")
+    }
+
     @Test func failingManagersAreNamed() {
         let npm = ManagerOutdated(id: "npm", name: "npm", packages: [], errors: ["timeout"])
         let pip = ManagerOutdated(id: "pip", name: "pip", packages: [], errors: ["no network"])

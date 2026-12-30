@@ -4,8 +4,8 @@
 Writes `docs/assets/settings-{pane}-{light,dark}.png`, which the settings page of
 the documentation shows: one pair per pane of the Settings, and one of the
 *Managers* pane as it loads and one of its error. Also writes the pictures of the
-panel that the tutorial shows: the update row of the app, then upgrades that run
-or that ended, with the report of each one (see `RENDERS`). Each picture has a
+panel that the tutorial shows: the update row of the app, a failed check, then
+upgrades that run or ended, with their reports (see `RENDERS`). Each picture has a
 touchscreen twin, `{name}-touch-{light,dark}.png`, that draws the touch area of
 each small control over it. Last, writes `docs/assets/panel-{light,dark}.png`,
 the panel in the banner at the top of the docs, which has no twin.
@@ -101,8 +101,8 @@ MANAGER_RULES = ("-managersAccepted", "brew", "-managersBlocked", "npm")
 the others on *Default*: the picture holds each state."""
 
 FOLDED = ("-groupByManager", "YES", "-tableRendering", "YES", "-expandedManagers", "")
-"""Layout of the panel under the update row: every group folded, so the row
-stands out."""
+"""Layout of the panel around the update row or a failed check: every group folded,
+so that the row or the error stands out."""
 
 UPGRADING = (
     "-groupByManager",
@@ -138,6 +138,7 @@ POINTER_RENDERS = (
     ("settings-managers-loading", "settings-managers-loading", ()),
     ("settings-managers-error", "settings-managers-error", ()),
     ("panel-update", "panel-update", FOLDED),
+    ("panel-check-failed", "panel-check-failed", FOLDED),
     ("panel-upgrade-running", "panel-upgrade-running", UPGRADING),
     ("panel-upgrade-done", "panel-upgrade-done", UPGRADING),
     ("panel-upgrade-outcomes", "panel-upgrade-outcomes", UPGRADED_EVERYTHING),
@@ -169,15 +170,15 @@ RENDERS = (
 """Each picture of `POINTER_RENDERS`, then its touchscreen twin, then the one of the
 banner."""
 
-MANAGERS_ERROR = """\
+CONFIGURATION_ERROR = """\
 Usage: mpm [OPTIONS] COMMAND [ARGS]...
 Try 'mpm --help' for help.
 
 Error: Invalid value for '-t' / '--timeout': 'soon' is not a valid integer range.
 """
-"""What the stand-in `mpm` prints when it fails to list the managers: the error of
-mpm `8.3.1` when the `[mpm]` table of its configuration file holds
-`timeout = "soon"`."""
+"""What the stand-in `mpm` prints when it fails to list the managers or the outdated
+packages: the error of mpm `8.3.1` when the `[mpm]` table of its configuration
+file holds `timeout = "soon"`."""
 
 UPGRADE_REPORT = ROOT / "tools" / "upgrade-sample.json"
 """What the stand-in `mpm` answers to the upgrade of the panel: the report of a
@@ -303,6 +304,11 @@ fi
 case "$last" in
   sync) exit 0 ;;
   outdated)
+    # A check fails once the gate is open: the one before it lists the packages.
+    if [ -n "$FAKE_MPM_OUTDATED_ERROR" ] && [ -e "$FAKE_MPM_GATE" ]; then
+      printf '%s' "$FAKE_MPM_OUTDATED_ERROR" >&2
+      exit 2
+    fi
     if [ -n "$FAKE_MPM_UPGRADED" ] && [ -e "$FAKE_MPM_UPGRADED" ]; then
       exec cat "$FAKE_MPM_OUTDATED_AFTER"
     fi
@@ -477,7 +483,10 @@ def main(on_screen: bool = False) -> int:
                     **answers,
                     "FAKE_MPM_MANAGERS": str(MANAGERS_FIXTURE),
                     "FAKE_MPM_MANAGERS_ERROR": (
-                        MANAGERS_ERROR if view == "settings-managers-error" else ""
+                        CONFIGURATION_ERROR if view == "settings-managers-error" else ""
+                    ),
+                    "FAKE_MPM_OUTDATED_ERROR": (
+                        CONFIGURATION_ERROR if view == "panel-check-failed" else ""
                     ),
                     "FAKE_MPM_UPGRADED": str(home / "upgraded"),
                     "FAKE_MPM_GATE": str(gate),

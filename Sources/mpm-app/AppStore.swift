@@ -12,10 +12,10 @@ final class AppStore {
     private(set) var snapshot: OutdatedSnapshot?
     /// The check that runs, and the check that waits for its end.
     private var checks = CheckQueue()
-    private(set) var lastRefreshError: String?
+    private(set) var lastRefreshError: CommandFailure?
     private(set) var managersInventory: [ManagerInfo] = []
     /// Why mpm did not answer the last request for that list.
-    private(set) var managersInventoryError: String?
+    private(set) var managersInventoryError: CommandFailure?
     private(set) var activeJob: UpgradeJob?
     private(set) var mpmVersion: String?
     /// The configuration file mpm reads, once probed.
@@ -110,7 +110,7 @@ final class AppStore {
         lastAttempt = Date()
         let selection = managerRules().selection
         guard !selection.coversNothing else {
-            lastRefreshError = Self.noManagerMessage
+            lastRefreshError = CommandFailure(reason: Self.noManagerMessage)
             scheduleNextCheck()
             return
         }
@@ -132,10 +132,10 @@ final class AppStore {
             // A stopped check changes nothing: the panel keeps what it showed.
             lastRefreshError = previousError
         } catch {
-            let message = Self.friendlyMessage(error)
-            lastRefreshError = message
-            if message != previousError {
-                notifier.post(.failedCheck, NotificationText.failedCheck(error: message))
+            let failure = Self.failure(error)
+            lastRefreshError = failure
+            if failure != previousError {
+                notifier.post(.failedCheck, NotificationText.failedCheck(failure))
             }
         }
         refreshTask = nil
@@ -348,7 +348,9 @@ final class AppStore {
             NSWorkspace.shared.open(url)
             trackTerminalJob(marker: marker, target: target)
         } catch {
-            lastRefreshError = "Could not open the upgrade in a terminal: \(error.localizedDescription)"
+            lastRefreshError = CommandFailure(
+                reason: "Could not open the upgrade in a terminal: \(error.localizedDescription)"
+            )
         }
     }
 
@@ -422,7 +424,7 @@ final class AppStore {
             } catch is CancellationError {
                 job.finish(success: false, detail: "Stopped.")
             } catch {
-                job.finish(success: false, detail: Self.friendlyMessage(error))
+                job.finish(success: false, detail: Self.failure(error).reason)
             }
             // The user who cancels an upgrade needs no notification of it.
             if !Task.isCancelled {
@@ -447,7 +449,7 @@ final class AppStore {
     func loadManagersInventory() async {
         managersInventoryError = nil
         guard let service else {
-            managersInventoryError = Self.noBinaryMessage
+            managersInventoryError = CommandFailure(reason: Self.noBinaryMessage)
             return
         }
         do {
@@ -457,7 +459,7 @@ final class AppStore {
             guard !Task.isCancelled else {
                 return
             }
-            managersInventoryError = Self.friendlyMessage(error)
+            managersInventoryError = Self.failure(error)
         }
     }
 
@@ -607,14 +609,13 @@ final class AppStore {
     /// everything" is off then.
     static let noManagerMessage = "The Settings block every manager."
 
-    private static func friendlyMessage(_ error: Error) -> String {
+    /// What the app shows of an error of mpm. The Settings can lead mpm to no
+    /// manager: they say so better than its own error does.
+    private static func failure(_ error: Error) -> CommandFailure {
         if let failure = error as? MPMServiceError, failure.isNoManagerSelected {
-            return noManagerMessage
+            return CommandFailure(reason: noManagerMessage)
         }
-        if let localized = error as? LocalizedError, let description = localized.errorDescription {
-            return description
-        }
-        return error.localizedDescription
+        return CommandFailure(error)
     }
 }
 
@@ -679,8 +680,12 @@ final class UpgradeJob: Identifiable {
         report = ChangeReport.decode(Data(output.utf8))
     }
 
-    var fullText: String {
-        lines.map { ($0.isStderr ? "[stderr] " : "") + $0.text }
-            .joined(separator: "\n")
+    /// The whole upgrade as one text, for a bug report.
+    var transcript: String {
+        ShellPrompt.transcript(
+            command,
+            output: lines.map(\.text).joined(separator: "\n"),
+            end: isRunning ? nil : detail ?? MPMService.exitLine(0)
+        )
     }
 }

@@ -21,7 +21,7 @@ struct ConsoleView: View {
     let iconInset: CGFloat
 
     /// Space between the rows of the console.
-    private static let spacing: CGFloat = 6
+    static let spacing: CGFloat = 6
 
     /// Diameter of the dot before the title. Each mark at the left edge of the
     /// console centers in the same width: the `$` of the command, the marks of
@@ -36,14 +36,7 @@ struct ConsoleView: View {
     static let textInset = markWidth + markSpacing
 
     @State private var showsLog = false
-    /// Shows *Copied* after the command line for a moment after a copy.
-    @State private var copiedCommand = false
-    /// Shows a checkmark on the copy button for a moment after a copy.
-    @State private var copied = false
-    /// The widths of the log and of its text, which differ by the strip of a
-    /// scroller of the legacy style.
-    @State private var logWidth: CGFloat = 0
-    @State private var textWidth: CGFloat = 0
+    @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets: Bool?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Self.spacing) {
@@ -74,6 +67,7 @@ struct ConsoleView: View {
             }
             .padding(.trailing, iconInset)
             .wrapsInPanel()
+            .modifier(RowHeight())
             commandLine
                 .wrapsInPanel()
             if job.isRunning {
@@ -93,8 +87,11 @@ struct ConsoleView: View {
             }
             logRow
             if logExpanded {
-                log
-                    .wrapsInPanel()
+                CommandLogView(lines: job.lines, iconInset: iconInset) {
+                    job.transcript
+                }
+                .padding(.leading, Self.textInset)
+                .wrapsInPanel()
             }
         }
         .padding(OutdatedList.margin)
@@ -180,139 +177,21 @@ struct ConsoleView: View {
         .buttonStyle(.plain)
     }
 
-    private var log: some View {
-        ScrollViewReader { proxy in
-            FitHeightLayout(maxHeight: 140) {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 1) {
-                        ForEach(job.lines) { line in
-                            Text(line.text.isEmpty ? " " : line.text)
-                                .font(.caption.monospaced())
-                                .foregroundStyle(line.isStderr ? Color.secondary : Color.primary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .id(line.id)
-                        }
-                    }
-                    .padding(6)
-                    // The text never runs under the copy button.
-                    .padding(.trailing, copyButtonMargin)
-                    .textSelection(.enabled)
-                    .onGeometryChange(for: CGFloat.self) { geometry in
-                        geometry.size.width
-                    } action: { width in
-                        textWidth = width
-                    }
-                }
-            }
-            .onGeometryChange(for: CGFloat.self) { geometry in
-                geometry.size.width
-            } action: { width in
-                logWidth = width
-            }
-            // In the top right corner, left of the scroller, which keeps the
-            // right edge of the log.
-            .overlay(alignment: .topTrailing) {
-                copyButton
-                    .padding(.top, Self.copyButtonInset)
-                    .padding(.trailing, Self.scrollerWidth + Self.copyButtonInset)
-            }
-            // A shade apart from the console, in either appearance.
-            .background(Color.primary.opacity(0.05))
-            .onChange(of: job.lines.count) {
-                if let lastID = job.lines.last?.id {
-                    proxy.scrollTo(lastID, anchor: .bottom)
-                }
-            }
-        }
-    }
-
-    /// The width of a scroller, in the style that the user picks in System
-    /// Settings.
-    private static var scrollerWidth: CGFloat {
-        NSScroller.scrollerWidth(for: .regular, scrollerStyle: NSScroller.preferredScrollerStyle)
-    }
-
-    /// The room at the right of the text for the copy button and the scroller.
-    /// A scroller of the legacy style takes a strip of the log, which the text
-    /// then lacks. A scroller of the overlay style draws over the text.
-    private var copyButtonMargin: CGFloat {
-        let scrollerStrip = max(0, logWidth - textWidth)
-        return Self.copyButtonSide + Self.copyButtonInset + max(0, Self.scrollerWidth - scrollerStrip)
-    }
-
-    /// The side of the copy button: its icon, and the padding around it.
-    private static let copyIconSide: CGFloat = 14
-    private static let copyIconPadding: CGFloat = 5
-    private static let copyButtonSide = copyIconSide + 2 * copyIconPadding
-
-    /// The space between the copy button and the top of the log, and between
-    /// the button and the scroller: as much as around the text. The touch area
-    /// of the button then stays off the scroller.
-    private static let copyButtonInset: CGFloat = 6
-
-    /// Copies the whole log, from the top right corner of the log, like the
-    /// copy button Sphinx puts on a code block.
-    private var copyButton: some View {
-        Button(action: copyLog) {
-            Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                .frame(width: Self.copyIconSide, height: Self.copyIconSide)
-                .padding(Self.copyIconPadding)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(copied ? Color.readableGreen : Color.secondary)
-        .touchTarget(perform: copyLog)
-        .help(copied ? "Copied" : "Copy the log")
-        .accessibilityLabel(copied ? "Copied" : "Copy the log")
-        .disabled(job.lines.isEmpty)
-    }
-
-    private func copyLog() {
-        Pasteboard.copy(job.fullText)
-        showForAMoment($copied)
-    }
-
-    /// The command of the job behind a `$` prompt, as a line to paste into a
-    /// terminal. A double click copies the command without the prompt: a text
-    /// selection would take one word at a double click, and the prompt too.
-    /// The context menu copies it too, for a touchscreen, which shows no
-    /// tooltip to tell about the double click.
+    /// The command of the job. For a finger, its row grows like the one of the
+    /// log, and so does the touch area of its copy button. A pointer keeps the
+    /// row low: a taller area would cover the button above.
     private var commandLine: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Self.markSpacing) {
-            Text(verbatim: ShellPrompt.symbol)
-                .foregroundStyle(.tertiary)
-                .inMarkColumn()
-            Text(job.command)
-                .foregroundStyle(.secondary)
-                .onTapGesture(count: 2, perform: copyCommand)
-                .help("Double-click to copy the command.")
-                .contextMenu {
-                    Button("Copy Command", action: copyCommand)
-                }
-            if copiedCommand {
-                // The gray of the command: the tertiary gray of the prompt
-                // reads at 2:1 at best.
-                Text(" Copied")
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .font(.caption.monospaced())
+        let height = PanelInput.shared.rowHeight(showsTouchTargets: showsTouchTargets)
+        return CommandLineView(
+            command: job.command, iconInset: iconInset, touchHeight: height ?? Self.commandTouchHeight
+        )
+        .modifier(RowHeight(lineHeight: Self.captionLineHeight))
     }
 
-    private func copyCommand() {
-        Pasteboard.copy(job.command)
-        showForAMoment($copiedCommand)
-    }
-
-    /// Shows the sign of a copy for a moment: turns on `shown`, then turns it
-    /// off 1.5 seconds later.
-    private func showForAMoment(_ shown: Binding<Bool>) {
-        shown.wrappedValue = true
-        Task {
-            try? await Task.sleep(for: .seconds(1.5))
-            shown.wrappedValue = false
-        }
-    }
+    /// The height of a line of the command, and of the touch area of its copy
+    /// button under a pointer: the line, and the space around it.
+    private static let captionLineHeight: CGFloat = 13
+    private static let commandTouchHeight = captionLineHeight + 2 * spacing
 
     /// A spinner while the job runs, then a green or a red dot in its place, so
     /// that the title does not move.
@@ -333,31 +212,11 @@ struct ConsoleView: View {
 }
 
 extension View {
-    /// Centers a mark in the column at the left edge of the console. VoiceOver
-    /// skips it: the text after it says the same.
-    fileprivate func inMarkColumn() -> some View {
-        frame(width: ConsoleView.markWidth)
+    /// Centers a mark in the column at the left edge of the console, or of an
+    /// error in the Settings. VoiceOver skips it: the text after it says the same.
+    func inMarkColumn(width: CGFloat = ConsoleView.markWidth) -> some View {
+        frame(width: width)
             .accessibilityHidden(true)
-    }
-}
-
-/// Takes the width it is offered, and the height of its content up to a
-/// maximum. A scroll view is as tall as it is offered, so a short log would
-/// otherwise leave blank space under its lines.
-struct FitHeightLayout: Layout {
-    let maxHeight: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let child = subviews.first else {
-            return .zero
-        }
-        let width = proposal.width ?? child.sizeThatFits(.unspecified).width
-        let height = child.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
-        return CGSize(width: width, height: min(height, maxHeight))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 

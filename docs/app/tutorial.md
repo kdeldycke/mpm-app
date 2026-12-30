@@ -1,6 +1,6 @@
 # {octicon}`mortar-board` Tutorial
 
-This page shows a first upgrade with mpm.app, from the panel and from a terminal, then the update of mpm.app itself and the use of a touchscreen.
+This page shows a first upgrade with mpm.app, from the panel and from a terminal, then the update of mpm.app itself, the error of a failed check and the use of a touchscreen.
 
 ## Open the panel
 
@@ -66,7 +66,7 @@ The search field is off before the first check, and when every package is up to 
 
 ## Upgrade a package in the panel
 
-Click the row of a package to upgrade it. A console opens at the bottom of the panel. It shows the command that runs, and a spinner until mpm exits. A click on the spinner of the row stops the upgrade:
+Click the row of a package to upgrade it. A console opens at the bottom of the panel. It shows the command that runs, with a button that copies it, and a spinner until mpm exits. A click on the spinner of the row stops the upgrade:
 
 ````````{tab-set}
 ```````{tab-item} Default
@@ -178,7 +178,7 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 ```````
 ````````
 
-*Log* opens the output of mpm. The *Upgrade all* row of each manager, like *Upgrade all npm packages*, and the *Upgrade everything* button at the bottom of the panel run the same way. The report then gives the [outcome](https://mpm.run/cli/augmentations/#a-report-of-what-each-command-changed) of each package, and the errors of the managers under the packages:
+*Log* opens the output of mpm, with a button that copies the whole run for a bug report. The *Upgrade all* row of each manager, like *Upgrade all npm packages*, and the *Upgrade everything* button at the bottom of the panel run the same way. The report then gives the [outcome](https://mpm.run/cli/augmentations/#a-report-of-what-each-command-changed) of each package, and the errors of the managers under the packages:
 
 ````````{tab-set}
 ```````{tab-item} Default
@@ -377,6 +377,66 @@ When a new version of mpm.app is out, the panel shows it at the top, until you i
 ````````
 
 A click on its row opens the update alert. The alert shows the release notes, and *Install Update* installs the new version. To install new versions with no click, turn on *Download and install updates automatically* in the [Settings](settings.md#updates).
+
+## Read the error of a failed check
+
+When mpm fails during a check, the panel keeps the packages of the check before it, and shows the command, the exit code and the output of mpm under them. Here, the [configuration file](https://mpm.run/cli/configuration/) of mpm holds a word where mpm needs a number:
+
+````````{tab-set}
+```````{tab-item} Default
+:sync: default
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} ../assets/panel-check-failed-light.png
+:alt: The panel after a failed check: the package managers of the check before it, then the command, the exit code and the output of mpm, with two copy buttons
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} ../assets/panel-check-failed-dark.png
+:alt: The panel after a failed check: the package managers of the check before it, then the command, the exit code and the output of mpm, with two copy buttons
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+
+```````{tab-item} Touchscreen
+:sync: touchscreen
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} ../assets/panel-check-failed-touch-light.png
+:alt: The panel after a failed check: the package managers of the check before it, then the command, the exit code and the output of mpm, with two copy buttons, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} ../assets/panel-check-failed-touch-dark.png
+:alt: The panel after a failed check: the package managers of the check before it, then the command, the exit code and the output of mpm, with two copy buttons, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+````````
+
+The button at the end of the command copies it, to run it in a terminal. The button of the output copies the command, the output and the exit code in one text, for a bug report.
 
 ## Use a touchscreen
 

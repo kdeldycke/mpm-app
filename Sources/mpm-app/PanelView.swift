@@ -221,10 +221,12 @@ struct PanelView: View {
     @ViewBuilder
     private var content: some View {
         if store.binaryPath == nil {
-            messageBox(
+            failureBand(
                 AppStore.noBinaryMessage,
-                detail:
-                    "Run tools/vendor_mpm.py, or point the \(MPMBinary.overrideVariable) environment variable at an mpm binary."
+                CommandFailure(
+                    reason:
+                        "Run tools/vendor_mpm.py, or point the \(MPMBinary.overrideVariable) environment variable at an mpm binary."
+                )
             )
         } else if let snapshot = store.snapshot {
             if snapshot.totalOutdated == 0, snapshot.totalErrors == 0 {
@@ -295,8 +297,9 @@ struct PanelView: View {
             .frame(maxWidth: .infinity)
             .padding(24)
         }
-        if let error = store.lastRefreshError {
-            messageBox("Refresh failed.", detail: error)
+        if let failure = store.lastRefreshError {
+            Divider()
+            failureBand("Refresh failed.", failure)
         }
     }
 
@@ -315,19 +318,13 @@ struct PanelView: View {
         .padding(24)
     }
 
-    private func messageBox(_ title: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: "exclamationmark.triangle")
-                .font(.callout.weight(.medium))
-            Text(detail)
-                .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .wrapsInPanel()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
+    /// What went wrong, in a band like the console of an upgrade.
+    private func failureBand(_ title: String, _ failure: CommandFailure) -> some View {
+        CommandFailureView(title: title, failure: failure, iconInset: iconInset)
+            .font(.subheadline.weight(.medium))
+            .wrapsInPanel()
+            .padding(OutdatedList.margin)
+            .background(ConsoleView.background)
     }
 
     private var footer: some View {
@@ -1794,18 +1791,6 @@ struct UpgradeMenu: View {
     }
 }
 
-/// The `$` prompt of a shell, before each command line that the app shows: in
-/// the tooltip of an upgrade, in its console and in its Terminal window. The
-/// line then reads as a command to type. A copy of the command leaves it out.
-enum ShellPrompt {
-    static let symbol = "$"
-
-    /// A command line behind the prompt.
-    static func line(_ command: String) -> String {
-        "\(symbol) \(command)"
-    }
-}
-
 /// The line of the tooltip of an upgrade, under its command line, that names
 /// where an Option-click runs it: the place that a plain click does not take.
 enum OptionClickHint {
@@ -1824,6 +1809,18 @@ enum Pasteboard {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
+    }
+
+    /// Copies `text`, and turns on `copied` for a moment, for the sign of the
+    /// copy.
+    @MainActor
+    static func copy(_ text: String, showing copied: Binding<Bool>) {
+        copy(text)
+        copied.wrappedValue = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            copied.wrappedValue = false
+        }
     }
 }
 

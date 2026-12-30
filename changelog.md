@@ -22,11 +22,15 @@
 - Draw the console of an upgrade in a light panel as a translucent shade, which stays darker than the package list over a dark window.
 - Open and close the log of an upgrade with a click anywhere on its row, not only on its chevron.
 - Put the copy button of the log in its top right corner, left of the scroll bar and clear of the text.
+- Copy the command of an upgrade with a button at the end of its line in the console.
+- Copy the log of an upgrade along with its command and its exit code, for a bug report.
+- Show the command, the exit code and the output of mpm after a failed check, like the console of an upgrade, with two copy buttons.
 - Line up the versions and the icon of the update row of the app with the columns of the package list.
 - Highlight the whole update row of the app under the pointer, and read *Self-update mpm.app to its latest version* in its tooltip.
 - Center the icons at the right edge of the panel in one column, from the refresh button to the close button of the console.
 - Put the mark of each outcome before the name of its package, in the report of an upgrade.
 - Line up the marks at the left edge of the console, from the dot of its title to the chevron of its log.
+- Line up the text of the log of an upgrade with the texts above it, right of the marks of the console.
 - Line up the version arrows of an upgrade report with those of the package list, and never cut a version.
 - Show the version of a removed package in red before the arrows, and of an installed package in green after them.
 - Set the errors of an upgrade apart from its packages, each behind a yellow triangle.

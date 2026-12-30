@@ -1,6 +1,6 @@
 // Renders the Settings of mpm.app to a PNG file for the documentation, or its
-// menu bar panel: with the update row of the app, or during and after an
-// upgrade, for the tutorial.
+// menu bar panel: with the update row of the app, after a failed check, or
+// during and after an upgrade, for the tutorial.
 //
 // tools/panel_screenshots_update.py compiles this file with the sources of the
 // app into one module, then runs it once per picture. The real panel cannot be
@@ -14,7 +14,8 @@
 // names before it answers to an upgrade or lists the managers, so the picture
 // of a running upgrade and the one of a list that loads are drawn while the
 // stand-in waits. The gate opens after the draw, or before the call for the
-// other pictures.
+// other pictures. The check of the picture of a failed one runs with the gate
+// open, after a check that lists the packages.
 //
 // To probe how the real `MenuBarExtraWindow` behaves, like how it resizes, a
 // process can open its own panel through private AppKit API: read `_statusItem`
@@ -48,13 +49,16 @@ let loadingView = settingsViewPrefix + SettingsPane.managers.rawValue + "-loadin
 /// The view that draws the *Managers* pane once mpm failed to list the managers.
 let errorView = settingsViewPrefix + SettingsPane.managers.rawValue + "-error"
 
+/// The view that draws the panel after a check that failed.
+let failedCheckView = "panel-check-failed"
+
 /// The start of the name of a view that draws an upgrade.
 let upgradeViewPrefix = "panel-upgrade-"
 
-/// The views that a picture can draw: the panel in six states, then each pane
+/// The views that a picture can draw: the panel in seven states, then each pane
 /// of the Settings, and the first one as it loads and after an error.
 let views =
-    ["panel", "panel-update"]
+    ["panel", "panel-update", failedCheckView]
     + ["running", "done", "outcomes", "unchanged"].map { upgradeViewPrefix + $0 }
     + SettingsPane.allCases.map { settingsViewPrefix + $0.rawValue }
     + [loadingView, errorView]
@@ -491,7 +495,7 @@ func render() -> Int32 {
         return refreshDone && store.mpmVersion != nil
     }
     guard let snapshot = store.snapshot else {
-        print("no snapshot: \(store.lastRefreshError ?? "the refresh did not end")")
+        print("no snapshot: \(store.lastRefreshError?.transcript ?? "the refresh did not end")")
         return 1
     }
     print(
@@ -528,6 +532,14 @@ func render() -> Int32 {
     if view == "panel-update" {
         updater = AppUpdater(store: store)
         updater?.showPendingUpdateWithoutSparkle(offeredUpdate, installedVersion: installedVersion)
+    }
+    if view == failedCheckView {
+        openGate(gate)
+        Task { await store.refresh() }
+        guard runLoop(for: 30, until: { store.lastRefreshError != nil }) else {
+            print("the check did not fail")
+            return 1
+        }
     }
     if view.hasPrefix(upgradeViewPrefix) {
         let reached = upgrade(

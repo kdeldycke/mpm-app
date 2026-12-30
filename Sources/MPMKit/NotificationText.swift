@@ -48,8 +48,14 @@ public struct NotificationText: Equatable, Sendable {
     }
 
     /// A check that mpm could not run to its end.
-    public static func failedCheck(error: String) -> NotificationText {
-        NotificationText(title: "A check failed", body: error)
+    ///
+    /// The body gives the last line of the output, where mpm names the cause:
+    /// Notification Center shows a few lines only. The panel shows the rest.
+    public static func failedCheck(_ failure: CommandFailure) -> NotificationText {
+        let cause = failure.output.split(whereSeparator: \.isNewline).last.map(String.init)
+        return NotificationText(
+            title: "A check failed", body: [failure.reason, cause].compactMap { $0 }.joined(separator: "\n")
+        )
     }
 
     /// Managers that reported errors in a check, and none in the check before
