@@ -232,6 +232,20 @@ struct MPMServiceCommandTests {
         #expect(ManagerRules(policy: .blockAll, blocked: "brew").selection.coversNothing)
     }
 
+    @Test(arguments: [
+        // The rules of *Select None*, then the same ones with a manager left.
+        (ManagerRules(policy: .acceptAll, blocked: "brew,npm"), ["brew", "npm"], true),
+        (ManagerRules(policy: .acceptAll, blocked: "brew,npm"), ["brew", "npm", "uv"], false),
+        (ManagerRules(policy: .acceptAll, blocked: "brew,npm"), [], false),
+        (ManagerRules(policy: .blockAll), [], true),
+        (ManagerRules(policy: .blockAll, accepted: "npm"), ["brew", "npm"], false),
+        // The one manager on *Accept* is not on the Mac.
+        (ManagerRules(policy: .blockAll, accepted: "npm"), ["brew"], true),
+    ])
+    func rulesThatBlockEveryManager(rules: ManagerRules, found: [String], blocked: Bool) {
+        #expect(rules.blockEveryManager(of: Set(found)) == blocked)
+    }
+
     @Test(arguments: [ManagerPolicy.acceptAll, .blockAll])
     func managerInBothListsIsBlocked(policy: ManagerPolicy) {
         let rules = ManagerRules(policy: policy, accepted: "brew,npm", blocked: "npm")

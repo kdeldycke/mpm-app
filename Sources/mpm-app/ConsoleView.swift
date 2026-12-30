@@ -60,6 +60,7 @@ struct ConsoleView: View {
                     .buttonStyle(.borderless)
                     .touchTarget(perform: stop)
                     .help("Stop the upgrade")
+                    .accessibilityLabel("Stop the upgrade")
                 } else {
                     Button(action: close) {
                         Image(systemName: "xmark.circle")
@@ -68,6 +69,7 @@ struct ConsoleView: View {
                     .buttonStyle(.borderless)
                     .touchTarget(perform: close)
                     .help("Close")
+                    .accessibilityLabel("Close")
                 }
             }
             .padding(.trailing, iconInset)
@@ -261,6 +263,7 @@ struct ConsoleView: View {
         .foregroundStyle(copied ? Color.readableGreen : Color.secondary)
         .touchTarget(perform: copyLog)
         .help(copied ? "Copied" : "Copy the log")
+        .accessibilityLabel(copied ? "Copied" : "Copy the log")
         .disabled(job.lines.isEmpty)
     }
 

@@ -73,7 +73,7 @@ The list holds each manager that mpm finds on the Mac, with its version and a li
 
 The name of a manager that the app leaves out is gray. From macOS 26 on, its rule is gray too, and the rule of a manager that the app uses takes the accent color. So a manager on *Default* shows what the default policy decides for it.
 
-*Select All* puts each manager of the list on *Accept*, *Select None* puts each one on *Block*, and *Revert to Default* puts each one back on *Default*. None of them changes the default policy.
+*Select All* puts each manager of the list on *Accept*, *Select None* puts each one on *Block*, and *Revert to Default* puts each one back on *Default*. None of them changes the default policy. When the Settings block every manager, the app has nothing to check, and *Upgrade everything* is off.
 
 A manager on *Accept* or *Block* stays in the list when mpm does not find it. It comes after the other managers, in gray, and shows *not found* in place of its version. Its rule applies again once mpm finds the manager. To take the manager off the list, put it on *Default*: it is gone the next time the Settings open.
 
@@ -125,6 +125,62 @@ The app asks mpm for the list each time the Settings open, and shows the last li
 
 ```{image} ../assets/settings-managers-loading-touch-dark.png
 :alt: The Managers pane of the Settings of mpm.app as it loads: the default policy, then a spinner in the place of the list of managers, with no touch area drawn: the default policy takes the touch area of the system
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+````````
+
+When mpm fails and the app has no list yet, the pane shows the error of mpm in place of the list. One cause is a wrong value in the [configuration file](https://mpm.run/cli/configuration/) of mpm, like a word where mpm needs a number. Close the Settings and open them again to ask mpm once more.
+
+````````{tab-set}
+```````{tab-item} Default
+:sync: default
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} ../assets/settings-managers-error-light.png
+:alt: The Managers pane of the Settings of mpm.app after a failure of mpm: the default policy, then the error of mpm in the place of the list of managers
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} ../assets/settings-managers-error-dark.png
+:alt: The Managers pane of the Settings of mpm.app after a failure of mpm: the default policy, then the error of mpm in the place of the list of managers
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+
+```````{tab-item} Touchscreen
+:sync: touchscreen
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} ../assets/settings-managers-error-touch-light.png
+:alt: The Managers pane of the Settings of mpm.app after a failure of mpm: the default policy, then the error of mpm in the place of the list of managers, with no touch area drawn: the default policy takes the touch area of the system
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} ../assets/settings-managers-error-touch-dark.png
+:alt: The Managers pane of the Settings of mpm.app after a failure of mpm: the default policy, then the error of mpm in the place of the list of managers, with no touch area drawn: the default policy takes the touch area of the system
 :align: center
 :scale: 50
 ```

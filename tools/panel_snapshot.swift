@@ -45,16 +45,19 @@ let settingsViewPrefix = "settings-"
 /// The view that draws the *Managers* pane while mpm still lists the managers.
 let loadingView = settingsViewPrefix + SettingsPane.managers.rawValue + "-loading"
 
+/// The view that draws the *Managers* pane once mpm failed to list the managers.
+let errorView = settingsViewPrefix + SettingsPane.managers.rawValue + "-error"
+
 /// The start of the name of a view that draws an upgrade.
 let upgradeViewPrefix = "panel-upgrade-"
 
 /// The views that a picture can draw: the panel in six states, then each pane
-/// of the Settings, and the first one as it loads.
+/// of the Settings, and the first one as it loads and after an error.
 let views =
     ["panel", "panel-update"]
     + ["running", "done", "outcomes", "unchanged"].map { upgradeViewPrefix + $0 }
     + SettingsPane.allCases.map { settingsViewPrefix + $0.rawValue }
-    + [loadingView]
+    + [loadingView, errorView]
 
 /// The update that the update row of the panel offers, and the version of the
 /// app it replaces.
@@ -185,16 +188,32 @@ func formScrollView(in view: NSView) -> NSScrollView? {
     scrollViews(in: view).last
 }
 
-/// Hosts the Settings on `pane` in `window`, as tall as the form of the pane.
+/// Whether the managers of `store` are in the state that `view` draws: listed,
+/// still loading, or replaced by the error of mpm.
+@MainActor
+func managersReady(for view: String, in store: AppStore) -> Bool {
+    switch view {
+    case errorView:
+        return store.managersInventoryError != nil
+    case loadingView:
+        return store.managersInventory.isEmpty && store.managersInventoryError == nil
+    default:
+        return !store.managersInventory.isEmpty
+    }
+}
+
+/// Hosts the pane of the Settings that `view` draws in `window`, as tall as the
+/// form of the pane.
 ///
 /// The window of the app opens shorter than the form and scrolls. The picture
 /// holds every row instead, so the window grows to the height of the scroll
 /// view that backs the grouped form.
-///
-/// - Parameter loading: Whether the picture shows the pane before mpm lists the
-///   managers. The gate of the stand-in `mpm` stays closed then.
 @MainActor
-func hostSettings(store: AppStore, pane: SettingsPane, loading: Bool, in window: NSWindow) -> NSViewController? {
+func hostSettings(store: AppStore, view: String, in window: NSWindow) -> NSViewController? {
+    guard let pane = SettingsPane.allCases.first(where: { view.hasPrefix(settingsViewPrefix + $0.rawValue) }) else {
+        print("no pane of the Settings for \(view)")
+        return nil
+    }
     let updater = AppUpdater(store: store)
     updater.showControlsWithoutSparkle()
     let root = SettingsView(pane: pane)
@@ -207,7 +226,7 @@ func hostSettings(store: AppStore, pane: SettingsPane, loading: Bool, in window:
     window.setContentSize(NSSize(width: settingsWidth, height: SettingsView.idealSize.height))
     // The view reads the configuration and the managers of mpm as it appears.
     let loaded = runLoop(for: 60) {
-        store.mpmConfiguration != nil && (loading || !store.managersInventory.isEmpty)
+        store.mpmConfiguration != nil && managersReady(for: view, in: store)
     }
     guard loaded else {
         print("the Settings did not load the configuration and the managers of mpm")
@@ -246,8 +265,8 @@ func hostSettings(store: AppStore, pane: SettingsPane, loading: Bool, in window:
         print("the Settings still scroll: \(Int(document.frame.height)) pt of rows in \(Int(visible)) pt")
         return nil
     }
-    guard !loading || store.managersInventory.isEmpty else {
-        print("the stand-in mpm listed the managers before the picture")
+    guard managersReady(for: view, in: store) else {
+        print("the stand-in mpm answered before the picture")
         return nil
     }
     return controller
@@ -488,12 +507,10 @@ func render() -> Int32 {
     )
     window.appearance = NSAppearance(named: appearanceName)
     if view.hasPrefix(settingsViewPrefix) {
-        let loading = view == loadingView
-        if !loading {
+        if view != loadingView {
             openGate(gate)
         }
-        let pane = loading ? .managers : SettingsPane(rawValue: String(view.dropFirst(settingsViewPrefix.count)))
-        guard let pane, let controller = hostSettings(store: store, pane: pane, loading: loading, in: window) else {
+        guard let controller = hostSettings(store: store, view: view, in: window) else {
             return 1
         }
         guard onScreen else {

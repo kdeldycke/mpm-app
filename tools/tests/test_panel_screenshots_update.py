@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 from panel_screenshots_update import (
+    MANAGERS_ERROR,
     OUTCOMES_REPORT,
     POINTER_RENDERS,
     RENDERS,
@@ -146,6 +147,25 @@ def test_stand_in_prints_the_listing_of_its_command(
     )
     assert result.returncode == 0
     assert result.stdout == listings[command].read_text(encoding="UTF-8")
+
+
+def test_stand_in_fails_to_list_the_managers(
+    stand_in: Path, listings: dict[str, Path]
+) -> None:
+    """Print `FAKE_MPM_MANAGERS_ERROR` as an error in place of the managers.
+
+    The variable changes no other answer.
+    """
+    environment = {
+        "FAKE_MPM_OUTDATED": str(listings["outdated"]),
+        "FAKE_MPM_MANAGERS": str(listings["managers"]),
+        "FAKE_MPM_MANAGERS_ERROR": MANAGERS_ERROR,
+    }
+    result = run(stand_in, ("managers", "--view", "supported"), environment)
+    assert (result.returncode, result.stdout) == (2, "")
+    assert result.stderr == MANAGERS_ERROR
+    outdated = run(stand_in, ("outdated",), environment)
+    assert (outdated.returncode, outdated.stdout) == (0, '{"apple": "1.2.3"}\n')
 
 
 def test_stand_in_reports_an_upgrade_then_lists_the_packages_left(

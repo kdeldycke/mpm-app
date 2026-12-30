@@ -48,6 +48,11 @@
 - Open the Settings on the current Space, in place of moving the screen to the Space where they stayed open.
 - Keep the Settings over an app in full screen, instead of moving the screen to a desktop Space.
 - Show the Dock icon and the menus of mpm while its Settings are open, so that a click on the menu bar keeps them in front.
+- Turn off *Upgrade everything* when the Settings block every manager, with the reason in its tooltip and in its shortcut menu.
+- Show the managers and the cooldown of the Settings at once in the command of an upgrade, where the panel kept the old ones.
+- Show the error of mpm in the *Managers* pane when mpm cannot list the managers, in place of a spinner that never stops.
+- Give each icon its name in VoiceOver, like *Settings* for the gear of the panel, in place of *Gear Shape*.
+- Count one manager, or one outdated package, in the singular, in the panel and in the VoiceOver text of the menu bar.
 - Say in the docs that an upgrade that replaces an app, like a cask, needs the *App Management* permission of macOS.
 - Show in the tutorial the report of an upgrade with each outcome, and the one of an upgrade that changed nothing.
 - Show the dark colors of mpm in the dark picture of an upgrade in a terminal, in the tutorial, where the name of its job was black.

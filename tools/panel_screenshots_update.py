@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Render the Settings and the panel of mpm.app into the pictures of the docs.
 
-Writes `docs/assets/settings-{pane}-{light,dark}.png`, one pair per pane of the
-Settings and one of the *Managers* pane as it loads, which the settings page of
-the documentation shows, and the pictures of the panel that the tutorial shows:
-the update row of the app, then upgrades that run or that ended, with the report
-of each one (see `RENDERS`). Each picture has a touchscreen twin,
-`{name}-touch-{light,dark}.png`, that draws the touch area of each small control
-over it.
+Writes `docs/assets/settings-{pane}-{light,dark}.png`, which the settings page of
+the documentation shows: one pair per pane of the Settings, and one of the
+*Managers* pane as it loads and one of its error. Also writes the pictures of the
+panel that the tutorial shows: the update row of the app, then upgrades that run
+or that ended, with the report of each one (see `RENDERS`). Each picture has a
+touchscreen twin, `{name}-touch-{light,dark}.png`, that draws the touch area of
+each small control over it.
 
 Opening a window of the app takes a real click or an accessibility press on the
 status item, since SwiftUI ignores a synthetic click:
@@ -135,6 +135,7 @@ POINTER_RENDERS = (
         for pane in SETTINGS_PANES
     ),
     ("settings-managers-loading", "settings-managers-loading", ()),
+    ("settings-managers-error", "settings-managers-error", ()),
     ("panel-update", "panel-update", FOLDED),
     ("panel-upgrade-running", "panel-upgrade-running", UPGRADING),
     ("panel-upgrade-done", "panel-upgrade-done", UPGRADING),
@@ -160,6 +161,16 @@ RENDERS = (
     ),
 )
 """Each picture of `POINTER_RENDERS`, then its touchscreen twin."""
+
+MANAGERS_ERROR = """\
+Usage: mpm [OPTIONS] COMMAND [ARGS]...
+Try 'mpm --help' for help.
+
+Error: Invalid value for '-t' / '--timeout': 'soon' is not a valid integer range.
+"""
+"""What the stand-in `mpm` prints when it fails to list the managers: the error of
+mpm `8.3.1` when the `[mpm]` table of its configuration file holds
+`timeout = "soon"`."""
 
 UPGRADE_REPORT = ROOT / "tools" / "upgrade-sample.json"
 """What the stand-in `mpm` answers to the upgrade of the panel: the report of a
@@ -276,6 +287,10 @@ if [ -n "$upgrade" ]; then
 fi
 if [ -n "$managers" ]; then
   wait_for_gate
+  if [ -n "$FAKE_MPM_MANAGERS_ERROR" ]; then
+    printf '%s' "$FAKE_MPM_MANAGERS_ERROR" >&2
+    exit 2
+  fi
   exec cat "$FAKE_MPM_MANAGERS"
 fi
 case "$last" in
@@ -454,6 +469,9 @@ def main(on_screen: bool = False) -> int:
                     "MPM_APP_BINARY": str(stand_in),
                     **answers,
                     "FAKE_MPM_MANAGERS": str(MANAGERS_FIXTURE),
+                    "FAKE_MPM_MANAGERS_ERROR": (
+                        MANAGERS_ERROR if view == "settings-managers-error" else ""
+                    ),
                     "FAKE_MPM_UPGRADED": str(home / "upgraded"),
                     "FAKE_MPM_GATE": str(gate),
                     "SNAPSHOT_APP_ICON": str(APP_ICON),

@@ -152,6 +152,7 @@ struct PanelView: View {
                 .buttonStyle(.borderless)
                 .touchTarget(perform: refresh)
                 .help("Check for outdated packages now")
+                .accessibilityLabel("Refresh")
             }
         }
         .padding(.trailing, iconInset)
@@ -221,7 +222,7 @@ struct PanelView: View {
     private var content: some View {
         if store.binaryPath == nil {
             messageBox(
-                "Vendored mpm binary not found.",
+                AppStore.noBinaryMessage,
                 detail:
                     "Run tools/vendor_mpm.py, or point the \(MPMBinary.overrideVariable) environment variable at an mpm binary."
             )
@@ -306,7 +307,7 @@ struct PanelView: View {
                 .foregroundStyle(Color.readableGreen)
             Text("You're all caught up.")
                 .font(.headline)
-            Text("\(snapshot.managers.count) managers checked")
+            Text("\(snapshot.managers.count) manager\(snapshot.managers.count == 1 ? "" : "s") checked")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -365,10 +366,7 @@ struct PanelView: View {
             }
             .touchTarget(perform: upgradeEverything)
             .disabled(upgradeEverythingBlocked)
-            .help(
-                ShellPrompt.line(store.upgradeEverythingCommandLine) + "\n"
-                    + OptionClickHint.line(upgradeInTerminal: upgradeInTerminal)
-            )
+            .help(upgradeEverythingTooltip)
             .modifier(UpgradeStop())
             .contextMenu {
                 UpgradeMenu(
@@ -383,6 +381,7 @@ struct PanelView: View {
             }
             .touchTarget(perform: showSettings)
             .help("Settings")
+            .accessibilityLabel("Settings")
             Button(action: quit) {
                 Image(systemName: "power")
             }
@@ -421,11 +420,22 @@ struct PanelView: View {
     }
 
     /// Whether *Upgrade everything* and its shortcut menu wait: an upgrade
-    /// runs in the panel, an upgrade of everything runs in Terminal, or no
-    /// package is outdated. Unlike the rows of the packages, the button has
-    /// no guard of its own: a click would start a second upgrade.
+    /// runs in the panel, an upgrade of everything runs in Terminal, no
+    /// package is outdated, or the Settings block every manager. Unlike the
+    /// rows of the packages, the button has no guard of its own: a click
+    /// would start a second upgrade.
     private var upgradeEverythingBlocked: Bool {
         jobRunning || store.isUpgrading(.everything) || (store.snapshot?.totalOutdated ?? 0) == 0
+            || store.upgradeEverythingCommandLine == nil
+    }
+
+    /// The command that *Upgrade everything* runs, and where an Option-click
+    /// runs it, or why the button is off when it has no command.
+    private var upgradeEverythingTooltip: String {
+        guard let command = store.upgradeEverythingCommandLine else {
+            return AppStore.noManagerMessage
+        }
+        return ShellPrompt.line(command) + "\n" + OptionClickHint.line(upgradeInTerminal: upgradeInTerminal)
     }
 }
 
@@ -1750,8 +1760,9 @@ struct RowHeight: ViewModifier {
 /// a copy of its command. A touchscreen opens this menu with a touch and hold,
 /// in place of the Option key and the tooltip.
 struct UpgradeMenu: View {
-    /// The command line that the upgrade runs.
-    let command: String
+    /// The command line that the upgrade runs, or `nil` when the Settings
+    /// block every manager: the menu then says so in the place of the copy.
+    let command: String?
     /// Both full versions of a package, when its row cut some characters.
     var versions: String?
     /// Whether the upgrade cannot start now.
@@ -1773,8 +1784,12 @@ struct UpgradeMenu: View {
         }
         .disabled(blocked)
         Divider()
-        Button("Copy Command") {
-            Pasteboard.copy(command)
+        if let command {
+            Button("Copy Command") {
+                Pasteboard.copy(command)
+            }
+        } else {
+            Text(AppStore.noManagerMessage)
         }
     }
 }

@@ -134,6 +134,15 @@ public struct ManagerRules: Equatable, Sendable {
         }
     }
 
+    /// Whether the rules leave mpm no manager to use.
+    ///
+    /// - Parameter found: The managers that mpm finds, as far as the app knows
+    ///   them. A manager that is not in this set can still follow the default
+    ///   policy, so an empty set answers for an allow list only.
+    public func blockEveryManager(of found: Set<String>) -> Bool {
+        selection.coversNothing || !found.isEmpty && !found.contains(where: uses)
+    }
+
     /// The list of these IDs, as the user defaults keep it.
     public static func list(of ids: Set<String>) -> String {
         ids.sorted().joined(separator: ",")

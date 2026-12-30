@@ -852,7 +852,9 @@ struct SettingsView: View {
 
     private var managersSection: some View {
         Section {
-            if inventory.isEmpty {
+            if inventory.isEmpty, let error = store.managersInventoryError {
+                inventoryError(error)
+            } else if inventory.isEmpty {
                 HStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.small)
@@ -864,6 +866,21 @@ struct SettingsView: View {
                 ForEach(listed) { manager in
                     managerRow(manager)
                 }
+            }
+        }
+    }
+
+    /// The error of mpm in the place of the list, with a text to copy into a
+    /// bug report.
+    private func inventoryError(_ error: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            ErrorTriangle()
+            VStack(alignment: .leading, spacing: 4) {
+                Text("mpm failed to list the managers")
+                Text(error)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
             }
         }
     }
@@ -1087,6 +1104,7 @@ struct SettingsView: View {
         }
         .touchTarget { openURL(url) }
         .help(help)
+        .accessibilityLabel(help)
     }
 
     /// The dot between two links of a line.
@@ -1110,6 +1128,7 @@ struct SettingsView: View {
         .buttonStyle(.borderless)
         .touchTarget(perform: action)
         .help(help)
+        .accessibilityLabel(help)
     }
 
     // MARK: Links.

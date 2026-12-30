@@ -14,6 +14,8 @@ final class AppStore {
     private var checks = CheckQueue()
     private(set) var lastRefreshError: String?
     private(set) var managersInventory: [ManagerInfo] = []
+    /// Why mpm did not answer the last request for that list.
+    private(set) var managersInventoryError: String?
     private(set) var activeJob: UpgradeJob?
     private(set) var mpmVersion: String?
     /// The configuration file mpm reads, once probed.
@@ -106,7 +108,7 @@ final class AppStore {
             return
         }
         lastAttempt = Date()
-        let selection = managerSelection()
+        let selection = managerRules().selection
         guard !selection.coversNothing else {
             lastRefreshError = Self.noManagerMessage
             scheduleNextCheck()
@@ -198,8 +200,7 @@ final class AppStore {
     }
 
     func upgradeEverything(inTerminal: Bool? = nil) {
-        let selection = managerSelection()
-        guard !selection.coversNothing else {
+        guard let selection = everythingSelection() else {
             return
         }
         launchUpgrade(
@@ -233,9 +234,9 @@ final class AppStore {
     }
 
     /// The command line of "Upgrade everything", with the managers of the
-    /// Settings.
-    var upgradeEverythingCommandLine: String {
-        commandLine(MPMService.upgradeEverythingArguments(selection: managerSelection()))
+    /// Settings, or `nil` when they block every manager: nothing runs then.
+    var upgradeEverythingCommandLine: String? {
+        everythingSelection().map { commandLine(MPMService.upgradeEverythingArguments(selection: $0)) }
     }
 
     /// `--cooldown` with the policy of the Settings, when the binary accepts
@@ -244,7 +245,7 @@ final class AppStore {
         guard mpmVersion.map(MPMService.supportsCooldownKeywords(version:)) == true else {
             return []
         }
-        let stored = defaults.string(forKey: PrefKey.cooldownPolicy) ?? ""
+        let stored = settings.string(forKey: PrefKey.cooldownPolicy) ?? ""
         return (CooldownPolicy(rawValue: stored) ?? .appDefault).flags
     }
 
@@ -444,25 +445,54 @@ final class AppStore {
     /// the app runs. The list of the last answer stays until the next answer,
     /// and when mpm fails.
     func loadManagersInventory() async {
-        guard let service, let inventory = try? await service.managers() else {
+        managersInventoryError = nil
+        guard let service else {
+            managersInventoryError = Self.noBinaryMessage
             return
         }
-        managersInventory = inventory
+        do {
+            managersInventory = try await service.managers()
+        } catch {
+            // Settings that close before the answer stop mpm: that is no error.
+            guard !Task.isCancelled else {
+                return
+            }
+            managersInventoryError = Self.friendlyMessage(error)
+        }
     }
 
     // MARK: Preferences plumbing.
 
-    private func managerPolicy() -> ManagerPolicy {
-        defaults.string(forKey: PrefKey.managerPolicy).flatMap(ManagerPolicy.init) ?? .appDefault
+    /// The user defaults, for a setting that a view shows, like the managers
+    /// in a command line. SwiftUI draws the view again once a setting changes.
+    /// A view that reads `defaults` keeps its old text, also when the panel
+    /// opens again.
+    private var settings: UserDefaults {
+        access(keyPath: \.settings)
+        return defaults
     }
 
-    /// The managers that the Settings let mpm use.
-    private func managerSelection() -> ManagerSelection {
+    private func managerPolicy() -> ManagerPolicy {
+        settings.string(forKey: PrefKey.managerPolicy).flatMap(ManagerPolicy.init) ?? .appDefault
+    }
+
+    /// The rules of the Settings on the managers.
+    private func managerRules() -> ManagerRules {
         ManagerRules(
             policy: managerPolicy(),
-            accepted: defaults.string(forKey: PrefKey.managersAccepted) ?? "",
-            blocked: defaults.string(forKey: PrefKey.managersBlocked) ?? ""
-        ).selection
+            accepted: settings.string(forKey: PrefKey.managersAccepted) ?? "",
+            blocked: settings.string(forKey: PrefKey.managersBlocked) ?? ""
+        )
+    }
+
+    /// The managers of "Upgrade everything", or `nil` when the Settings block
+    /// each one that mpm found, for their list or for the last check. A check
+    /// still asks mpm then, which can find a new manager.
+    private func everythingSelection() -> ManagerSelection? {
+        let rules = managerRules()
+        let listed = managersInventory.filter(\.available).map(\.id)
+        let checked = snapshot?.managers.map(\.id) ?? []
+        return rules.blockEveryManager(of: Set(listed + checked)) ? nil : rules.selection
     }
 
     /// Gives the managers of a user of `0.4.0` their rules, at the first launch
@@ -525,6 +555,7 @@ final class AppStore {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
+                self?.withMutation(keyPath: \.settings) {}
                 self?.scheduleNextCheck()
             }
         }
@@ -569,8 +600,12 @@ final class AppStore {
         }
     }
 
-    /// The error of a check that has no manager to check.
-    private static let noManagerMessage = "The Settings block every manager."
+    /// The error of an app without its mpm, like a development build.
+    static let noBinaryMessage = "Vendored mpm binary not found."
+
+    /// The error of a check that has no manager to check, and why "Upgrade
+    /// everything" is off then.
+    static let noManagerMessage = "The Settings block every manager."
 
     private static func friendlyMessage(_ error: Error) -> String {
         if let failure = error as? MPMServiceError, failure.isNoManagerSelected {
