@@ -211,6 +211,8 @@
 /api/*                                                  /cli/meta_package_manager/                      301
 
 # Each other page of the CLI documentation, from its `.html` address first.
+# XXX The first rule never applies on the live site: it stays as the example of
+# https://github.com/cloudflare/workers-sdk/issues/17917 until Cloudflare answers.
 /managers/:manager.html                                 /cli/managers/:manager/                         301
 /managers/*                                             /cli/managers/:splat                            301
 /:page.html                                             /cli/:page/                                     301
