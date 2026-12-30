@@ -915,7 +915,7 @@ struct PanelWindowAnchor: NSViewRepresentable {
         /// outside it does, and `MenuBarAgent` then takes the tap on the icon
         /// for an opening. The panel closes again at once, so that a tap on
         /// the icon closes it, like a click. In the tests on macOS 27.3.1, the
-        /// panel opened again 0.05 to 1.1 s after it closed: the limit leaves
+        /// panel opened again 0.05 to 1.37 s after it closed: the limit leaves
         /// room for a slower tap. After any other close, like a tap outside
         /// the panel, a tap on the icon within the limit also closes the panel
         /// at once: a second tap opens it.
