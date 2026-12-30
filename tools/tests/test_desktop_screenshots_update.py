@@ -478,17 +478,17 @@ def test_block_mean_refuses_a_block_out_of_the_frame(
             (210.0, 240.0, 190.0),
         ),
         (
-            140,
-            {"x": 1010.0, "y": 30.0, "width": 40.0, "height": 40.0},
+            80,
+            {"x": 1020.0, "y": 30.0, "width": 40.0, "height": 40.0},
             (210.0, 240.0, 190.0),
         ),
         (
-            100,
+            140,
             {"x": 1010.0, "y": 30.0, "width": 40.0, "height": 40.0},
             (210.0, 240.0, -1.0),
         ),
     ],
-    ids=["no panel", "ground beside", "ground below", "no ground"],
+    ids=["no panel", "wide ground", "ground of a frame", "no ground"],
 )
 def test_frame_metrics(
     tmp_path: Path,
@@ -501,8 +501,8 @@ def test_frame_metrics(
     """Measure the bar, the middle half of the panel, and the ground.
 
     The bar is measured over its whole height. The ground is measured left of
-    the panel when the frame holds 40 points there, below the panel when the
-    frame does not, and not at all when the frame ends first.
+    the panel, in the 20 points that `capture_rect` leaves there, and not at all
+    when the frame starts closer to the panel.
     """
     width = 120
     half = BAR_HEIGHT // 2
@@ -908,7 +908,11 @@ def test_status_item_bounds(
 
 
 def stand_in_desktop(
-    monkeypatch: pytest.MonkeyPatch, root: Path, panel_x: float, touch_height: float
+    monkeypatch: pytest.MonkeyPatch,
+    root: Path,
+    panel_x: float,
+    touch_height: float,
+    ground: tuple[int, int, int],
 ) -> list[bool | None]:
     """Stand in for the runner, on a screen of 400 by 300 points.
 
@@ -918,6 +922,7 @@ def stand_in_desktop(
     :param root: Where the tool writes its pictures.
     :param panel_x: The left edge of the panel.
     :param touch_height: The height of the panel for a finger.
+    :param ground: The color of the desktop around the panel.
     :return: The states that the user default of the touch areas goes through.
     """
     states: list[bool | None] = [None]
@@ -943,7 +948,7 @@ def stand_in_desktop(
         if appearance["dark"]:
             bar, body = (40, 40, 40), (30, 30, 30)
         areas = [
-            ((0, 0, width, height), GROUND),
+            ((0, 0, width, height), ground),
             ((0, 0, width, BAR_HEIGHT), bar),
             ((x0, 30 - y, x0 + 80, y1), body),
         ]
@@ -975,29 +980,37 @@ def stand_in_desktop(
 
 
 @pytest.mark.parametrize(
-    ("panel_x", "touch_height", "code", "sizes"),
+    ("panel_x", "touch_height", "ground", "code", "sizes"),
     [
-        (300.0, 120.0, 0, {"desktop": (240, 200), "desktop-touch": (240, 320)}),
-        (250.0, 120.0, 0, {"desktop": (240, 200), "desktop-touch": (240, 320)}),
-        (0.0, 120.0, 1, {}),
-        (250.0, 60.0, 1, {"desktop": (240, 200)}),
+        (300.0, 120.0, GROUND, 0, {"desktop": (240, 200), "desktop-touch": (240, 320)}),
+        (250.0, 120.0, GROUND, 0, {"desktop": (240, 200), "desktop-touch": (240, 320)}),
+        (0.0, 120.0, GROUND, 1, {}),
+        (300.0, 120.0, (0, 0, 0), 1, {}),
+        (250.0, 60.0, GROUND, 1, {"desktop": (240, 200)}),
     ],
-    ids=["left edges", "right edges", "away from the icon", "no rows of a finger"],
+    ids=[
+        "left edges",
+        "right edges",
+        "away from the icon",
+        "no wallpaper",
+        "no rows of a finger",
+    ],
 )
 def test_main(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     panel_x: float,
     touch_height: float,
+    ground: tuple[int, int, int],
     code: int,
     sizes: dict[str, tuple[int, int]],
 ) -> None:
     """Frame the panel of a click, then the taller one of a finger, both whole.
 
-    A panel away from its icon gives no picture. A panel that does not grow
-    under a finger gives no twin.
+    A panel away from its icon gives no picture, and neither does a black desktop.
+    A panel that does not grow under a finger gives no twin.
     """
-    states = stand_in_desktop(monkeypatch, tmp_path, panel_x, touch_height)
+    states = stand_in_desktop(monkeypatch, tmp_path, panel_x, touch_height, ground)
     assert main() == code
     assert {
         picture.name: png_size(picture) for picture in (tmp_path / "assets").iterdir()

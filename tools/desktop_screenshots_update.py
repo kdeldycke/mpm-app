@@ -25,7 +25,7 @@ every other capture of the page is at 2x. So is a frame whose panel does not
 hang from its icon: see `under_icon`.
 
 A wallpaper is set first, since a runner has none: a black desktop behind the
-panel says nothing about the app.
+panel says nothing about the app. A frame without that wallpaper is refused.
 
 The frames are taken where they read the same from run to run, so a pull request
 of new pictures carries a change of the app, not of the capture. The footer of
@@ -91,6 +91,9 @@ EDGE_SLACK = 12
 """Largest distance between an edge of the panel and the same edge of its icon, in
 points. The app leaves a panel that macOS put a few points off, and the panel of
 another icon is off by the width of an icon or more."""
+
+GROUND_WIDTH = 20
+"""Width of the wallpaper that a frame holds left of the panel, in points."""
 
 SETTLE = 3.0
 """Seconds an appearance switch takes to land before a display is raised, which
@@ -531,7 +534,7 @@ def capture_rect(
     left = float(width - CAPTURE[0])
     bottom = float(CAPTURE[1])
     if panel is not None:
-        left = min(panel["x"] - 20, left)
+        left = min(panel["x"] - GROUND_WIDTH, left)
         bottom = max(panel["y"] + panel["height"] + 10, bottom)
     left = max(0.0, left)
     return left, 0.0, min(CAPTURE[0], width - left), min(bottom, height)
@@ -807,7 +810,7 @@ def frame_metrics(
     The panel is measured over its own reported bounds, not row-wise across the
     frame: a row of the capture mixes the panel with whatever flanks it, and on
     a bare desktop that mix lands in the wallpaper's brightness window and the
-    gate misses a panel that is plainly there. The wallpaper is measured beside
+    gate misses a panel that is plainly there. The wallpaper is measured left of
     the panel, so a frame whose ground never landed is caught by its own gate.
 
     :param path: The picture to measure.
@@ -820,7 +823,6 @@ def frame_metrics(
     channels = png_channels(path)
     bar_rows = max(1, int(BAR_HEIGHT * scale))
     strip = png_rows(path)
-    frame_height = len(strip)
     total = 0
     count = 0
     for line in strip[:bar_rows]:
@@ -847,26 +849,17 @@ def frame_metrics(
             int(py + ph * 0.75),
         ),
     )
-    # The wallpaper around the panel: a strip left of it when the capture holds
-    # one, and rows below it otherwise.
-    wx = int((bounds["x"] - 40 - rect_left) * scale)
+    # The middle half of the wallpaper that `capture_rect` leaves beside the panel.
+    ground = GROUND_WIDTH * scale
+    wx = int(px - ground * 0.75)
     wallpaper = -1.0
-    if wx > 0:
+    if wx >= 0:
         wallpaper = block_mean(
             path,
             strip,
             channels,
-            (wx, int(py + ph * 0.25), wx + 10, int(py + ph * 0.75)),
+            (wx, int(py + ph * 0.25), int(px - ground * 0.25), int(py + ph * 0.75)),
         )
-    else:
-        below = int((bounds["y"] + bounds["height"] + 20) * scale)
-        if below + 40 < frame_height:
-            wallpaper = block_mean(
-                path,
-                strip,
-                channels,
-                (int(px), below, int(px + pw), below + 40),
-            )
     return brightness, panel, wallpaper
 
 
@@ -1053,7 +1046,7 @@ def main() -> int:
     # whose picture never landed reads near 0.
     for appearance, (low, high) in (("light", (150, 240)), ("dark", (150, 240))):
         wallpaper = metrics[appearance]["wallpaper"]
-        if wallpaper >= 0 and not low <= wallpaper <= high:
+        if not low <= wallpaper <= high:
             print(
                 f"the wallpaper did not land in the {appearance} frame: it "
                 f"reads {wallpaper:.0f} beside the panel"
