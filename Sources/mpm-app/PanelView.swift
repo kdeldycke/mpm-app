@@ -900,9 +900,9 @@ struct PanelWindowAnchor: NSViewRepresentable {
         /// window until the panel closes. Nil while the panel is closed, and
         /// when it opened in another way than a click on its icon.
         private var opening: (pointer: CGPoint, clickOffset: CGFloat?)?
-        /// Whether the panel opened in another way than a click on its icon:
-        /// the window then follows the frame of the status item until the panel
-        /// closes.
+        /// Whether the pointer was away from the icon when the panel opened.
+        /// The window then takes its place from the frame of the status item,
+        /// until the panel closes.
         private var followsStatusItem = false
         private var moves = 0
         private var observers: [NSObjectProtocol] = []
@@ -984,7 +984,7 @@ struct PanelWindowAnchor: NSViewRepresentable {
                 opening = nil
                 followsStatusItem = true
             }
-            PanelInput.shared.isTouch = followsStatusItem || NSApp.currentEvent?.type == .directTouch
+            PanelInput.shared.isTouch = !PanelInput.shared.openedByClick(on: Self.statusItemWindow?.frame)
             logOpening(pointer: pointer)
             keepUnderIcon()
         }
@@ -993,10 +993,9 @@ struct PanelWindowAnchor: NSViewRepresentable {
         /// from a click: the pointer, the current event, and the time since the
         /// last event of each kind in the login session.
         private func logOpening(pointer: CGPoint) {
-            // By raw value: the gesture and the direct touch have no case in
-            // `CGEventType`.
+            // By raw value: the gesture has no case in `CGEventType`.
             let kinds: [(String, UInt32)] = [
-                ("mouseMoved", 5), ("leftMouseDown", 1), ("leftMouseUp", 2), ("gesture", 29), ("directTouch", 37),
+                ("mouseMoved", 5), ("leftMouseDown", 1), ("leftMouseUp", 2), ("gesture", 29),
             ]
             let since = kinds.compactMap { name, rawValue in
                 CGEventType(rawValue: rawValue).map { type in
@@ -1004,10 +1003,16 @@ struct PanelWindowAnchor: NSViewRepresentable {
                     return "\(name) \(String(format: "%.2f", seconds)) s"
                 }
             }
+            var click = "none"
+            if let last = PanelInput.shared.lastClick {
+                let age = String(format: "%.2f", Date().timeIntervalSince(last.time))
+                let onIcon = Self.statusItemWindow?.frame.contains(last.location) ?? false
+                click = "\(age) s ago at \(NSStringFromPoint(last.location)), on the icon \(onIcon)"
+            }
             let opening = """
                 touch \(PanelInput.shared.isTouch), from the status item \(followsStatusItem), \
                 pointer \(NSStringFromPoint(pointer)), since \(since.joined(separator: ", ")), \
-                event \(String(describing: NSApp.currentEvent))
+                click \(click), event \(String(describing: NSApp.currentEvent))
                 """
             Self.log.notice("Opened the panel: \(opening, privacy: .public)")
         }
@@ -1297,12 +1302,18 @@ struct BandButtonStyle: ButtonStyle {
 /// How the panel opened: from a click of the pointer on its icon, or in another
 /// way, like a tap of a finger. A finger gets taller rows, as a menu of macOS
 /// opened by a finger does, so each row takes taps in an area of the height of
-/// a tap target of the Human Interface Guidelines. The panel decides at each
-/// opening, from the place of the pointer and from the current event. On macOS
-/// 27.3, a tap of a finger moves the pointer onto the icon, as a click does, and
-/// this decision takes it for one: each opening logs what might tell them apart.
-/// The rows keep their height until the panel closes, so that no row moves
-/// under the pointer or the finger.
+/// a tap target of the Human Interface Guidelines.
+///
+/// On macOS 27, a process of the system takes a tap on the icon and sends the
+/// action that opens the panel. No event of the touch reaches mpm. A click on
+/// the icon sends a click of the mouse to mpm or to another app a fraction of
+/// a second before the panel opens, and a tap sends none. So, when mpm saw no
+/// click on the icon in the `clickLimit` seconds before an opening, a finger
+/// opened the panel.
+///
+/// Each opening logs what the panel saw, so that a log tells a tap from a
+/// click. The rows keep their height until the panel closes, so that no row
+/// moves under the pointer or the finger.
 @MainActor
 @Observable
 final class PanelInput {
@@ -1310,6 +1321,40 @@ final class PanelInput {
 
     /// Whether the panel opened in another way than a click of the pointer.
     var isTouch = false
+
+    /// The latest click of the mouse that mpm saw: when, and where on the screen.
+    private(set) var lastClick: (time: Date, location: CGPoint)?
+
+    /// How long before an opening of the panel a click on the icon still tells
+    /// that the pointer opened it. A click opens the panel in a fraction of a
+    /// second: the limit leaves room for a main thread that is busy.
+    static let clickLimit: TimeInterval = 1
+
+    /// Whether a click of the mouse opened the panel: mpm saw a click on the
+    /// icon in the `clickLimit` seconds before, or less. A click somewhere else
+    /// does not count. Without the frame of the icon, any click counts.
+    func openedByClick(on frame: CGRect?) -> Bool {
+        guard let lastClick, Date().timeIntervalSince(lastClick.time) <= Self.clickLimit else {
+            return false
+        }
+        return frame?.contains(lastClick.location) ?? true
+    }
+
+    /// Starts to record the clicks of the mouse: in the windows of mpm, and in
+    /// the windows of the other apps. Call it once, at launch.
+    func watchClicks() {
+        NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            MainActor.assumeIsolated {
+                PanelInput.shared.lastClick = (Date(), event.locationInWindow)
+            }
+            return event
+        }
+        NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { event in
+            DispatchQueue.main.async {
+                PanelInput.shared.lastClick = (Date(), event.locationInWindow)
+            }
+        }
+    }
 
     /// The smallest height of a row that takes taps, in points: the side of a
     /// tap target, when a finger opened the panel or when the

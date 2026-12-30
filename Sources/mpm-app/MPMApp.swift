@@ -129,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Accessory even when launched bare via `swift run` (no Info.plist).
         NSApp.setActivationPolicy(.accessory)
         applyLaunchAtLoginDefault()
+        PanelInput.shared.watchClicks()
     }
 
     /// Registers the app as a login item at its first launch from an
