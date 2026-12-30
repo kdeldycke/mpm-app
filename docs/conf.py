@@ -99,6 +99,18 @@ html_theme_options = {
     "source_repository": f"https://github.com/{github_user}/{project_id}",
     "source_branch": "main",
     "source_directory": "docs/",
+    # The banner of mpm.app, which `assets/app-banner.css` draws. The documentation
+    # of the mpm CLI, in kdeldycke/meta-package-manager, has the same one: change
+    # its docs/conf.py too.
+    "announcement": (
+        '<span class="words"><strong>Upgrade packages from the menu bar.</strong> '
+        '<span class="details">Checks 40+ package managers, and upgrades what is '
+        "outdated in one click.</span> "
+        f'<a class="button macos" href="{site_url}app/install/" '
+        'aria-label="Install mpm.app on macOS">Install mpm.app</a> '
+        f'<a class="button linux" href="{site_url}app/gnome-shell/">'
+        "Linux (GNOME)</a></span>"
+    ),
 }
 
 # Linkcheck configuration.
@@ -149,16 +161,21 @@ html_use_index = False
 
 # Copied to `_static/` under their own names, so each keeps a stable URL. The
 # landing page shows them: dropping or renaming an entry breaks a picture there,
-# or the preview image that `ogp_image` names.
+# or the preview image that `ogp_image` names. The documentation of the mpm CLI
+# loads `app-banner.css`, which shows the two pictures of the panel.
 html_static_path = [
+    "assets/app-banner.css",
     "assets/app-icon-1024.png",
     "assets/desktop-dark.png",
     "assets/desktop-light.png",
     "assets/gnome-shell-grouped-standard-rendering-dark.png",
     "assets/gnome-shell-grouped-standard-rendering-light.png",
+    "assets/panel-dark.png",
+    "assets/panel-light.png",
     "assets/swiftbar-grouped-standard-rendering-dark.png",
     "assets/swiftbar-grouped-standard-rendering-light.png",
 ]
+html_css_files = ["app-banner.css"]
 
 
 def newest_app_release() -> dict[str, str]:

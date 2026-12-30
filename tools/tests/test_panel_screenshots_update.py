@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 from panel_screenshots_update import (
+    ASSETS,
+    BANNER_RENDER,
     MANAGERS_ERROR,
     OUTCOMES_REPORT,
     POINTER_RENDERS,
@@ -304,6 +306,17 @@ def test_each_picture_has_a_touch_twin(
 ) -> None:
     """Render each picture a second time, with the touch areas drawn over it."""
     assert (view, f"{stem}-touch", (*preferences, *TOUCH_TARGETS)) in RENDERS
+
+
+def test_the_banner_shows_the_pictures_of_the_plain_panel() -> None:
+    """Keep the names that the stylesheet of the banner loads."""
+    stylesheet = (ASSETS / "app-banner.css").read_text(encoding="UTF-8")
+    stem = BANNER_RENDER[1]
+    assert set(re.findall(r'url\("([^"]+\.png)"\)', stylesheet)) == {
+        f"{stem}-light.png",
+        f"{stem}-dark.png",
+    }
+    assert BANNER_RENDER in RENDERS
 
 
 def packages(listing: dict[str, dict]) -> set[tuple[str, str]]:

@@ -39,6 +39,8 @@ A route runs before the Worker that a custom domain points at, so no request und
 
 The landing page shows the logo, the favicon, the link preview and the terminal capture of that site, from `/cli/_static/`. meta-package-manager lists each file in its `html_static_path`, which keeps their URLs stable.
 
+The other way, the pages of that site load `/_static/app-banner.css` from this one: it draws the banner of mpm.app at the top of each page of both sites. The markup of the banner is the `announcement` option in the `docs/conf.py` of each repository. Change both together, and deploy this site first.
+
 ## What the edge serves, exactly
 
 | Request              | Answer                          | Why                                                            |

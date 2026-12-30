@@ -7,7 +7,8 @@ the documentation shows: one pair per pane of the Settings, and one of the
 panel that the tutorial shows: the update row of the app, then upgrades that run
 or that ended, with the report of each one (see `RENDERS`). Each picture has a
 touchscreen twin, `{name}-touch-{light,dark}.png`, that draws the touch area of
-each small control over it.
+each small control over it. Last, writes `docs/assets/panel-{light,dark}.png`,
+the panel in the banner at the top of the docs, which has no twin.
 
 Opening a window of the app takes a real click or an accessibility press on the
 status item, since SwiftUI ignores a synthetic click:
@@ -24,8 +25,8 @@ SwiftBar captures, and the managers of that machine, from
 For an upgrade, the store of the app calls the stand-in, which answers with a
 report, then lists the packages that the report leaves outdated: see
 `upgrade_answers`. To look at a change of the panel without a privacy prompt,
-set `ASSETS` to a scratch folder, then call `main`. For the plain panel, set
-`RENDERS` to `(("panel", "panel", PREFERENCES),)`.
+set `ASSETS` to a scratch folder, then call `main`. For the plain panel alone,
+set `RENDERS` to `(BANNER_RENDER,)`.
 
 Off screen, the sidebar of the Settings comes out blank on macOS 26: AppKit
 draws no glass there. With `--on-screen`, which the workflow passes, each
@@ -153,14 +154,20 @@ TOUCH_TARGETS = (f"-{desktop.TOUCH_TARGETS}", "YES")
 the touchscreen twin of a picture shows: the key that the desktop capture
 writes."""
 
+BANNER_RENDER = ("panel", "panel", PREFERENCES)
+"""The panel that `docs/assets/app-banner.css` shows at the top of the docs of the
+app and of the mpm CLI."""
+
 RENDERS = (
     *POINTER_RENDERS,
     *(
         (view, f"{stem}-touch", (*preferences, *TOUCH_TARGETS))
         for view, stem, preferences in POINTER_RENDERS
     ),
+    BANNER_RENDER,
 )
-"""Each picture of `POINTER_RENDERS`, then its touchscreen twin."""
+"""Each picture of `POINTER_RENDERS`, then its touchscreen twin, then the one of the
+banner."""
 
 MANAGERS_ERROR = """\
 Usage: mpm [OPTIONS] COMMAND [ARGS]...
