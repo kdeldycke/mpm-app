@@ -28,6 +28,7 @@
 - Open the panel under its icon at each opening, not to the side of the icon or on the other display.
 - Keep the panel under its icon when a finger opens it on a touchscreen, where it opened to the side of the icon.
 - Make each row of the panel 36 points tall when a finger opens the panel, for the tap targets of the guidelines.
+- Close the panel with a tap on its icon on a touchscreen, where the panel closed and opened again.
 - Close the panel when its gear opens the Settings, so that the panel never covers them.
 - Take an upgraded package off the list when its upgrade ends during a check, where it stayed until the next check.
 - Show errors, outcomes and versions in colors that read on a light and on a dark panel, with a black mark in the yellow triangle.

@@ -286,6 +286,17 @@ $ log show --last 10m --predicate 'process == "MenuBarAgent" AND eventMessage CO
 
 ````
 
+````{todo}
+Remove `undoReopen` and `reopenLimit` from `Sources/mpm-app/PanelView.swift` once a tap on the icon of an open panel only closes the panel.
+On macOS 27.3.1, macOS then opens the panel again, and mpm closes it a second time and logs the close.
+On each new release of macOS, tap the icon of the open panel, then read the log: no line means that macOS no longer opens the panel again.
+
+```shell-session
+$ log show --last 10m --predicate 'subsystem == "run.mpm.app" AND eventMessage BEGINSWITH "Closed the panel"'
+```
+
+````
+
 A touch and hold on an upgrade opens its shortcut menu, like a right-click. The menu runs the upgrade in the panel or in a terminal, and copies its command. For a package whose row cuts the versions, it also shows the full versions. On the command line of the console, the shortcut menu copies the command.
 
 To draw the touch areas in the app, set this key:

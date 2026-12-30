@@ -908,6 +908,19 @@ struct PanelWindowAnchor: NSViewRepresentable {
         /// that puts it.
         private static let maxMoves = 20
 
+        /// How long after the panel closes an opening by a finger counts as a
+        /// tap on the icon of the open panel, which the panel then undoes.
+        ///
+        /// On macOS 27, a finger on the menu bar closes the panel, as a tap
+        /// outside it does, and `MenuBarAgent` then takes the tap on the icon
+        /// for an opening. The panel closes again at once, so that a tap on
+        /// the icon closes it, like a click. In the tests on macOS 27.3.1, the
+        /// panel opened again 0.05 to 1.1 s after it closed: the limit leaves
+        /// room for a slower tap. After any other close, like a tap outside
+        /// the panel, a tap on the icon within the limit also closes the panel
+        /// at once: a second tap opens it.
+        private static let reopenLimit: TimeInterval = 1.5
+
         /// Where the click that opened the panel landed, which places the
         /// window until the panel closes. Nil while the panel is closed, and
         /// when it opened in another way than a click on its icon.
@@ -918,6 +931,13 @@ struct PanelWindowAnchor: NSViewRepresentable {
         private var followsStatusItem = false
         private var moves = 0
         private var observers: [NSObjectProtocol] = []
+        /// When the panel closed, until it opens again. Nil when it closed to
+        /// undo the opening of a tap on its icon: the next tap on the icon
+        /// then opens it.
+        private var closedAt: Date?
+        /// Whether the panel leaves the screen to undo the opening of a tap on
+        /// its icon.
+        private var undoingReopen = false
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -968,6 +988,9 @@ struct PanelWindowAnchor: NSViewRepresentable {
                 center.addObserver(
                     forName: NSWindow.didResignKeyNotification, object: window, queue: nil
                 ) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.panelDidResignKey()
+                    }
                     // The window leaves the screen once it has resigned.
                     DispatchQueue.main.async {
                         guard let self, self.window?.isVisible != true else {
@@ -992,6 +1015,15 @@ struct PanelWindowAnchor: NSViewRepresentable {
             guard let window else {
                 return
             }
+            let touch = !PanelInput.shared.openedByClick
+            if touch, let closedAt {
+                let gap = Date().timeIntervalSince(closedAt)
+                if gap < Self.reopenLimit {
+                    undoReopen(of: window, closedFor: gap)
+                    return
+                }
+            }
+            closedAt = nil
             let pointer = NSEvent.mouseLocation
             let offset = clickOffset()
             moves = 0
@@ -1002,9 +1034,33 @@ struct PanelWindowAnchor: NSViewRepresentable {
                 opening = nil
                 followsStatusItem = true
             }
-            PanelInput.shared.isTouch = !PanelInput.shared.openedByClick
+            PanelInput.shared.isTouch = touch
             logOpening(pointer: pointer)
             keepUnderIcon()
+        }
+
+        /// Records when the panel closes, for `reopenLimit`. The window leaves
+        /// the screen once it is no longer the key window, so each resign
+        /// closes the panel. The time is that of the resign, which does not
+        /// depend on when the window leaves the screen.
+        private func panelDidResignKey() {
+            closedAt = undoingReopen ? nil : Date()
+            undoingReopen = false
+        }
+
+        /// Closes the panel that a tap on its icon opened again, out of sight:
+        /// see `reopenLimit`. The window leaves the screen after the
+        /// notification that it became key, once the opening ends.
+        private func undoReopen(of window: NSWindow, closedFor gap: TimeInterval) {
+            Self.log.notice(
+                "Closed the panel that a tap on its icon opened again, \(String(format: "%.2f", gap), privacy: .public) s after it closed"
+            )
+            undoingReopen = true
+            window.alphaValue = 0
+            DispatchQueue.main.async {
+                PanelWindowAnchor.close()
+                window.alphaValue = 1
+            }
         }
 
         /// Records how the panel opened, so that a log tells a tap of a finger
