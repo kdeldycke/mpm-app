@@ -967,6 +967,12 @@ struct PanelWindowAnchor: NSViewRepresentable {
                         self.followsStatusItem = false
                     }
                 })
+            // The first opening after the launch makes the window key before this
+            // view exists, so the notification of that opening is lost. A window
+            // that is already key tells that opening.
+            if window.isKeyWindow {
+                panelDidBecomeKey()
+            }
         }
 
         /// A click on the icon leaves the pointer in the menu bar: the panel
