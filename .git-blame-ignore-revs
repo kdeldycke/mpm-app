@@ -5,3 +5,15 @@
 
 # 2026-12-28 Format the Swift code with `swift format`
 639200c36e99220fe45ae2fb38b63aa5d50ad90f
+
+# 2026-12-08 Format `pyproject.toml` (#3)
+ce862aacc58b93f536a33ca4d54578356be4b229
+
+# 2026-12-09 Format Python (#28)
+3ec75463817f651da9b1115d45b30a0b0a141e05
+
+# 2026-12-23 Format Python (#71)
+210cb6b07de35ab52df99ac88abb9bc71c8005ac
+
+# 2026-12-23 Format JSON (#70)
+4af05d531ace7ec2983c93357b56b66d09d69210
