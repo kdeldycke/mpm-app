@@ -76,9 +76,7 @@ nitpicky = True
 autosectionlabel_prefix_document = True
 
 # Where these pages are published, which is what makes Sphinx emit a
-# `<link rel="canonical">` on each one. The Cloudflare Pages project serves the
-# same pages from its own `pages.dev` host, and the canonical tag tells a
-# crawler that mpm.run is the real one.
+# `<link rel="canonical">` on each one.
 html_baseurl = docs_site_url
 
 # Theme config.
@@ -131,14 +129,15 @@ html_show_sphinx = False
 html_copy_source = False
 html_show_sourcelink = False
 
-# Copied verbatim to the root of the build, which is the directory
-# `wrangler pages deploy` uploads: Cloudflare Pages answers an unmatched route
-# with `/404.html`, and falls back to the home page with a `200` without one.
+# Copied verbatim to the root of the build. The Docs workflow then moves that
+# tree into an `app` folder, as `site.path-prefix` asks, and `_headers` back to
+# the root of the upload, the only place Cloudflare reads it. The Worker answers
+# an unmatched route with the nearest `404.html`, and has no page of its own.
 # `appcast.xml` is the Sparkle update feed that mpm.app reads from
 # https://mpm.run/app/appcast.xml. Do not move or rename it: every shipped copy
 # of the app keeps that URL. It sits under `docs/` so that a push that changes it
 # matches the `paths:` filter of the docs workflow, which then deploys it.
-html_extra_path = ["404.html", "appcast.xml"]
+html_extra_path = ["404.html", "_headers", "appcast.xml"]
 
 # Copied to `_static/` under their own names, so each keeps a stable URL. The
 # landing page of https://mpm.run/, built by meta-package-manager, shows them from
@@ -193,7 +192,7 @@ def prune_build_artifacts(app: Sphinx, exception: Exception | None) -> None:
     `.buildinfo` records the configuration hash an incremental build compares
     against, and `.buildinfo.bak` is the copy Sphinx keeps when that comparison
     fails. The HTML builder writes `.buildinfo` from a finish task
-    unconditionally, and `wrangler pages deploy` uploads dot files, so the only
+    unconditionally, and `wrangler deploy` uploads dot files, so the only
     way to keep them out of the published tree is to remove them once written.
 
     `_sources/` is created unconditionally too, before `html_copy_source` is

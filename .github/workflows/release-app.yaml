@@ -59,7 +59,7 @@ jobs:
       - name: Open or update the squash-merge issue, then fail
         env:
           GH_TOKEN: ${{ github.token }}
-        run: uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0' squashed-release
+        run: uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==9.0.0' squashed-release
 
   metadata:
     name: 🧬 Release commits
@@ -87,7 +87,7 @@ jobs:
       - name: Find the release commits of the push
         id: metadata
         run: >
-          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0'
+          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==9.0.0'
           show-metadata --output-format github-json --output "$GITHUB_OUTPUT"
           release_commits_matrix
 
@@ -97,8 +97,7 @@ jobs:
     if: needs.metadata.outputs.release_commits_matrix
     strategy:
       matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
-    # repomatic `8.6.0` pins an actionlint that rejects the `$/` self-repository syntax zizmor asks for.
-    uses: ./.github/workflows/package.yaml # zizmor: ignore[self-repository]
+    uses: $/.github/workflows/package.yaml
     permissions:
       contents: read
     with:
@@ -254,7 +253,7 @@ jobs:
           VERSION: ${{ matrix.current_version }}
           COMMIT: ${{ matrix.commit }}
         run: >
-          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0'
+          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==9.0.0'
           git-tag --tag "v${VERSION}" --commit "${COMMIT}" --skip-existing
 
   create-release:
@@ -396,7 +395,7 @@ jobs:
           GH_TOKEN: ${{ secrets.REPOMATIC_PAT || github.token }}
           VERSION: ${{ matrix.current_version }}
         run: >
-          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==8.6.0'
+          uvx --no-progress --exclude-newer-package repomatic=P0D 'repomatic==9.0.0'
           pr-sync --template-file .github/pr-templates/bump-cask.md
           --template-arg version="${VERSION}"
           --add-path Casks/mpm.rb
@@ -522,7 +521,6 @@ jobs:
       matrix: ${{ fromJSON(needs.metadata.outputs.release_commits_matrix) }}
     permissions:
       contents: read
-    # Like `build` above: the pinned actionlint rejects the `$/` syntax that zizmor asks for.
-    uses: ./.github/workflows/update-test.yaml # zizmor: ignore[self-repository]
+    uses: $/.github/workflows/update-test.yaml
     with:
       version: ${{ matrix.current_version }}

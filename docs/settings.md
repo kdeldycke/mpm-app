@@ -1,4 +1,4 @@
-# {octicon}`gear` Settings
+# {octicon}`sliders` Settings
 
 To open the Settings, click the gear button at the bottom of the panel. The panel closes, and the Settings open on its screen. Once closed, they open again on the *Managers* pane, at their default size and place, scrolled to the top. Over an app in full screen, they stay over that app. The screen does not move to a desktop Space.
 
