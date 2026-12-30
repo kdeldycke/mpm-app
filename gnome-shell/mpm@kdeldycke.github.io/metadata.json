@@ -1,10 +1,10 @@
 {
-	"description": "List outdated packages and manage upgrades from the top bar, for all package managers at once: apt, dnf, pacman, zypper, flatpak, snap, brew, pip, npm, cargo, gem and dozens more.\n\nThis extension is a frontend to the mpm CLI, which must be installed separately: https://mpm.run/install/",
+	"description": "70+ package managers, one icon in your top bar.\n\nList outdated packages and manage upgrades for all package managers at once: apt, dnf, pacman, zypper, flatpak, snap, brew, pip, npm, cargo, gem and dozens more.\n\nThis extension is a frontend to the mpm CLI, which must be installed separately: https://mpm.run/cli/install/",
 	"gettext-domain": "meta-package-manager",
 	"name": "Meta Package Manager",
 	"settings-schema": "org.gnome.shell.extensions.mpm",
 	"shell-version": ["46", "47", "48", "49", "50"],
 	"url": "https://github.com/kdeldycke/mpm-app",
 	"uuid": "mpm@kdeldycke.github.io",
-	"version-name": "8.4.1"
+	"version-name": "8.4.2"
 }

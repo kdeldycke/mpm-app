@@ -54,6 +54,7 @@
 - Give each icon its name in VoiceOver, like *Settings* for the gear of the panel, in place of *Gear Shape*.
 - Count one manager, or one outdated package, in the singular, in the panel and in the VoiceOver text of the menu bar.
 - Say in the docs that an upgrade that replaces an app, like a cask, needs the *App Management* permission of macOS.
+- Raise the GNOME Shell extension to `8.4.2`: its only change is a description that opens with its 70+ package managers.
 - Show a banner for mpm.app at the top of each page of the docs, and of the docs of the mpm CLI.
 - Center the name of the app on the home page of the docs, and under its icon in the sidebar.
 - Open the readme with *40+ package managers, one icon in your menu bar*, and describe the bar plugin with the same sentence.
