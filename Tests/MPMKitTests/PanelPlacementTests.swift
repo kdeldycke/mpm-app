@@ -102,11 +102,44 @@ struct PanelPlacementTests {
         #expect(Self.placement(statusItem: Self.icon, pointer: pointer)?.anchor == .statusItem)
     }
 
-    /// An icon near the right edge of the screen: the panel stays on it.
+    /// An icon near the right edge of the screen leaves the panel no room on
+    /// its right: the panel takes the right edge of the icon, whatever tells
+    /// where the icon is.
+    @Test(
+        arguments: [
+            (CGRect(x: 1700, y: 1088, width: 30, height: 45), nil, PanelPlacement.Anchor.statusItem, 1730),
+            (CGRect(x: 1300, y: 1088, width: 30, height: 45), 10, .click, 1730),
+            (CGRect(x: 1300, y: 1088, width: 30, height: 45), nil, .pointer, 1725),
+        ] as [(CGRect, CGFloat?, PanelPlacement.Anchor, CGFloat)])
+    func panelWithoutRoomTakesTheRightEdgeOfTheIcon(
+        statusItem: CGRect, clickOffset: CGFloat?, anchor: PanelPlacement.Anchor, right: CGFloat
+    ) {
+        let placement = Self.placement(
+            statusItem: statusItem, pointer: CGPoint(x: 1710, y: 1110), clickOffset: clickOffset
+        )
+        #expect(placement?.anchor == anchor)
+        #expect(placement?.frame.maxX == right)
+    }
+
+    /// A pointer on the right edge of the screen, taken for the middle of the
+    /// icon, puts the icon half out of the screen: the panel stays on it.
     @Test func panelStaysOnTheScreen() {
-        let icon = CGRect(x: 1700, y: 1088, width: 30, height: 45)
-        let placement = Self.placement(statusItem: icon, pointer: CGPoint(x: 1710, y: 1110))
+        let stale = Self.icon.offsetBy(dx: 218, dy: 0)
+        let placement = Self.placement(statusItem: stale, pointer: CGPoint(x: 1735, y: 1110))
+        #expect(placement?.anchor == .pointer)
         #expect(placement?.frame.maxX == 1736)
+    }
+
+    /// A screen with no room for the panel on either side of the icon.
+    @Test func panelWithoutRoomOnEitherSideStaysOnTheScreen() {
+        let screen = PanelPlacement.Screen(
+            frame: CGRect(x: 0, y: 0, width: 500, height: 1133),
+            visibleFrame: CGRect(x: 0, y: 0, width: 500, height: 1088),
+            hasMenuBar: true
+        )
+        let icon = CGRect(x: 200, y: 1088, width: 57, height: 45)
+        let placement = Self.placement(statusItem: icon, pointer: CGPoint(x: 210, y: 1110), screens: [screen])
+        #expect(placement?.frame.minX == 0)
     }
 
     /// A menu bar that hides leaves the whole screen visible: its height
@@ -129,6 +162,24 @@ struct PanelPlacementTests {
         )
         #expect(placement?.anchor == .statusItem)
         #expect(placement?.frame == CGRect(x: 365, y: Self.top - 680, width: 400, height: 680))
+    }
+
+    /// The desktop capture of the docs, on a screen of 1600 by 1200 points:
+    /// macOS 26 opened a panel of 412 points at x 950, its right edge on the
+    /// one of the icon. The panel must not move from there.
+    @Test func panelWithoutRoomKeepsThePlaceOfMacOS26() {
+        let screen = PanelPlacement.Screen(
+            frame: CGRect(x: 0, y: 0, width: 1600, height: 1200),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1600, height: 1169),
+            hasMenuBar: true
+        )
+        let placement = PanelPlacement.underStatusItem(
+            panel: CGRect(x: 950, y: 805, width: 412, height: 363),
+            statusItem: CGRect(x: 1305, y: 1170, width: 57, height: 30),
+            screens: [screen],
+            menuBarHeight: 24
+        )
+        #expect(placement?.frame.minX == 950)
     }
 
     /// A frame of the status item 30 points tall, as macOS gives it for a

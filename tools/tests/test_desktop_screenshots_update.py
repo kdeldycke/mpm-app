@@ -12,6 +12,7 @@ import re
 import struct
 import subprocess
 import zlib
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,23 +20,31 @@ import pytest
 from desktop_screenshots_update import (
     BAR_HEIGHT,
     BUNDLE_ID,
+    EDGE_SLACK,
     FOOTER_AGE,
     NOISE,
     REFERENCE_DATE,
     ROOT,
     TOUCH_TARGETS,
+    bar_after,
     block_mean,
+    capture_rect,
     check_age,
+    describe,
     differs,
     frame_metrics,
+    grew,
     launch_app,
+    main,
     panel_bounds,
     pixel_brightness,
     png_channels,
     png_rows,
     png_size,
+    pointer_panel,
     show_touch_targets,
     status_item_bounds,
+    under_icon,
     wait_for_footer_age,
 )
 
@@ -110,6 +119,18 @@ LEFT = 1000
 
 NOW = 2_000_000_000.0
 """The Unix time that the stopped clock of the tests reads."""
+
+SCREEN = (1600, 1200)
+"""Size of the screen of a runner, in points."""
+
+ICON = {"x": 1305.0, "y": 0.0, "width": 57.0, "height": 30.0}
+"""Bounds of the status item on that screen."""
+
+PANEL = {"x": 950.0, "y": 32.0, "width": 412.0, "height": 363.0}
+"""Bounds of the panel under that item, whose right edge it takes."""
+
+TOUCH_PANEL = {**PANEL, "height": 561.0}
+"""Bounds of the same panel, with the rows of a finger."""
 
 
 def chunks_to_png(*chunks: tuple[bytes, bytes]) -> bytes:
@@ -505,6 +526,94 @@ def test_frame_metrics(
     assert frame_metrics(picture, scale, bounds, LEFT) == pytest.approx(metrics)
 
 
+@pytest.mark.parametrize(
+    ("panel", "item", "expected"),
+    [
+        (PANEL, ICON, True),
+        ({**PANEL, "x": ICON["x"]}, ICON, True),
+        ({**PANEL, "x": ICON["x"] + EDGE_SLACK}, ICON, True),
+        ({**PANEL, "x": ICON["x"] + EDGE_SLACK + 1}, ICON, False),
+        ({**PANEL, "x": 0.0}, ICON, False),
+        ({**PANEL, "x": PANEL["x"] + 36}, ICON, False),
+        (None, ICON, False),
+        (PANEL, None, False),
+    ],
+    ids=[
+        "right edges",
+        "left edges",
+        "a few points off",
+        "past the slack",
+        "left of the screen",
+        "next icon",
+        "no panel",
+        "no icon",
+    ],
+)
+def test_under_icon(
+    panel: dict[str, float] | None, item: dict[str, float] | None, expected: bool
+) -> None:
+    """The panel hangs from its icon by its left edge or by its right one."""
+    assert under_icon(panel, item) is expected
+
+
+@pytest.mark.parametrize(
+    ("panel", "touch_panel", "expected"),
+    [
+        (PANEL, TOUCH_PANEL, True),
+        (PANEL, PANEL, False),
+        (PANEL, None, False),
+        (None, TOUCH_PANEL, False),
+    ],
+    ids=["taller", "same", "no twin", "no panel"],
+)
+def test_grew(
+    panel: dict[str, float] | None,
+    touch_panel: dict[str, float] | None,
+    expected: bool,
+) -> None:
+    """The rows of a finger make the panel taller."""
+    assert grew(panel, touch_panel) is expected
+
+
+@pytest.mark.parametrize(
+    ("panel", "rect"),
+    [
+        (PANEL, (930, 0, 480, 420)),
+        (TOUCH_PANEL, (930, 0, 480, 603)),
+        ({**PANEL, "x": 1188.0}, (1120, 0, 480, 420)),
+        ({**PANEL, "x": 5.0}, (0, 0, 480, 420)),
+        ({**PANEL, "height": 1160.0}, (930, 0, 480, 1200)),
+        (None, (1120, 0, 480, 420)),
+    ],
+    ids=[
+        "pointer",
+        "finger",
+        "right of the screen",
+        "left of the screen",
+        "bottom of the screen",
+        "no panel",
+    ],
+)
+def test_capture_rect(
+    panel: dict[str, float] | None, rect: tuple[int, int, int, int]
+) -> None:
+    """Frame the panel whole, and grow with it, inside the screen."""
+    assert capture_rect(panel, *SCREEN) == rect
+
+
+def test_bar_after() -> None:
+    """Leave out the menu bar from the end of the icon to the edge of the frame."""
+    rect = capture_rect(PANEL, *SCREEN)
+    assert bar_after(ICON, rect, 2) == (864, 0, 960, BAR_HEIGHT * 2)
+    assert bar_after(None, rect, 2) is None
+
+
+def test_describe() -> None:
+    """Write bounds in whole points."""
+    assert describe(PANEL) == "at 950,32 412x363"
+    assert describe(None) == "nowhere"
+
+
 def test_differs_without_a_committed_picture(tmp_path: Path) -> None:
     """A new frame differs from a picture that does not exist."""
     candidate = write_grid(tmp_path / "new.png", FRUIT_GRID)
@@ -627,14 +736,18 @@ def test_launch_app_turns_update_checks_off(
     ("shown", "command", "check"),
     [
         (True, ["defaults", "write", BUNDLE_ID, TOUCH_TARGETS, "-bool", "YES"], True),
-        (False, ["defaults", "delete", BUNDLE_ID, TOUCH_TARGETS], False),
+        (False, ["defaults", "write", BUNDLE_ID, TOUCH_TARGETS, "-bool", "NO"], True),
+        (None, ["defaults", "delete", BUNDLE_ID, TOUCH_TARGETS], False),
     ],
-    ids=["show", "remove"],
+    ids=["finger", "pointer", "remove"],
 )
 def test_show_touch_targets(
-    monkeypatch: pytest.MonkeyPatch, shown: bool, command: list[str], check: bool
+    monkeypatch: pytest.MonkeyPatch,
+    shown: bool | None,
+    command: list[str],
+    check: bool,
 ) -> None:
-    """Write the user default that draws the touch areas, then delete it.
+    """Write the user default that draws the panel for a finger, or delete it.
 
     The delete of a key that is not there fails, and leaves the state wanted.
     """
@@ -650,6 +763,23 @@ def test_show_touch_targets(
     )
     show_touch_targets(shown)
     assert calls == [(command, {"check": check})]
+
+
+def test_pointer_panel_removes_the_user_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Turn the user default off for the block, and delete it even on an error."""
+    states: list[bool | None] = []
+    monkeypatch.setattr("desktop_screenshots_update.show_touch_targets", states.append)
+
+    def fail_with_the_panel_open() -> None:
+        with pointer_panel():
+            assert states == [False]
+            raise RuntimeError("hail")
+
+    with pytest.raises(RuntimeError, match="hail"):
+        fail_with_the_panel_open()
+    assert states == [False, None]
 
 
 def test_touch_targets_name_the_key_of_the_app() -> None:
@@ -775,3 +905,105 @@ def test_status_item_bounds(
     """Pick the item of the menu bar that ends furthest right."""
     answer_osascript(monkeypatch, returncode, stdout)
     assert status_item_bounds() == bounds
+
+
+def stand_in_desktop(
+    monkeypatch: pytest.MonkeyPatch, root: Path, panel_x: float, touch_height: float
+) -> list[bool | None]:
+    """Stand in for the runner, on a screen of 400 by 300 points.
+
+    The status item ends at 330 points. The panel is 80 by 60 points, and
+    `touch_height` tall with the rows of a finger.
+
+    :param root: Where the tool writes its pictures.
+    :param panel_x: The left edge of the panel.
+    :param touch_height: The height of the panel for a finger.
+    :return: The states that the user default of the touch areas goes through.
+    """
+    states: list[bool | None] = [None]
+    appearance = {"dark": False}
+
+    def set_appearance(dark: bool) -> None:
+        appearance["dark"] = dark
+
+    def bounds() -> dict[str, float]:
+        # Without the user default, `AXPress` counts as a tap of a finger.
+        height = 60.0 if states[-1] is False else touch_height
+        return {"x": panel_x, "y": 30.0, "width": 80.0, "height": height}
+
+    def photograph(path: Path, rect: str) -> None:
+        x, y, width, height = (int(side) for side in rect.split(","))
+        panel = bounds()
+        x0 = int(panel["x"]) - x
+        y1 = int(panel["y"] + panel["height"]) - y
+        assert x0 >= 0
+        assert x0 + 80 <= width
+        assert y1 < height
+        bar, body = BAR_TOP, PANEL_MIDDLE
+        if appearance["dark"]:
+            bar, body = (40, 40, 40), (30, 30, 30)
+        areas = [
+            ((0, 0, width, height), GROUND),
+            ((0, 0, width, BAR_HEIGHT), bar),
+            ((x0, 30 - y, x0 + 80, y1), body),
+        ]
+        paint(path, (width, height), 2, areas, 2)
+
+    helper = SimpleNamespace(virtual_display=nullcontext)
+    item = {"x": 300.0, "y": 0.0, "width": 30.0, "height": 24.0}
+    for name, value in {
+        "ASSETS": root / "assets",
+        "CAPTURE": (120, 100),
+        "DIAGNOSTICS": root / "diagnostics",
+        "ROOT": root,
+        "check_age": lambda: FOOTER_AGE[0],
+        "close_panel": lambda: None,
+        "display_helper": lambda: helper,
+        "display_size": lambda: (400, 300),
+        "launch_app": lambda: None,
+        "open_panel": bounds,
+        "panel_bounds": bounds,
+        "photograph": photograph,
+        "set_appearance": set_appearance,
+        "set_wallpaper": lambda: None,
+        "show_touch_targets": states.append,
+        "status_item_bounds": lambda: item,
+        "wait_for_footer_age": lambda: FOOTER_AGE[0],
+    }.items():
+        monkeypatch.setattr(f"desktop_screenshots_update.{name}", value)
+    return states
+
+
+@pytest.mark.parametrize(
+    ("panel_x", "touch_height", "code", "sizes"),
+    [
+        (300.0, 120.0, 0, {"desktop": (240, 200), "desktop-touch": (240, 320)}),
+        (250.0, 120.0, 0, {"desktop": (240, 200), "desktop-touch": (240, 320)}),
+        (0.0, 120.0, 1, {}),
+        (250.0, 60.0, 1, {"desktop": (240, 200)}),
+    ],
+    ids=["left edges", "right edges", "away from the icon", "no rows of a finger"],
+)
+def test_main(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    panel_x: float,
+    touch_height: float,
+    code: int,
+    sizes: dict[str, tuple[int, int]],
+) -> None:
+    """Frame the panel of a click, then the taller one of a finger, both whole.
+
+    A panel away from its icon gives no picture. A panel that does not grow
+    under a finger gives no twin.
+    """
+    states = stand_in_desktop(monkeypatch, tmp_path, panel_x, touch_height)
+    assert main() == code
+    assert {
+        picture.name: png_size(picture) for picture in (tmp_path / "assets").iterdir()
+    } == {
+        f"{stem}-{appearance}.png": size
+        for stem, size in sizes.items()
+        for appearance in ("light", "dark")
+    }
+    assert states == [None, False, True, None, False, True, None]

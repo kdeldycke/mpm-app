@@ -1010,7 +1010,9 @@ struct PanelWindowAnchor: NSViewRepresentable {
 
         /// A click on the icon leaves the pointer in the menu bar: the panel
         /// takes its place from that click, until it closes. Otherwise, the
-        /// panel takes its place from the frame of the status item.
+        /// panel takes its place from the frame of the status item: a tap of a
+        /// finger, or a press of an assistive app, leaves the pointer where it
+        /// was, which can be over another icon of the menu bar.
         private func panelDidBecomeKey() {
             guard let window else {
                 return
@@ -1027,7 +1029,7 @@ struct PanelWindowAnchor: NSViewRepresentable {
             let pointer = NSEvent.mouseLocation
             let offset = clickOffset()
             moves = 0
-            if placement(of: window, pointer: pointer, clickOffset: offset) != nil {
+            if !touch, placement(of: window, pointer: pointer, clickOffset: offset) != nil {
                 opening = (pointer, offset)
                 followsStatusItem = false
             } else {

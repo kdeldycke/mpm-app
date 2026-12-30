@@ -32,10 +32,10 @@ public enum PanelPlacement {
         }
     }
 
-    /// What the left edge of the panel lines up with.
+    /// What tells where the left edge of the icon is.
     public enum Anchor: Equatable, Sendable {
-        /// The left edge of the frame of the status item, which holds the
-        /// pointer: the frame is right.
+        /// The frame of the status item, which holds the pointer: the frame is
+        /// right.
         case statusItem
         /// The pointer, less the distance from the left edge of the icon to
         /// the click.
@@ -44,7 +44,8 @@ public enum PanelPlacement {
         case pointer
     }
 
-    /// The frame of the panel under its icon, and what it lines up with.
+    /// The frame of the panel under its icon, and what tells where the icon
+    /// is.
     public struct Placement: Equatable, Sendable {
         public let frame: CGRect
         public let anchor: Anchor
@@ -62,9 +63,13 @@ public enum PanelPlacement {
     /// Slack around the frame of the status item, for a pointer on its edge.
     static let tolerance: CGFloat = 1
 
-    /// The place of the panel under its icon, or nil when the pointer is in no
-    /// menu bar: the panel then opened in another way than a click on its
-    /// icon, and keeps the place that macOS gave it.
+    /// The place of the panel under its icon after a click on it, or nil when
+    /// the pointer is in no menu bar: the panel then opened in another way than
+    /// a click on its icon, and keeps the place that macOS gave it.
+    ///
+    /// Only a click tells where the icon is. A tap of a finger leaves the
+    /// pointer where it was, which can be over another icon of the menu bar:
+    /// take `underStatusItem` then.
     ///
     /// - Parameters:
     ///   - panel: The frame of the panel, for its size.
@@ -91,6 +96,7 @@ public enum PanelPlacement {
         guard pointer.y >= menuBarBottom else {
             return nil
         }
+        let iconWidth = statusItem?.width ?? 0
         let left: CGFloat
         let anchor: Anchor
         if let item = statusItem,
@@ -99,15 +105,15 @@ public enum PanelPlacement {
         {
             left = item.minX
             anchor = .statusItem
-        } else if let offset = clickOffset, let width = statusItem?.width, offset >= 0, offset <= width {
+        } else if let offset = clickOffset, statusItem != nil, offset >= 0, offset <= iconWidth {
             left = pointer.x - offset
             anchor = .click
         } else {
-            left = pointer.x - (statusItem?.width ?? 0) / 2
+            left = pointer.x - iconWidth / 2
             anchor = .pointer
         }
         return Placement(
-            frame: frame(of: panel, left: left, on: screen, menuBarBottom: menuBarBottom),
+            frame: frame(of: panel, left: left, iconWidth: iconWidth, on: screen, menuBarBottom: menuBarBottom),
             anchor: anchor
         )
     }
@@ -141,7 +147,9 @@ public enum PanelPlacement {
             return nil
         }
         return Placement(
-            frame: frame(of: panel, left: statusItem.minX, on: screen, menuBarBottom: menuBarBottom),
+            frame: frame(
+                of: panel, left: statusItem.minX, iconWidth: statusItem.width, on: screen, menuBarBottom: menuBarBottom
+            ),
             anchor: .statusItem
         )
     }
@@ -151,11 +159,19 @@ public enum PanelPlacement {
         screen.visibleFrame.maxY < screen.frame.maxY ? screen.visibleFrame.maxY : screen.frame.maxY - menuBarHeight
     }
 
-    /// The frame of the panel with its left edge at `left`, under the menu bar.
-    static func frame(of panel: CGRect, left: CGFloat, on screen: Screen, menuBarBottom: CGFloat) -> CGRect {
+    /// The frame of the panel under the menu bar, with its left edge on the
+    /// left edge of its icon, at `left`. A panel that has no room there takes
+    /// the right edge of the icon with its own right edge, where macOS 26 puts
+    /// the window of a `MenuBarExtra` too.
+    static func frame(
+        of panel: CGRect, left: CGFloat, iconWidth: CGFloat, on screen: Screen, menuBarBottom: CGFloat
+    ) -> CGRect {
         let visible = screen.visibleFrame
-        // A panel wider than the screen keeps its left edge on the screen.
-        let x = max(visible.minX, min(left, visible.maxX - panel.width))
+        let fits = left + panel.width <= visible.maxX
+        let aligned = fits ? left : left + iconWidth - panel.width
+        // With no room on either side, the panel stays on the screen. A panel
+        // wider than the screen keeps its left edge on it.
+        let x = max(visible.minX, min(aligned, visible.maxX - panel.width))
         let top = menuBarBottom - gap
         return CGRect(x: x, y: top - panel.height, width: panel.width, height: panel.height)
     }

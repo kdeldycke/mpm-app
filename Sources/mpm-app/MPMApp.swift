@@ -43,6 +43,11 @@ enum PrefKey {
     /// Whether the touch area of each small control shows over the control:
     /// see `TouchTarget`. No setting turns it on: the renderer of `tools/`
     /// does, for the touchscreen pictures of the docs.
+    ///
+    /// Once set, it also decides the height of the rows of the panel, in place
+    /// of the way the panel opened: see `PanelInput.rowHeight`. The desktop
+    /// capture of `tools/` turns it off for a picture of the panel of a click,
+    /// since it opens the panel with an accessibility press.
     static let showsTouchTargets = "showsTouchTargets"
     static let tableRendering = "tableRendering"
     /// An `UpgradeIndicator` raw value.

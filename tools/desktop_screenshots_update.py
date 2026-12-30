@@ -8,7 +8,8 @@ from the system: the panel is opened with `AXPress`, the accessibility action
 that reaches a SwiftUI `MenuBarExtra(.window)` where a mouse event and System
 Events' `click` do not. Each frame has a touchscreen twin,
 `docs/assets/desktop-touch-{light,dark}.png`, taken from the same open panel with
-the touch area of each small control drawn over it (see `show_touch_targets`).
+the rows of a finger and the touch area of each small control drawn over it (see
+`show_touch_targets`).
 
 The status item only exists while the app runs. Build the bundle with
 `tools/package.sh` first: the script launches it against the stand-in `mpm` of
@@ -20,7 +21,8 @@ System Events, raises a fresh display per frame (a bar already up keeps the
 appearance it started with), and measures the two frames: a bar that never
 repainted reads as bright in both, and that is an error rather than a pair of
 pictures. A frame that came back at one pixel per point is refused too, since
-every other capture of the page is at 2x.
+every other capture of the page is at 2x. So is a frame whose panel does not
+hang from its icon: see `under_icon`.
 
 A wallpaper is set first, since a runner has none: a black desktop behind the
 panel says nothing about the app.
@@ -46,8 +48,13 @@ import subprocess
 import sys
 import time
 import zlib
+from contextlib import contextmanager
 from ctypes import CDLL, Structure, c_double, c_uint32
 from pathlib import Path
+
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -66,7 +73,8 @@ BUNDLE_ID = "run.mpm.app"
 
 TOUCH_TARGETS = "showsTouchTargets"
 """User default of the app that draws the touch area of each small control over
-it: `PrefKey.showsTouchTargets` of the app."""
+it, and that decides the height of the rows of the panel:
+`PrefKey.showsTouchTargets` of the app."""
 
 TOUCH_SETTLE = 1.0
 """Seconds the app takes to redraw the panel after the user default changes."""
@@ -78,6 +86,11 @@ fixed height cut mid-row."""
 
 BAR_HEIGHT = 24
 """Height of the menu bar, in points, which the two frames are measured on."""
+
+EDGE_SLACK = 12
+"""Largest distance between an edge of the panel and the same edge of its icon, in
+points. The app leaves a panel that macOS put a few points off, and the panel of
+another icon is off by the width of an icon or more."""
 
 SETTLE = 3.0
 """Seconds an appearance switch takes to land before a display is raised, which
@@ -472,21 +485,137 @@ def close_panel() -> None:
         print("the panel did not close after the second press")
 
 
-def show_touch_targets(shown: bool) -> None:
-    """Draw the touch areas over the open panel of the running app, or remove them.
+def under_icon(panel: dict[str, float] | None, item: dict[str, float] | None) -> bool:
+    """Tell whether the panel hangs from its icon.
+
+    Their left edges line up, or their right edges when the panel has no room on
+    the right of the icon, as on the screen of a runner.
+
+    :param panel: The panel's bounds, or `None` when no window of the app is up.
+    :param item: The bounds of the status item, or `None` when no item reports them.
+    :return: Whether one pair of edges lines up, to `EDGE_SLACK` points. Without
+        both bounds, nothing tells that it does.
+    """
+    if panel is None or item is None:
+        return False
+    left = panel["x"] - item["x"]
+    right = left + panel["width"] - item["width"]
+    return min(abs(left), abs(right)) <= EDGE_SLACK
+
+
+def grew(panel: dict[str, float] | None, touch_panel: dict[str, float] | None) -> bool:
+    """Tell whether the panel took the rows of a finger, which make it taller.
+
+    :param panel: The bounds of the panel of a click, or `None` without a window.
+    :param touch_panel: The bounds of the same panel for a finger, or `None`.
+    :return: Whether the second panel is the taller one.
+    """
+    if panel is None or touch_panel is None:
+        return False
+    return touch_panel["height"] > panel["height"]
+
+
+def capture_rect(
+    panel: dict[str, float] | None, width: int, height: int
+) -> tuple[float, float, float, float]:
+    """Return the rectangle of a frame that holds the panel whole.
+
+    The left edge of the panel sets the one of the frame, with the menu bar above
+    the panel and the wallpaper around it.
+
+    :param panel: The panel's bounds, or `None` when no window of the app appeared.
+    :param width: Width of the screen, in points.
+    :param height: Height of the screen, in points.
+    :return: The rectangle, as `x, y, width, height` in points.
+    """
+    left = float(width - CAPTURE[0])
+    bottom = float(CAPTURE[1])
+    if panel is not None:
+        left = min(panel["x"] - 20, left)
+        bottom = max(panel["y"] + panel["height"] + 10, bottom)
+    left = max(0.0, left)
+    return left, 0.0, min(CAPTURE[0], width - left), min(bottom, height)
+
+
+def as_argument(rect: tuple[float, float, float, float]) -> str:
+    """Write a rectangle the way `photograph` takes it.
+
+    :param rect: The rectangle, as `x, y, width, height` in points.
+    :return: The same rectangle, in whole points.
+    """
+    return ",".join(f"{side:.0f}" for side in rect)
+
+
+def bar_after(
+    item: dict[str, float] | None,
+    rect: tuple[float, float, float, float],
+    scale: float,
+) -> tuple[int, int, int, int] | None:
+    """Return the part of a frame that holds the system icons.
+
+    :param item: The bounds of the status item, or `None` when no item reports them.
+    :param rect: The rectangle of the frame: see `capture_rect`.
+    :param scale: Pixels of the frame per point of the screen.
+    :return: The menu bar from the right end of the item to the edge of the frame,
+        as pixel `x0, y0, x1, y1`, or `None` without an item.
+    """
+    if item is None:
+        return None
+    left, _, width, _ = rect
+    return (
+        int((item["x"] + item["width"] - left) * scale),
+        0,
+        int(width * scale),
+        int(BAR_HEIGHT * scale),
+    )
+
+
+def describe(bounds: dict[str, float] | None) -> str:
+    """Write bounds for the log of a run.
+
+    :param bounds: The bounds, or `None` when System Events gave none.
+    :return: The bounds, as `at x,y widthxheight` in points.
+    """
+    if bounds is None:
+        return "nowhere"
+    return "at {x:.0f},{y:.0f} {width:.0f}x{height:.0f}".format_map(bounds)
+
+
+def show_touch_targets(shown: bool | None) -> None:
+    """Draw the open panel of the running app for a finger, or for the pointer.
+
+    For a finger, the rows are taller and the touch areas show. Without the user
+    default, the app decides by the way the panel opened, and it takes an
+    opening with no click, like the one of `AXPress`, for a tap of a finger.
 
     The app redraws when another process writes its user defaults, so the panel
     stays open between the two frames, and both show one state of the app.
 
-    :param shown: Whether to draw the touch areas.
+    :param shown: Whether to draw the panel for a finger, or `None` to delete the
+        user default.
     """
-    if shown:
-        command = ["defaults", "write", BUNDLE_ID, TOUCH_TARGETS, "-bool", "YES"]
-    else:
+    if shown is None:
         command = ["defaults", "delete", BUNDLE_ID, TOUCH_TARGETS]
+    else:
+        value = "YES" if shown else "NO"
+        command = ["defaults", "write", BUNDLE_ID, TOUCH_TARGETS, "-bool", value]
     # A delete fails on a key that is not there, which leaves the same state.
-    subprocess.run(command, check=shown)
+    subprocess.run(command, check=shown is not None)
     time.sleep(TOUCH_SETTLE)
+
+
+@contextmanager
+def pointer_panel() -> Generator[None, None, None]:
+    """Draw the panel for the pointer from its opening, whatever opens it.
+
+    The user default is gone once the block ends, even on an error: left behind,
+    it would keep the rows of an installed copy of the app small under a finger.
+    """
+    show_touch_targets(False)
+    try:
+        yield
+    finally:
+        show_touch_targets(None)
 
 
 def photograph(path: Path, rect: str) -> None:
@@ -819,6 +948,10 @@ def main() -> int:
     touch_pictures = {}
     touch_candidates = {}
     ignored: dict[str, tuple[int, int, int, int] | None] = {}
+    touch_ignored: dict[str, tuple[int, int, int, int] | None] = {}
+    panels: dict[str, dict[str, float] | None] = {}
+    touch_panels: dict[str, dict[str, float] | None] = {}
+    items: dict[str, dict[str, float] | None] = {}
     metrics: dict[str, dict[str, float]] = {}
     ages: list[float] = []
     scale = 1.0
@@ -833,7 +966,7 @@ def main() -> int:
         # A fresh display per frame: its bar is drawn after the switch, where a
         # bar already up keeps the appearance it started with. The panel opens
         # after the display, so it hangs from the item that display drew.
-        with helper.virtual_display():
+        with helper.virtual_display(), pointer_panel():
             set_wallpaper()
             width, height = display_size()
             # Evidence for the gates: the whole screen, saved whatever happens.
@@ -842,61 +975,40 @@ def main() -> int:
             age = wait_for_footer_age()
             ages.append(age)
             print(f"{appearance}: last check {age:.0f} s old", flush=True)
-            bounds = open_panel()
-            if bounds is None:
-                print(f"{appearance}: no window of the app appeared")
-                left = width - CAPTURE[0]
-            else:
-                print(
-                    f"{appearance}: panel at {bounds['x']:.0f},{bounds['y']:.0f} "
-                    f"{bounds['width']:.0f}x{bounds['height']:.0f}"
-                )
-                # Anchor the capture on the panel: its left edge in frame, with
-                # the bar above and the wallpaper around it.
-                left = max(0.0, min(bounds["x"] - 20, width - CAPTURE[0]))
-            top = 0.0
-            right = min(width, left + CAPTURE[0])
-            # Tall enough to hold the panel whole, with wallpaper below it.
-            wanted = bounds["y"] + bounds["height"] + 10 if bounds else CAPTURE[1]
-            bottom = min(height, max(CAPTURE[1], wanted))
-            rect = f"{left:.0f},{top:.0f},{right - left:.0f},{bottom - top:.0f}"
+            panel = panels[appearance] = open_panel()
+            print(f"{appearance}: panel {describe(panel)}", flush=True)
+            rect = capture_rect(panel, width, height)
             photograph(DIAGNOSTICS / f"{appearance}.png", full)
-            photograph(candidates[appearance], rect)
-            try:
-                show_touch_targets(True)
-                photograph(touch_candidates[appearance], rect)
-            finally:
-                show_touch_targets(False)
+            photograph(candidates[appearance], as_argument(rect))
+            show_touch_targets(True)
+            # The rows of a finger make the panel taller: its twin takes a
+            # rectangle of its own, which holds it whole too.
+            touch_panel = touch_panels[appearance] = panel_bounds()
+            print(f"{appearance}: panel of a finger {describe(touch_panel)}")
+            touch_rect = capture_rect(touch_panel, width, height)
+            photograph(touch_candidates[appearance], as_argument(touch_rect))
             ages.append(check_age())
-            item = status_item_bounds()
+            item = items[appearance] = status_item_bounds()
+            print(f"{appearance}: icon {describe(item)}", flush=True)
             # `AXPress` toggles: the next frame starts from a closed panel.
             close_panel()
         frame_width, frame_height = png_size(candidates[appearance])
         # Pixels per point, read on the width: the height grows with the panel.
-        scale = frame_width / round(right - left)
-        brightness, panel, wallpaper = frame_metrics(
-            candidates[appearance], scale, bounds, left
+        scale = frame_width / round(rect[2])
+        brightness, block, wallpaper = frame_metrics(
+            candidates[appearance], scale, panel, rect[0]
         )
         metrics[appearance] = {
             "bar": brightness,
-            "panel": panel,
+            "panel": block,
             "wallpaper": wallpaper,
         }
-        # The bar from the right end of the item to the edge of the frame.
-        ignored[appearance] = (
-            None
-            if item is None
-            else (
-                int((item["x"] + item["width"] - left) * scale),
-                0,
-                frame_width,
-                int(BAR_HEIGHT * scale),
-            )
-        )
+        ignored[appearance] = bar_after(item, rect, scale)
+        touch_ignored[appearance] = bar_after(item, touch_rect, scale)
         name = candidates[appearance].relative_to(ROOT)
         print(
             f"{name}: {frame_width}x{frame_height}, bar at {brightness:.0f}, "
-            f"panel {panel:.0f}, wallpaper {wallpaper:.0f}"
+            f"panel {block:.0f}, wallpaper {wallpaper:.0f}"
         )
     # Leave the runner as it was found, so a later capture starts light.
     set_appearance(dark=False)
@@ -920,13 +1032,23 @@ def main() -> int:
     # one about 30. A frame without it carries the wallpaper there instead, which
     # reads about 205.
     for appearance, (low, high) in (("light", (220, 256)), ("dark", (0, 100))):
-        panel = metrics[appearance]["panel"]
-        if not low <= panel <= high:
+        block = metrics[appearance]["panel"]
+        if not low <= block <= high:
             print(
                 f"the panel did not open in the {appearance} frame: its block "
-                f"reads {panel:.0f}, and {low} to {high} is the panel's range"
+                f"reads {block:.0f}, and {low} to {high} is the panel's range"
             )
             return 1
+    # The place of the panel: away from its icon, the frame shows a panel that no
+    # click on the icon gives.
+    for appearance, item in items.items():
+        for bounds in (panels[appearance], touch_panels[appearance]):
+            if not under_icon(bounds, item):
+                print(
+                    f"the panel does not hang from its icon in the {appearance} "
+                    f"frame: panel {describe(bounds)}, icon {describe(item)}"
+                )
+                return 1
     # The ground: the gradient reads 180 to 230 beside the panel, and a desktop
     # whose picture never landed reads near 0.
     for appearance, (low, high) in (("light", (150, 240)), ("dark", (150, 240))):
@@ -950,15 +1072,15 @@ def main() -> int:
         return 1
     for appearance, candidate in candidates.items():
         update(candidate, pictures[appearance], ignored[appearance])
-    # A twin that reads as its frame never got the touch areas: it stays out,
-    # and the run fails once the frames are in place.
+    # A twin whose panel did not grow never got the rows of a finger, nor the
+    # touch areas: it stays out, and the run fails once the frames are in place.
     failed = False
     for appearance, candidate in touch_candidates.items():
-        if not differs(candidate, candidates[appearance], ignored[appearance]):
-            print(f"the touch areas did not show in the {appearance} frame")
+        if not grew(panels[appearance], touch_panels[appearance]):
+            print(f"the rows of a finger did not show in the {appearance} frame")
             failed = True
             continue
-        update(candidate, touch_pictures[appearance], ignored[appearance])
+        update(candidate, touch_pictures[appearance], touch_ignored[appearance])
     return 1 if failed else 0
 
 
