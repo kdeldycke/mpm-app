@@ -417,7 +417,16 @@ struct OutdatedList: View {
 
     /// The plugin's default `font=Menlo size=12`, in the system monospaced
     /// design.
-    static let monospaced = Font.system(size: 12, design: .monospaced)
+    static let monospaced = Font.system(size: monospacedSize, design: .monospaced)
+
+    /// Height of one line of `monospaced`: SwiftUI gives a line of the font
+    /// the height that AppKit gives it.
+    static let monospacedLineHeight = NSLayoutManager().defaultLineHeight(
+        for: .monospacedSystemFont(ofSize: monospacedSize, weight: .regular)
+    )
+
+    /// Size of `monospaced`, in points.
+    private static let monospacedSize: CGFloat = 12
 
     /// Gap between the rows and the dividers of the list. The panel puts the
     /// same gap above the first row and below the last one, between them and
@@ -656,6 +665,7 @@ struct OutdatedList: View {
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(idealWidth: PanelView.wrappingWidth, maxWidth: .infinity, alignment: .leading)
+            .modifier(RowHeight(lineHeight: Self.monospacedLineHeight))
             .padding(.horizontal, Self.inset)
     }
 
@@ -1420,12 +1430,28 @@ struct MenuRowButtonStyle: ButtonStyle {
 /// The height of a row of the list, for a line that takes no taps. When a
 /// finger opens the panel, the line then keeps the spacing of the rows around
 /// it: see `PanelInput`.
+///
+/// A text that wraps, like an error, keeps above its first line and below its
+/// last the space that a row keeps around its line.
 struct RowHeight: ViewModifier {
+    /// The height of one line of a text that wraps. Nil for a line that never
+    /// wraps, which takes the height of a row.
+    var lineHeight: CGFloat?
     @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets = false
 
     func body(content: Content) -> some View {
+        let height = PanelInput.shared.rowHeight(showsTouchTargets: showsTouchTargets)
         content
-            .frame(minHeight: PanelInput.shared.rowHeight(showsTouchTargets: showsTouchTargets))
+            .padding(.vertical, space(in: height))
+            .frame(minHeight: lineHeight == nil ? height : nil)
+    }
+
+    /// The space above and below a text that wraps, in a row of `height`.
+    private func space(in height: CGFloat?) -> CGFloat {
+        guard let height, let lineHeight else {
+            return 0
+        }
+        return max(0, height - lineHeight) / 2
     }
 }
 
