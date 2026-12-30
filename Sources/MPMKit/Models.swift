@@ -168,8 +168,8 @@ public struct ChangeReport: Equatable, Sendable {
         public let fromVersion: String?
         public let toVersion: String?
         /// The outcome word of mpm: `upgraded`, `downgraded`, `installed`,
-        /// `removed`, `cooldown`, `still outdated`, or another one a later mpm
-        /// adds.
+        /// `removed`, `cooldown`, `no password`, `still outdated`, or another
+        /// one a later mpm adds.
         public let status: String
 
         public var id: String {

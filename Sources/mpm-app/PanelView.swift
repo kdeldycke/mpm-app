@@ -18,8 +18,8 @@ struct PanelView: View {
     /// Size of the package list before the search, which the list keeps
     /// during the search.
     @State private var listSize: CGSize?
-    /// The columns of the aligned table of the list, which the update row
-    /// of the app above it takes too.
+    /// The columns of the aligned table of the list, which the rows outside it
+    /// take too: see `columns`.
     @State private var listColumns: ColumnWidths?
     /// Width of the scroll view of the list, and of the rows inside it: a
     /// scroll bar that takes room takes the difference.
@@ -46,6 +46,54 @@ struct PanelView: View {
         SearchField.height
     }
 
+    /// Width of a scroll bar that takes room beside the rows of the list, or
+    /// zero.
+    private var scrollBarWidth: CGFloat {
+        max(0, scrollViewWidth - rowsWidth)
+    }
+
+    /// Space between the icon column and the padding of the header or of the
+    /// console: the inset of a row, and a scroll bar that takes room, which
+    /// moves the icons of the rows left.
+    private var iconInset: CGFloat {
+        OutdatedList.inset + scrollBarWidth
+    }
+
+    /// The columns of the aligned table, when it is on, for the rows outside
+    /// the list: the update row of the app above it and the report of an
+    /// upgrade under it. The list makes room for these rows in its own columns,
+    /// so that the arrows of the whole panel line up. With no list, these rows
+    /// alone decide.
+    private var columns: ColumnWidths? {
+        tableRendering ? listColumns ?? outsideColumns : nil
+    }
+
+    /// The columns that the rows outside the list need. Until the report of an
+    /// upgrade comes, the packages that it upgrades stand in for its rows: the
+    /// arrows then move when the console opens, and stay when the upgrade ends.
+    private var outsideColumns: ColumnWidths {
+        let update = updater?.pendingUpdate.map(updatePackage)
+        let columns = ColumnWidths([update].compactMap { $0 })
+        guard let job = store.activeJob else {
+            return columns
+        }
+        let rows = job.report.map { ColumnWidths($0.changes) } ?? ColumnWidths(packages(of: job.target))
+        return columns.union(rows.inReport)
+    }
+
+    /// The outdated packages that an upgrade of `target` upgrades.
+    private func packages(of target: UpgradeTarget) -> [OutdatedPackage] {
+        let managers = store.snapshot?.managers ?? []
+        switch target {
+        case .everything:
+            return managers.flatMap(\.packages)
+        case .manager(let managerID):
+            return managers.filter { $0.id == managerID }.flatMap(\.packages)
+        case .package(let managerID, let packageID):
+            return managers.filter { $0.id == managerID }.flatMap(\.packages).filter { $0.id == packageID }
+        }
+    }
+
     /// Part of the side of the icon of the app that its shape fills:
     /// `docs/assets/app-icon-1024.png` draws its shape in the middle 824 of its
     /// 1024 pixels, and leaves the rest transparent.
@@ -66,9 +114,7 @@ struct PanelView: View {
                 }
             if let job = store.activeJob {
                 Divider()
-                ConsoleView(job: job)
-                    // Long output lines must not widen the panel.
-                    .frame(idealWidth: Self.minimumWidth, maxWidth: .infinity)
+                ConsoleView(job: job, columns: columns, iconInset: iconInset)
             }
             Divider()
             footer
@@ -88,7 +134,7 @@ struct PanelView: View {
     private var header: some View {
         // The touch area of the refresh button stops at the search field: see
         // `TouchTarget`.
-        HStack(spacing: 12) {
+        HStack(spacing: (TouchTarget.side - PackageRowLabel.iconWidth) / 2) {
             HStack(spacing: 8) {
                 appIcon
                 SearchField(text: $query, prompt: "Search")
@@ -101,12 +147,14 @@ struct PanelView: View {
             } else {
                 Button(action: refresh) {
                     Image(systemName: "arrow.clockwise")
+                        .frame(width: PackageRowLabel.iconWidth)
                 }
                 .buttonStyle(.borderless)
                 .touchTarget(perform: refresh)
                 .help("Check for outdated packages now")
             }
         }
+        .padding(.trailing, iconInset)
     }
 
     /// The icon of the app, in the place of a title, which opens the *About*
@@ -143,7 +191,7 @@ struct PanelView: View {
         let package = updatePackage(update)
         let versions = VersionPair(package)
         let line =
-            listColumns.map { versions.alignedLine(name: package.displayName, columns: $0) }
+            columns.map { versions.alignedLine(name: package.displayName, columns: $0) }
             ?? versions.line(name: package.displayName)
         return Button {
             updater?.checkForUpdates()
@@ -151,7 +199,7 @@ struct PanelView: View {
             PackageRowLabel(line: line)
                 // A scroll bar that takes room beside the rows of the list
                 // moves their icons left: this icon follows them.
-                .padding(.trailing, max(0, scrollViewWidth - rowsWidth))
+                .padding(.trailing, scrollBarWidth)
         }
         .buttonStyle(BandButtonStyle())
         .font(tableRendering ? OutdatedList.monospaced : .body)
@@ -186,23 +234,21 @@ struct PanelView: View {
                 // collapses to nothing between the header and the footer.
                 IdealSizeLayout(minWidth: Self.minimumWidth, maxHeight: Self.maxListHeight) {
                     ScrollView {
-                        OutdatedList(
-                            snapshot: snapshot, search: search, extra: updater?.pendingUpdate.map(updatePackage)
-                        )
-                        .padding(.horizontal, OutdatedList.margin)
-                        .padding(.vertical, OutdatedList.spacing)
-                        .onGeometryChange(for: CGFloat.self) { proxy in
-                            proxy.size.width
-                        } action: { width in
-                            rowsWidth = width
-                        }
+                        OutdatedList(snapshot: snapshot, search: search, outsideColumns: outsideColumns)
+                            .padding(.horizontal, OutdatedList.margin)
+                            .padding(.vertical, OutdatedList.spacing)
+                            .onGeometryChange(for: CGFloat.self) { proxy in
+                                proxy.size.width
+                            } action: { width in
+                                rowsWidth = width
+                            }
                     }
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.size.width
                     } action: { width in
                         scrollViewWidth = width
                     }
-                    // With no list, the update row has no icons to follow.
+                    // With no list, there is no icon to follow.
                     .onDisappear {
                         scrollViewWidth = 0
                         rowsWidth = 0
@@ -277,7 +323,7 @@ struct PanelView: View {
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(idealWidth: Self.wrappingWidth, maxWidth: .infinity, alignment: .leading)
+                .wrapsInPanel()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
@@ -312,7 +358,7 @@ struct PanelView: View {
                     if store.isUpgrading(.everything) {
                         UpgradeSpinner()
                     } else {
-                        Image(systemName: "arrow.up.square.fill")
+                        UpgradeAllIcon()
                     }
                     Text("Upgrade everything")
                 }
@@ -404,9 +450,9 @@ struct OutdatedList: View {
     /// The text of the search field, when it holds a word: the list then shows
     /// the packages that match it, and nothing else.
     var search: String?
-    /// The update row of the app, above the list: its versions take the
-    /// columns of the list.
-    var extra: OutdatedPackage?
+    /// The columns that the rows outside the list need: see
+    /// `PanelView.columns`.
+    let outsideColumns: ColumnWidths
 
     /// Horizontal inset of every row, the space a menu item keeps around its
     /// highlight.
@@ -414,6 +460,10 @@ struct OutdatedList: View {
 
     /// Space between the edges of the panel and the list.
     static let margin: CGFloat = 10
+
+    /// Space between the parts of a section header, like its count badge and
+    /// the icon column.
+    static let headerSpacing: CGFloat = 6
 
     /// The plugin's default `font=Menlo size=12`, in the system monospaced
     /// design.
@@ -446,16 +496,15 @@ struct OutdatedList: View {
         .preference(key: ColumnWidthsKey.self, value: columns)
     }
 
-    /// The columns of the aligned table, when it is on: those of the
-    /// packages that the list shows, and of `extra`, so the update row of
-    /// the app lines up with them. A search takes the columns of the whole
-    /// list, so the arrows stay in place at each key press.
+    /// The columns of the aligned table, when it is on: they fit the packages
+    /// that the list shows, and the rows outside it. A search takes the columns
+    /// of the whole list, so the arrows stay in place at each key press.
     private var tableColumns: ColumnWidths? {
         guard tableRendering else {
             return nil
         }
         let managers = search == nil ? snapshot.activeManagers.filter(isExpanded) : snapshot.activeManagers
-        return ColumnWidths(managers.flatMap(\.packages) + [extra].compactMap { $0 })
+        return ColumnWidths(managers.flatMap(\.packages)).union(outsideColumns)
     }
 
     private func sections(columns: ColumnWidths?) -> some View {
@@ -551,13 +600,9 @@ struct OutdatedList: View {
     }
 
     private func headerLabel(_ manager: ManagerOutdated, foldable: Bool) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Self.headerSpacing) {
             if foldable, !manager.errors.isEmpty {
-                // The triangle of `MenuBarSymbol.error`: the white mark of
-                // the multicolor symbol reads at 1.5:1 at best on its yellow.
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(.black, .yellow)
+                ErrorTriangle()
                     .help("\(manager.errors.count) error\(manager.errors.count > 1 ? "s" : "")")
             }
             // SwiftBar's header: the manager id in table mode, its name
@@ -570,10 +615,7 @@ struct OutdatedList: View {
                 CountBadge(count: manager.packages.count)
             }
             if foldable {
-                Image(systemName: isExpanded(manager) ? "chevron.down" : "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 12)
+                FoldChevron(expanded: isExpanded(manager), width: PackageRowLabel.iconWidth)
             }
         }
     }
@@ -641,9 +683,8 @@ struct OutdatedList: View {
                 } else {
                     // Gray like the up arrow of a package row: blue marks
                     // the *About* pane. See AGENTS.md.
-                    Image(systemName: "arrow.up.square.fill")
+                    UpgradeAllIcon()
                         .foregroundStyle(.secondary)
-                        .frame(width: PackageRowLabel.iconWidth)
                 }
             }
         }
@@ -664,7 +705,7 @@ struct OutdatedList: View {
             .foregroundStyle(Color.readableRed)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(idealWidth: PanelView.wrappingWidth, maxWidth: .infinity, alignment: .leading)
+            .wrapsInPanel()
             .modifier(RowHeight(lineHeight: Self.monospacedLineHeight))
             .padding(.horizontal, Self.inset)
     }
@@ -692,9 +733,13 @@ struct OutdatedList: View {
 
 /// The two version cells of a package row, cut and colored the way the plugin
 /// renders them: gray common prefix, red installed suffix, green latest suffix.
+///
+/// In the report of an upgrade, a package can have one version only, which then
+/// takes the color of its cell: red for the version that the upgrade removed,
+/// green for the one that it installed.
 struct VersionPair {
     let installed: AttributedString
-    let latest: AttributedString
+    private(set) var latest: AttributedString
     /// The installed version as shown, after the cut, without colors.
     let installedText: String
     /// Both full versions, when the cut removed characters from either.
@@ -702,8 +747,18 @@ struct VersionPair {
 
     init(_ package: OutdatedPackage) {
         // The plugin's placeholder for an installed version mpm cannot tell.
-        let fullOld = package.installedVersion ?? "?"
-        let fullNew = package.latestVersion
+        self.init(package.installedVersion ?? "?", package.latestVersion)
+    }
+
+    init(_ change: ChangeReport.Change) {
+        self.init(change.fromVersion ?? "", change.toVersion ?? "")
+        // A version that stays shows once.
+        if change.fromVersion == change.toVersion {
+            latest = AttributedString()
+        }
+    }
+
+    private init(_ fullOld: String, _ fullNew: String) {
         let (old, new) = VersionDiff.elide(fullOld, fullNew)
         let split = VersionDiff.split(old, new)
         installed = old.isEmpty ? AttributedString() : Self.cell(split.prefix, split.oldSuffix, .versionOld)
@@ -713,20 +768,38 @@ struct VersionPair {
     }
 
     /// A row of the plugin's standard rendering: the name, two spaces, then
-    /// the versions around the arrow.
+    /// the versions around the arrow. A lone version has no arrow.
     func line(name: String) -> AttributedString {
-        AttributedString(name + "  ") + installed + AttributedString(" → ") + latest
+        let arrow = installed.characters.isEmpty || latest.characters.isEmpty ? "" : Self.arrow
+        return AttributedString(name + "  ") + installed + AttributedString(arrow) + latest
     }
 
     /// A row of the plugin's aligned table: the name padded to its column,
     /// two spaces, the installed version flush right in its column, then the
     /// arrow and the latest version. In a monospace font the padding lines up
-    /// the arrows of every row.
-    func alignedLine(name: String, columns: ColumnWidths) -> AttributedString {
-        let nameGap = String(repeating: " ", count: max(0, columns.name - name.count) + 2)
+    /// the arrows of every row. A lone version has no arrow, and stays in its
+    /// column.
+    ///
+    /// - Parameter indent: How much further right than the names of the list
+    ///   this name starts, in points. The gap after the name gives it back.
+    func alignedLine(name: String, columns: ColumnWidths, indent: CGFloat = 0) -> AttributedString {
+        let gapWidth = max(0, columns.name - name.count) + 2
+        var nameGap = AttributedString(String(repeating: " ", count: gapWidth))
+        if indent != 0 {
+            nameGap.swiftUI.kern = -indent / CGFloat(gapWidth)
+        }
         let versionGap = String(repeating: " ", count: max(0, columns.installed - installedText.count))
-        return AttributedString(name + nameGap + versionGap) + installed + AttributedString(" → ") + latest
+        var arrow = Self.arrow
+        if latest.characters.isEmpty {
+            arrow = ""
+        } else if installed.characters.isEmpty {
+            arrow = String(repeating: " ", count: arrow.count)
+        }
+        return AttributedString(name) + nameGap + AttributedString(versionGap) + installed
+            + AttributedString(arrow) + latest
     }
+
+    private static let arrow = " → "
 
     private static func cell(_ prefix: String, _ suffix: String, _ color: Color) -> AttributedString {
         var head = AttributedString(prefix)
@@ -740,12 +813,35 @@ struct VersionPair {
 /// Widths of the aligned columns of the package rows, in characters of the
 /// monospace font: the widest package name and the widest installed version.
 struct ColumnWidths: Equatable {
-    let name: Int
-    let installed: Int
+    private(set) var name: Int
+    private(set) var installed: Int
 
     init(_ packages: [OutdatedPackage]) {
         name = packages.map(\.displayName.count).max() ?? 0
         installed = packages.map { VersionPair($0).installedText.count }.max() ?? 0
+    }
+
+    init(_ changes: [ChangeReport.Change]) {
+        name = changes.map(\.displayName.count).max() ?? 0
+        installed = changes.map { VersionPair($0).installedText.count }.max() ?? 0
+    }
+
+    /// The columns that the same rows need in the report of an upgrade. Its
+    /// names start further right than the names of the list, by
+    /// `ChangeReportView.indent`: one more character keeps the gap after the
+    /// widest one.
+    var inReport: ColumnWidths {
+        var columns = self
+        columns.name += 1
+        return columns
+    }
+
+    /// The columns that fit the rows of both.
+    func union(_ other: ColumnWidths) -> ColumnWidths {
+        var union = self
+        union.name = max(name, other.name)
+        union.installed = max(installed, other.installed)
+        return union
     }
 }
 
@@ -1203,25 +1299,45 @@ struct PanelWindowAnchor: NSViewRepresentable {
     }
 }
 
-/// The spinner of a running check, which turns into the stop button of the
-/// console under the pointer: a click on it stops the check.
+/// The spinner of a running check: a click on it stops the check. Under the
+/// pointer, it turns around the square of the stop button of the console. A
+/// finger has no pointer to bring over it, so the square then always shows.
 private struct RefreshSpinner: View {
     let stop: () -> Void
 
+    @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets: Bool?
     @State private var hovering = false
 
+    /// Diameter of the hole that the spinner leaves around the square. By
+    /// itself, its hole is as wide as the square, whose corners would touch
+    /// the spokes.
+    private static let hole: CGFloat = 9
+
+    /// Font size that gives the square the size it has in `stop.circle`.
+    private static let squareSize: CGFloat = 6
+
     var body: some View {
+        let showsStop = hovering || PanelInput.shared.drawsForTouch(showsTouchTargets: showsTouchTargets)
         Button(action: stop) {
-            // Both stay in the layout, so the header does not move when
-            // the pointer comes.
-            ZStack {
-                ProgressView()
-                    .controlSize(.small)
-                    .opacity(hovering ? 0 : 1)
-                Image(systemName: "stop.circle")
-                    .opacity(hovering ? 1 : 0)
-            }
-            .contentShape(Rectangle())
+            ProgressView()
+                .controlSize(.small)
+                .mask {
+                    Rectangle()
+                        .overlay {
+                            Circle()
+                                .frame(width: Self.hole, height: Self.hole)
+                                .blendMode(.destinationOut)
+                                .opacity(showsStop ? 1 : 0)
+                        }
+                        .compositingGroup()
+                }
+                .overlay {
+                    Image(systemName: "stop.fill")
+                        .font(.system(size: Self.squareSize))
+                        .opacity(showsStop ? 1 : 0)
+                }
+                .frame(width: PackageRowLabel.iconWidth)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         .onHover { hovering = $0 }
@@ -1300,6 +1416,27 @@ struct CountBadge: View {
     }
 }
 
+/// The chevron of a part of the panel that folds: a section of the list, or the
+/// log of an upgrade. It centers in a column of `width`, and VoiceOver reads the
+/// state of the part from it.
+struct FoldChevron: View {
+    @Environment(\.displayScale) private var displayScale
+
+    let expanded: Bool
+    let width: CGFloat
+
+    var body: some View {
+        Image(systemName: expanded ? "chevron.down" : "chevron.right")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            // On a Retina screen, `chevron.right` draws one pixel right of the
+            // middle of its box.
+            .offset(x: expanded || displayScale < 2 ? 0 : -0.5)
+            .frame(width: width)
+            .accessibilityLabel(expanded ? "Expanded" : "Collapsed")
+    }
+}
+
 /// The label of a package row: its line, then the upgrade icon in the icon
 /// column, or the spinner while its upgrade runs. The update row of the app
 /// takes this label too, so the two rows read alike.
@@ -1307,7 +1444,8 @@ struct PackageRowLabel: View {
     let line: AttributedString
     var upgrading = false
 
-    /// Width of the icon column: each icon, and the spinner, centers in it.
+    /// Width of the icon column, at the right edge of the whole panel: the icon
+    /// of each control, or the spinner in its place, centers in it.
     static let iconWidth: CGFloat = 16
 
     var body: some View {
@@ -1328,6 +1466,28 @@ struct PackageRowLabel: View {
     }
 }
 
+/// The icon of an upgrade of many packages, as wide as the circle of a package
+/// row: at the same font size, SF Symbols draws the square a tenth narrower
+/// than the circle.
+struct UpgradeAllIcon: View {
+    var body: some View {
+        Image(systemName: "arrow.up.square.fill")
+            .font(.system(size: 14.4))
+            .frame(width: PackageRowLabel.iconWidth)
+    }
+}
+
+/// The mark of an error of a manager, or of an upgrade: the triangle of
+/// `MenuBarSymbol.error`. The white mark of the multicolor symbol reads at
+/// 1.5:1 at best on its yellow.
+struct ErrorTriangle: View {
+    var body: some View {
+        Image(systemName: "exclamationmark.triangle.fill")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.black, .yellow)
+    }
+}
+
 /// The spinner that takes the place of an upgrade icon while the panel runs
 /// that upgrade. The frame matches the icon, so the row keeps its height.
 struct UpgradeSpinner: View {
@@ -1339,8 +1499,8 @@ struct UpgradeSpinner: View {
     }
 }
 
-/// The columns of the aligned table of the list, for the update row of the
-/// app above it: see `OutdatedList.tableColumns`.
+/// The columns of the aligned table of the list, for the rows outside it: see
+/// `PanelView.columns`.
 struct ColumnWidthsKey: PreferenceKey {
     static let defaultValue: ColumnWidths? = nil
 
@@ -1359,7 +1519,7 @@ struct BandButtonStyle: ButtonStyle {
 
     private struct Band: View {
         let configuration: ButtonStyleConfiguration
-        @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets = false
+        @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets: Bool?
         @State private var isHovered = false
 
         /// The space above and below the label.
@@ -1439,13 +1599,18 @@ final class PanelInput {
     }
 
     /// The smallest height of a row that takes taps, in points: the side of a
-    /// tap target, when a finger opened the panel or when the
-    /// `showsTouchTargets` user default draws the touch areas. Nil otherwise.
+    /// tap target when the panel draws for a finger, and nil otherwise.
     ///
     /// The panel sets `isTouch` once it is on screen, so a row reads this in
     /// its body: the change then draws the row again, at the new height.
-    func rowHeight(showsTouchTargets: Bool) -> CGFloat? {
-        isTouch || showsTouchTargets ? TouchTarget.side : nil
+    func rowHeight(showsTouchTargets: Bool?) -> CGFloat? {
+        drawsForTouch(showsTouchTargets: showsTouchTargets) ? TouchTarget.side : nil
+    }
+
+    /// Whether the panel draws what a finger needs: when a finger opened it, or
+    /// as the `showsTouchTargets` user default says, once set.
+    func drawsForTouch(showsTouchTargets: Bool?) -> Bool {
+        showsTouchTargets ?? isTouch
     }
 }
 
@@ -1461,7 +1626,7 @@ struct MenuRowButtonStyle: ButtonStyle {
     private struct Row: View {
         let configuration: ButtonStyleConfiguration
         @Environment(\.isEnabled) private var isEnabled
-        @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets = false
+        @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets: Bool?
         @State private var isHovered = false
 
         /// The space above and below the label.
@@ -1485,9 +1650,9 @@ struct MenuRowButtonStyle: ButtonStyle {
     }
 }
 
-/// The height of a row of the list, for a line that takes no taps. When a
-/// finger opens the panel, the line then keeps the spacing of the rows around
-/// it: see `PanelInput`.
+/// The height of a row of the list, for a line without the button style of
+/// these rows, like the header of a section that does not fold. When a finger
+/// opens the panel, the line grows as the rows do: see `PanelInput`.
 ///
 /// A text that wraps, like an error, keeps above its first line and below its
 /// last the space that a row keeps around its line.
@@ -1495,7 +1660,7 @@ struct RowHeight: ViewModifier {
     /// The height of one line of a text that wraps. Nil for a line that never
     /// wraps, which takes the height of a row.
     var lineHeight: CGFloat?
-    @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets = false
+    @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets: Bool?
 
     func body(content: Content) -> some View {
         let height = PanelInput.shared.rowHeight(showsTouchTargets: showsTouchTargets)
@@ -1550,12 +1715,11 @@ struct UpgradeMenu: View {
 /// the tooltip of an upgrade, in its console and in its Terminal window. The
 /// line then reads as a command to type. A copy of the command leaves it out.
 enum ShellPrompt {
-    /// The prompt, with the space that follows it.
-    static let text = "$ "
+    static let symbol = "$"
 
     /// A command line behind the prompt.
     static func line(_ command: String) -> String {
-        text + command
+        "\(symbol) \(command)"
     }
 }
 
@@ -1627,6 +1791,12 @@ struct TouchTarget: ViewModifier {
 }
 
 extension View {
+    /// Fills the width of the panel, and wraps at `PanelView.wrappingWidth`
+    /// rather than widen it: for a text that can be long.
+    func wrapsInPanel() -> some View {
+        frame(idealWidth: PanelView.wrappingWidth, maxWidth: .infinity, alignment: .leading)
+    }
+
     /// Gives a small control the touch area of the guidelines: see
     /// `TouchTarget`.
     func touchTarget(perform action: @escaping () -> Void) -> some View {

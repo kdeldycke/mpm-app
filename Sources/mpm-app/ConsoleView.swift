@@ -13,6 +13,27 @@ struct ConsoleView: View {
     @Environment(AppStore.self) private var store
 
     let job: UpgradeJob
+    /// The columns of the aligned table of the panel, when it is on: see
+    /// `PanelView.columns`.
+    let columns: ColumnWidths?
+    /// Space between the padding of the console and the icon column of the
+    /// panel, where its stop and close buttons go.
+    let iconInset: CGFloat
+
+    /// Space between the rows of the console.
+    private static let spacing: CGFloat = 6
+
+    /// Diameter of the dot before the title. Each mark at the left edge of the
+    /// console centers in the same width: the `$` of the command, the marks of
+    /// the outcomes and of the errors, and the chevron of the log.
+    static let markWidth: CGFloat = 8
+
+    /// Space between a mark and the text after it.
+    static let markSpacing: CGFloat = 6
+
+    /// Where the text column starts, from the padding of the console. A text
+    /// with no mark, like the line of progress, starts there too.
+    static let textInset = markWidth + markSpacing
 
     @State private var showsLog = false
     /// Shows *Copied* after the command line for a moment after a copy.
@@ -25,15 +46,16 @@ struct ConsoleView: View {
     @State private var textWidth: CGFloat = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                statusIndicator
+        VStack(alignment: .leading, spacing: Self.spacing) {
+            HStack(spacing: Self.markSpacing) {
+                statusMark
                 Text(job.title)
                     .font(.subheadline.weight(.medium))
                 Spacer()
                 if job.isRunning {
                     Button(action: stop) {
                         Image(systemName: "stop.circle")
+                            .frame(width: PackageRowLabel.iconWidth)
                     }
                     .buttonStyle(.borderless)
                     .touchTarget(perform: stop)
@@ -41,13 +63,17 @@ struct ConsoleView: View {
                 } else {
                     Button(action: close) {
                         Image(systemName: "xmark.circle")
+                            .frame(width: PackageRowLabel.iconWidth)
                     }
                     .buttonStyle(.borderless)
                     .touchTarget(perform: close)
                     .help("Close")
                 }
             }
+            .padding(.trailing, iconInset)
+            .wrapsInPanel()
             commandLine
+                .wrapsInPanel()
             if job.isRunning {
                 // The spinner of the title says the job runs.
                 Text(job.progressLine ?? "Starting…")
@@ -55,32 +81,21 @@ struct ConsoleView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-            } else if let report = job.report {
-                ChangeReportView(report: report)
+                    .padding(.leading, Self.textInset)
+                    .wrapsInPanel()
+            } else {
+                if let report = job.report {
+                    ChangeReportView(report: report, columns: columns, iconInset: iconInset)
+                }
+                failures
             }
-            if !job.isRunning, !job.succeeded, let detail = job.detail {
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(Color.readableRed)
-                    .textSelection(.enabled)
-            }
-            DisclosureGroup(isExpanded: logExpanded) {
+            logRow
+            if logExpanded {
                 log
-            } label: {
-                // A click anywhere on the row opens and closes the log, not
-                // only a click on the chevron.
-                Text("Log")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        withAnimation {
-                            logExpanded.wrappedValue.toggle()
-                        }
-                    }
+                    .wrapsInPanel()
             }
-            .font(.caption)
         }
-        .padding(10)
+        .padding(OutdatedList.margin)
         .background(Self.background)
     }
 
@@ -94,6 +109,37 @@ struct ConsoleView: View {
             appearance.isDark ? .black : NSColor(white: 0, alpha: 0.05)
         })
 
+    /// What went wrong: the errors that the managers reported, then why the
+    /// job failed. This is about the whole upgrade: more space above it than
+    /// between two packages sets it apart from the last one.
+    @ViewBuilder
+    private var failures: some View {
+        let errors = job.report?.errors ?? []
+        let detail = job.succeeded ? nil : job.detail
+        if !errors.isEmpty || detail != nil {
+            VStack(alignment: .leading, spacing: Self.spacing) {
+                ForEach(errors, id: \.self) { error in
+                    HStack(alignment: .firstTextBaseline, spacing: Self.markSpacing) {
+                        ErrorTriangle()
+                            .font(.caption)
+                            .inMarkColumn()
+                        Text(error)
+                            .font(.caption.monospaced())
+                    }
+                }
+                if let detail {
+                    Text(detail)
+                        .font(.caption)
+                        .padding(.leading, Self.textInset)
+                }
+            }
+            .foregroundStyle(Color.readableRed)
+            .textSelection(.enabled)
+            .padding(.top, job.report?.changes.isEmpty == false ? Self.spacing : 0)
+            .wrapsInPanel()
+        }
+    }
+
     private func stop() {
         store.cancelActiveJob()
     }
@@ -103,11 +149,32 @@ struct ConsoleView: View {
     }
 
     /// Open on demand, or by itself once the job ended with no report to show.
-    private var logExpanded: Binding<Bool> {
-        Binding(
-            get: { showsLog || (!job.isRunning && job.report == nil) },
-            set: { showsLog = $0 }
-        )
+    private var logExpanded: Bool {
+        showsLog || (!job.isRunning && job.report == nil)
+    }
+
+    private func toggleLog() {
+        withAnimation {
+            showsLog = !logExpanded
+        }
+    }
+
+    /// The row that opens and closes the log. Its chevron is the one of a
+    /// section of the list: the one of a `DisclosureGroup` leaves the line of
+    /// the marks when it opens. A finger gets a taller row, like in the list: a
+    /// wider touch area would cover the error above.
+    private var logRow: some View {
+        Button(action: toggleLog) {
+            HStack(spacing: Self.markSpacing) {
+                FoldChevron(expanded: logExpanded, width: Self.markWidth)
+                Text("Log")
+                    .font(.caption)
+                Spacer(minLength: 0)
+            }
+            .modifier(RowHeight())
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var log: some View {
@@ -207,10 +274,10 @@ struct ConsoleView: View {
     /// The context menu copies it too, for a touchscreen, which shows no
     /// tooltip to tell about the double click.
     private var commandLine: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: ShellPrompt.text)
+        HStack(alignment: .firstTextBaseline, spacing: Self.markSpacing) {
+            Text(verbatim: ShellPrompt.symbol)
                 .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
+                .inMarkColumn()
             Text(job.command)
                 .foregroundStyle(.secondary)
                 .onTapGesture(count: 2, perform: copyCommand)
@@ -221,7 +288,7 @@ struct ConsoleView: View {
             if copiedCommand {
                 // The gray of the command: the tertiary gray of the prompt
                 // reads at 2:1 at best.
-                Text("  Copied")
+                Text(" Copied")
                     .foregroundStyle(.secondary)
             }
         }
@@ -243,17 +310,30 @@ struct ConsoleView: View {
         }
     }
 
-    /// The spinner of a package row while the job runs, then a green or a red
-    /// dot.
+    /// A spinner while the job runs, then a green or a red dot in its place, so
+    /// that the title does not move.
     @ViewBuilder
-    private var statusIndicator: some View {
+    private var statusMark: some View {
         if job.isRunning {
-            UpgradeSpinner()
+            // About as wide as the marks of the outcomes.
+            ProgressView()
+                .controlSize(.mini)
+                .frame(width: Self.markWidth, height: Self.markWidth)
+                .help("Upgrading…")
         } else {
             Circle()
                 .fill(job.succeeded ? Color.readableGreen : Color.readableRed)
-                .frame(width: 8, height: 8)
+                .frame(width: Self.markWidth, height: Self.markWidth)
         }
+    }
+}
+
+extension View {
+    /// Centers a mark in the column at the left edge of the console. VoiceOver
+    /// skips it: the text after it says the same.
+    fileprivate func inMarkColumn() -> some View {
+        frame(width: ConsoleView.markWidth)
+            .accessibilityHidden(true)
     }
 }
 
@@ -277,74 +357,69 @@ struct FitHeightLayout: Layout {
     }
 }
 
-/// The packages an upgrade touched, each with its versions and its outcome,
-/// then the errors the managers reported.
+/// The packages an upgrade touched, each with its versions and its outcome.
 ///
 /// A row reads like the row of an outdated package in the list: the name, then
-/// the versions around the arrow in the same colors, in the same font, and
-/// aligned the same way in a table. The outcome takes the place of the upgrade
-/// icon.
+/// the versions around the arrow in the same colors, in the same font, and in
+/// the same columns in a table. The mark of its outcome leads the row, and the
+/// label of the outcome ends it: the icon column of the panel holds controls
+/// only.
 struct ChangeReportView: View {
-    @AppStorage(PrefKey.tableRendering) private var tableRendering = true
-
     let report: ChangeReport
+    /// The columns of the aligned table of the panel, when it is on.
+    let columns: ColumnWidths?
+    /// Space between the right edge of the report and the icon column.
+    let iconInset: CGFloat
+
+    /// How much further right than the names of the list the names of the
+    /// report start: the marks go before them.
+    static let indent = ConsoleView.textInset - OutdatedList.inset
 
     var body: some View {
-        let columns = tableRendering ? ColumnWidths(Self.packages(report)) : nil
         VStack(alignment: .leading, spacing: OutdatedList.spacing) {
             if report.changes.isEmpty, report.errors.isEmpty {
-                Label("Nothing changed.", systemImage: "checkmark.circle")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(report.changes) { change in
-                let outcome = Outcome(change.status)
-                HStack(spacing: 8) {
-                    Text(Self.line(change, columns: columns))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 8)
-                    Text(outcome.label)
-                        .font(.caption)
-                        .foregroundStyle(outcome.color)
-                    Image(systemName: outcome.symbol)
-                        .font(.body)
-                        .foregroundStyle(outcome.color)
+                HStack(spacing: ConsoleView.markSpacing) {
+                    mark("checkmark.circle")
+                    Text("Nothing changed.")
                 }
-                .padding(.vertical, 2)
-                .help("\(change.managerID): \(change.packageID)")
+                .foregroundStyle(.secondary)
             }
-            ForEach(report.errors, id: \.self) { error in
-                Text(error)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(Color.readableRed)
-                    .textSelection(.enabled)
-            }
+            ForEach(report.changes, content: row)
         }
-        .font(tableRendering ? OutdatedList.monospaced : .body)
+        .font(columns == nil ? .body : OutdatedList.monospaced)
     }
 
-    /// The changes as outdated packages, for the widths of the table columns.
-    private static func packages(_ report: ChangeReport) -> [OutdatedPackage] {
-        report.changes.map {
-            OutdatedPackage(
-                id: $0.packageID, name: $0.name, installedVersion: $0.fromVersion, latestVersion: $0.toVersion ?? ""
-            )
-        }
-    }
-
-    /// The name, then both versions with the colors of the list, or the one
-    /// version of an installed or a removed package.
-    private static func line(_ change: ChangeReport.Change, columns: ColumnWidths?) -> AttributedString {
-        guard let from = change.fromVersion, let to = change.toVersion, from != to else {
-            var version = AttributedString(change.toVersion ?? change.fromVersion ?? "")
-            version.swiftUI.foregroundColor = .secondary
-            return AttributedString(change.displayName + "  ") + version
-        }
-        let versions = VersionPair(
-            OutdatedPackage(id: change.packageID, name: change.name, installedVersion: from, latestVersion: to)
-        )
-        return columns.map { versions.alignedLine(name: change.displayName, columns: $0) }
+    /// One package. Like a row of the list, it widens the panel rather than cut
+    /// its versions: a cut would move its arrow off the line of the others.
+    private func row(_ change: ChangeReport.Change) -> some View {
+        let outcome = Outcome(change.status)
+        let versions = VersionPair(change)
+        let line =
+            columns.map { versions.alignedLine(name: change.displayName, columns: $0, indent: Self.indent) }
             ?? versions.line(name: change.displayName)
+        return HStack(spacing: ConsoleView.markSpacing) {
+            mark(outcome.symbol)
+                .foregroundStyle(outcome.color)
+            Text(line)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 8)
+            Text(outcome.label)
+                .font(.caption)
+                .foregroundStyle(outcome.color)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .padding(.vertical, 2)
+        // The labels end where the count badges of the list end.
+        .padding(.trailing, iconInset + PackageRowLabel.iconWidth + OutdatedList.headerSpacing)
+        .help("\(change.managerID): \(change.packageID)")
+    }
+
+    private func mark(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.caption)
+            .inMarkColumn()
     }
 
     /// How a row shows one outcome word of mpm.
@@ -367,6 +442,8 @@ struct ChangeReportView: View {
                 (symbol, color, label) = ("minus.circle.fill", .secondary, "Removed")
             case "cooldown":
                 (symbol, color, label) = ("clock.fill", .readableOrange, "Held by the cooldown")
+            case "no password":
+                (symbol, color, label) = ("lock.circle.fill", .readableRed, "Password needed")
             case "still outdated":
                 (symbol, color, label) = ("exclamationmark.circle.fill", .readableRed, "Still outdated")
             default:

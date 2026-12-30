@@ -6,7 +6,7 @@
 > This version is **not released yet** and is under active development.
 
 - Add a *Notifications* pane to the Settings, with a switch for new outdated packages, failed checks, finished upgrades and updates of the app.
-- Stop a running check with a click on its spinner, which shows a stop button under the pointer.
+- Stop a running check with a click on its spinner, which shows a stop square in its center under the pointer.
 - Pick the period of the automatic checks from 13 and 31 minutes, 2, 7 and 23 hours, 3 and 5 days, and a week, in place of 1 to 48 hours.
 - Show the icon of the app in place of its name at the top of the panel, as tall as the search field.
 - Open the *About* pane of the Settings with a click on the icon of the app at the top of the panel.
@@ -19,7 +19,14 @@
 - Put the copy button of the log in its top right corner, left of the scroll bar and clear of the text.
 - Line up the versions and the icon of the update row of the app with the columns of the package list.
 - Highlight the whole update row of the app under the pointer, and read *Self-update mpm.app to its latest version* in its tooltip.
-- Move the icon of each *Upgrade all* row to the right, in the column of the package icons.
+- Center the icons at the right edge of the panel in one column, from the refresh button to the close button of the console.
+- Put the mark of each outcome before the name of its package, in the report of an upgrade.
+- Line up the marks at the left edge of the console, from the dot of its title to the chevron of its log.
+- Line up the version arrows of an upgrade report with those of the package list, and never cut a version.
+- Show the version of a removed package in red before the arrows, and of an installed package in green after them.
+- Set the errors of an upgrade apart from its packages, each behind a yellow triangle.
+- Show *Password needed* and a lock for an upgrade that stopped at a password prompt, in place of a question mark.
+- Draw the square icon of *Upgrade all* and *Upgrade everything* as wide as the round icon of a package.
 - Show a wrench and a screwdriver for the *Upgrades* pane of the Settings, in place of sliders.
 - Space the versions of the *About* pane evenly from their links, and put dots between its text links.
 - Name the rows of mpm in the *About* pane *mpm CLI version* and *mpm CLI binary*.
