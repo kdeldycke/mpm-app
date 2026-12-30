@@ -318,6 +318,62 @@ Hold Option while you click a row, or choose *Upgrade in a Terminal* in its shor
 
 When mpm exits, the window shows its exit code and a link to report a bug, then closes at the next key press. The panel shows the upgrade as running until mpm exits, then checks again. To make a terminal the default, set *Run an upgrade* to *In a terminal* in the [Settings](settings.md#upgrades).
 
+When no terminal opens, the panel shows the command of the upgrade and the reason of the failure, until the next upgrade or check. The button at the end of the command copies it, to run it in a terminal:
+
+````````{tab-set}
+```````{tab-item} Default
+:sync: default
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} ../assets/panel-terminal-failed-light.png
+:alt: The panel after an upgrade that opened no terminal: the package managers, then the command of the upgrade with a copy button, and the reason of the failure
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} ../assets/panel-terminal-failed-dark.png
+:alt: The panel after an upgrade that opened no terminal: the package managers, then the command of the upgrade with a copy button, and the reason of the failure
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+
+```````{tab-item} Touchscreen
+:sync: touchscreen
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} ../assets/panel-terminal-failed-touch-light.png
+:alt: The panel after an upgrade that opened no terminal: the package managers, then the command of the upgrade with a copy button, and the reason of the failure, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} ../assets/panel-terminal-failed-touch-dark.png
+:alt: The panel after an upgrade that opened no terminal: the package managers, then the command of the upgrade with a copy button, and the reason of the failure, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+````````
+
 ## Update mpm.app
 
 When a new version of mpm.app is out, the panel shows it at the top, until you install or skip it:

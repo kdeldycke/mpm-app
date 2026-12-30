@@ -25,6 +25,7 @@
 - Copy the command of an upgrade with a button at the end of its line in the console.
 - Copy the log of an upgrade along with its command and its exit code, for a bug report.
 - Show the command, the exit code and the output of mpm after a failed check, like the console of an upgrade, with two copy buttons.
+- Show *Could not open a terminal.* and the command of the upgrade when no terminal opens, in place of *Refresh failed.* or an endless spinner.
 - Line up the versions and the icon of the update row of the app with the columns of the package list.
 - Highlight the whole update row of the app under the pointer, and read *Self-update mpm.app to its latest version* in its tooltip.
 - Center the icons at the right edge of the panel in one column, from the refresh button to the close button of the console.

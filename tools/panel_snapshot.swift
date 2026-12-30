@@ -1,6 +1,7 @@
 // Renders the Settings of mpm.app to a PNG file for the documentation, or its
-// menu bar panel: with the update row of the app, after a failed check, or
-// during and after an upgrade, for the tutorial.
+// menu bar panel: with the update row of the app, after a failed check, after an
+// upgrade that opened no terminal, or during and after an upgrade in the panel,
+// for the tutorial.
 //
 // tools/panel_screenshots_update.py compiles this file with the sources of the
 // app into one module, then runs it once per picture. The real panel cannot be
@@ -52,13 +53,16 @@ let errorView = settingsViewPrefix + SettingsPane.managers.rawValue + "-error"
 /// The view that draws the panel after a check that failed.
 let failedCheckView = "panel-check-failed"
 
+/// The view that draws the panel after an upgrade that opened no terminal.
+let failedTerminalView = "panel-terminal-failed"
+
 /// The start of the name of a view that draws an upgrade.
 let upgradeViewPrefix = "panel-upgrade-"
 
-/// The views that a picture can draw: the panel in seven states, then each pane
+/// The views that a picture can draw: the panel in eight states, then each pane
 /// of the Settings, and the first one as it loads and after an error.
 let views =
-    ["panel", "panel-update", failedCheckView]
+    ["panel", "panel-update", failedCheckView, failedTerminalView]
     + ["running", "done", "outcomes", "unchanged"].map { upgradeViewPrefix + $0 }
     + SettingsPane.allCases.map { settingsViewPrefix + $0.rawValue }
     + [loadingView, errorView]
@@ -416,6 +420,19 @@ func openGate(_ path: String) {
     }
 }
 
+/// Finds the package that the pictures upgrade, and its manager, in the list of
+/// the panel.
+@MainActor
+func packageToUpgrade(in store: AppStore) -> (package: OutdatedPackage, manager: ManagerOutdated)? {
+    guard let manager = store.snapshot?.managers.first(where: { $0.id == upgradedManager }),
+        let package = manager.packages.first(where: { $0.id == upgradedPackage })
+    else {
+        print("the snapshot lists no \(upgradedPackage) of \(upgradedManager)")
+        return nil
+    }
+    return (package, manager)
+}
+
 /// Starts an upgrade from the panel, then waits until it runs, or until it
 /// ended and the check that follows it ended too.
 ///
@@ -433,10 +450,7 @@ func upgrade(store: AppStore, gate: String, everything: Bool, finished: Bool) ->
     if everything {
         store.upgradeEverything()
     } else {
-        guard let manager = store.snapshot?.managers.first(where: { $0.id == upgradedManager }),
-            let package = manager.packages.first(where: { $0.id == upgradedPackage })
-        else {
-            print("the snapshot lists no \(upgradedPackage) of \(upgradedManager)")
+        guard let (package, manager) = packageToUpgrade(in: store) else {
             return false
         }
         store.upgradePackage(package, manager: manager)
@@ -538,6 +552,17 @@ func render() -> Int32 {
         Task { await store.refresh() }
         guard runLoop(for: 30, until: { store.lastRefreshError != nil }) else {
             print("the check did not fail")
+            return 1
+        }
+    }
+    if view == failedTerminalView {
+        guard let (package, manager) = packageToUpgrade(in: store) else {
+            return 1
+        }
+        store.openScript = { _ in false }
+        store.upgradePackage(package, manager: manager, inTerminal: true)
+        guard store.terminalError != nil else {
+            print("the upgrade opened a terminal")
             return 1
         }
     }

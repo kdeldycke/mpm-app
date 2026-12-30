@@ -47,9 +47,9 @@ public struct CommandFailure: Equatable, Sendable {
         self.reason = reason
     }
 
-    /// A failure with no command to show.
-    public init(reason: String) {
-        self.init(command: nil, output: "", reason: reason)
+    /// A failure with no output, like the one of a command that never ran.
+    public init(command: String? = nil, reason: String) {
+        self.init(command: command, output: "", reason: reason)
     }
 
     public init(_ error: Error) {

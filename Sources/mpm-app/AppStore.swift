@@ -13,6 +13,8 @@ final class AppStore {
     /// The check that runs, and the check that waits for its end.
     private var checks = CheckQueue()
     private(set) var lastRefreshError: CommandFailure?
+    /// Why the last upgrade opened no terminal, until the next upgrade or check.
+    private(set) var terminalError: CommandFailure?
     private(set) var managersInventory: [ManagerInfo] = []
     /// Why mpm did not answer the last request for that list.
     private(set) var managersInventoryError: CommandFailure?
@@ -38,6 +40,10 @@ final class AppStore {
     /// deletes when mpm exits.
     private(set) var terminalJobs: [URL: UpgradeTarget] = [:]
     @ObservationIgnored private var terminalPoll: Timer?
+    /// Opens the script of an upgrade in the terminal app, and tells whether it
+    /// did. `tools/panel_snapshot.swift` replaces it, to draw the panel when no
+    /// terminal opens.
+    @ObservationIgnored var openScript: @MainActor (URL) -> Bool = { NSWorkspace.shared.open($0) }
     @ObservationIgnored private var observerTokens: [Any] = []
 
     init() {
@@ -108,6 +114,7 @@ final class AppStore {
             return
         }
         lastAttempt = Date()
+        terminalError = nil
         let selection = managerRules().selection
         guard !selection.coversNothing else {
             lastRefreshError = CommandFailure(reason: Self.noManagerMessage)
@@ -259,6 +266,7 @@ final class AppStore {
 
     private func launchUpgrade(title: String, arguments: [String], target: UpgradeTarget, inTerminal: Bool?) {
         let arguments = cooldownFlags() + arguments
+        terminalError = nil
         if inTerminal ?? upgradesInTerminal {
             openInTerminal(arguments: arguments, target: target)
         } else {
@@ -345,11 +353,17 @@ final class AppStore {
             try script.write(to: url, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
             FileManager.default.createFile(atPath: marker.path, contents: nil)
-            NSWorkspace.shared.open(url)
+            guard openScript(url) else {
+                throw TerminalError.scriptNotOpened
+            }
             trackTerminalJob(marker: marker, target: target)
         } catch {
-            lastRefreshError = CommandFailure(
-                reason: "Could not open the upgrade in a terminal: \(error.localizedDescription)"
+            // The script deletes these files, and it never ran.
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: marker)
+            terminalError = CommandFailure(
+                command: MPMService.displayCommand(arguments),
+                reason: error.localizedDescription
             )
         }
     }
@@ -616,6 +630,15 @@ final class AppStore {
             return CommandFailure(reason: noManagerMessage)
         }
         return CommandFailure(error)
+    }
+}
+
+/// Why an upgrade opened no terminal, when macOS gives no error of its own.
+private enum TerminalError: LocalizedError {
+    case scriptNotOpened
+
+    var errorDescription: String? {
+        "macOS opened no app for the .command file of the upgrade."
     }
 }
 

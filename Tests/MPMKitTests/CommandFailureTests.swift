@@ -43,6 +43,14 @@ struct CommandFailureTests {
                 == "Could not launch process: no such file")
     }
 
+    /// An upgrade that opens no terminal gives its command, to run by hand.
+    @Test func commandThatNeverRanHasNoOutput() {
+        let failure = CommandFailure(command: "mpm --npm upgrade plum", reason: "No terminal opened.")
+        #expect(failure.command == "mpm --npm upgrade plum")
+        #expect(failure.output.isEmpty)
+        #expect(failure.transcript == "$ mpm --npm upgrade plum\nNo terminal opened.")
+    }
+
     /// A copy reads like the window of a terminal.
     @Test func transcriptGoesFromTheCommandToTheExitCode() {
         #expect(

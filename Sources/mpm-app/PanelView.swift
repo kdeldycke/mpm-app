@@ -301,6 +301,10 @@ struct PanelView: View {
             Divider()
             failureBand("Refresh failed.", failure)
         }
+        if let failure = store.terminalError {
+            Divider()
+            failureBand("Could not open a terminal.", failure)
+        }
     }
 
     private func allCaughtUp(_ snapshot: OutdatedSnapshot) -> some View {

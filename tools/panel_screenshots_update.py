@@ -4,8 +4,9 @@
 Writes `docs/assets/settings-{pane}-{light,dark}.png`, which the settings page of
 the documentation shows: one pair per pane of the Settings, and one of the
 *Managers* pane as it loads and one of its error. Also writes the pictures of the
-panel that the tutorial shows: the update row of the app, a failed check, then
-upgrades that run or ended, with their reports (see `RENDERS`). Each picture has a
+panel that the tutorial shows: the update row of the app, a failed check, an
+upgrade that opened no terminal, then upgrades that run or ended in the panel, with
+their reports (see `RENDERS`). Each picture has a
 touchscreen twin, `{name}-touch-{light,dark}.png`, that draws the touch area of
 each small control over it. Last, writes `docs/assets/panel-{light,dark}.png`,
 the panel in the banner at the top of the docs, which has no twin.
@@ -139,6 +140,7 @@ POINTER_RENDERS = (
     ("settings-managers-error", "settings-managers-error", ()),
     ("panel-update", "panel-update", FOLDED),
     ("panel-check-failed", "panel-check-failed", FOLDED),
+    ("panel-terminal-failed", "panel-terminal-failed", UPGRADING),
     ("panel-upgrade-running", "panel-upgrade-running", UPGRADING),
     ("panel-upgrade-done", "panel-upgrade-done", UPGRADING),
     ("panel-upgrade-outcomes", "panel-upgrade-outcomes", UPGRADED_EVERYTHING),
