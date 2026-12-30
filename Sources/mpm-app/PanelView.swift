@@ -532,10 +532,12 @@ struct OutdatedList: View {
             .padding(.horizontal, -Self.margin)
     }
 
-    /// The header of a section that does not fold.
+    /// The header of a section that does not fold. It takes no taps, but it
+    /// takes the height of the rows, like the header of a section that folds.
     private func plainHeader(_ manager: ManagerOutdated) -> some View {
         headerLabel(manager, foldable: false)
             .foregroundStyle(.secondary)
+            .modifier(RowHeight())
             .padding(.horizontal, Self.inset)
     }
 
@@ -1406,6 +1408,18 @@ struct MenuRowButtonStyle: ButtonStyle {
                 .contentShape(Rectangle())
                 .onHover { isHovered = $0 }
         }
+    }
+}
+
+/// The height of a row of the list, for a line that takes no taps. When a
+/// finger opens the panel, the line then keeps the spacing of the rows around
+/// it: see `PanelInput`.
+struct RowHeight: ViewModifier {
+    @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets = false
+
+    func body(content: Content) -> some View {
+        content
+            .frame(minHeight: PanelInput.shared.rowHeight(showsTouchTargets: showsTouchTargets))
     }
 }
 
