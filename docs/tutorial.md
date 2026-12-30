@@ -272,7 +272,19 @@ A click on its row opens the update alert. The alert shows the release notes, an
 
 On a Mac with a touchscreen, a tap acts like a click. Each small control of the panel and of the Settings takes the taps in an area of at least 36 by 36 points around it, larger than its symbol. The *Touchscreen* tab of each picture draws these areas.
 
-When a finger opens the panel, each row of the panel is 36 points tall, until the panel closes. A click on the icon in the menu bar opens the panel with its rows at their usual height.
+When a finger opens the panel, each row of the panel is 36 points tall, until the panel closes. A click on the icon in the menu bar opens the panel with its rows at their usual height. A tap less than a second after a click opens the panel with the rows of a click.
+
+````{todo}
+Replace the rule that tells a tap of a finger from a click on the icon when macOS names the source of an interaction with a status item, or when it sends the touch of a tap on the icon to the app.
+Until then, `PanelInput` in `Sources/mpm-app/PanelView.swift` decides by the clicks of the mouse that mpm sees: no click in the second before an opening tells a finger.
+Check the two signs again on each new release of macOS.
+The system log of `MenuBarAgent` names the source of each interaction with the icon, `source: touch` or `source: click`, which a test compares with the opening of the panel:
+
+```shell-session
+$ log show --last 10m --predicate 'process == "MenuBarAgent" AND eventMessage CONTAINS "MenuBar.menu.opened"' --info
+```
+
+````
 
 A touch and hold on an upgrade opens its shortcut menu, like a right-click. The menu runs the upgrade in the panel or in a terminal, and copies its command. For a package whose row cuts the versions, it also shows the full versions. On the command line of the console, the shortcut menu copies the command.
 

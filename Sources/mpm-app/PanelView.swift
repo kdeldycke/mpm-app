@@ -984,16 +984,22 @@ struct PanelWindowAnchor: NSViewRepresentable {
                 opening = nil
                 followsStatusItem = true
             }
-            PanelInput.shared.isTouch = !PanelInput.shared.openedByClick(on: Self.statusItemWindow?.frame)
+            PanelInput.shared.isTouch = !PanelInput.shared.openedByClick
             logOpening(pointer: pointer)
             keepUnderIcon()
         }
 
         /// Records how the panel opened, so that a log tells a tap of a finger
-        /// from a click: the pointer, the current event, and the time since the
-        /// last event of each kind in the login session.
+        /// from a click: the pointer, the current event, the latest click that
+        /// mpm saw, and the time since the last event of each kind in the login
+        /// session. The system log of `MenuBarAgent` names the source of each
+        /// interaction with the icon, in `com.apple.ec.MenuBar.menu.opened`, to
+        /// compare with this line.
         private func logOpening(pointer: CGPoint) {
-            // By raw value: the gesture has no case in `CGEventType`.
+            // By raw value: the gesture has no case in `CGEventType`. The ages
+            // are not exact: on macOS 27.3.1, the age of the last click read
+            // 0.85 to 1.14 s when the click came 0.02 s before the opening. They
+            // show a difference between a click and a tap, not a delay.
             let kinds: [(String, UInt32)] = [
                 ("mouseMoved", 5), ("leftMouseDown", 1), ("leftMouseUp", 2), ("gesture", 29),
             ]
@@ -1006,8 +1012,7 @@ struct PanelWindowAnchor: NSViewRepresentable {
             var click = "none"
             if let last = PanelInput.shared.lastClick {
                 let age = String(format: "%.2f", Date().timeIntervalSince(last.time))
-                let onIcon = Self.statusItemWindow?.frame.contains(last.location) ?? false
-                click = "\(age) s ago at \(NSStringFromPoint(last.location)), on the icon \(onIcon)"
+                click = "\(age) s ago at \(NSStringFromPoint(last.location))"
             }
             let opening = """
                 touch \(PanelInput.shared.isTouch), from the status item \(followsStatusItem), \
@@ -1079,7 +1084,9 @@ struct PanelWindowAnchor: NSViewRepresentable {
         fileprivate static let statusItemWindowClass = "NSStatusBarWindow"
 
         /// The window of the status item: AppKit gives no other way to it from
-        /// a `MenuBarExtra`.
+        /// a `MenuBarExtra`. Its frame is not a reliable test for a point on the
+        /// icon: on macOS 27.3.1, it did not contain two clicks that opened the
+        /// item.
         private static var statusItemWindow: NSWindow? {
             NSApp.windows.first { $0.className == statusItemWindowClass }
         }
@@ -1304,12 +1311,15 @@ struct BandButtonStyle: ButtonStyle {
 /// opened by a finger does, so each row takes taps in an area of the height of
 /// a tap target of the Human Interface Guidelines.
 ///
-/// On macOS 27, a process of the system takes a tap on the icon and sends the
-/// action that opens the panel. No event of the touch reaches mpm. A click on
-/// the icon sends a click of the mouse to mpm or to another app a fraction of
+/// On macOS 27, `MenuBarAgent`, a process of the system, takes a tap on the
+/// icon and sends the action that opens the panel. No event of the tap reaches
+/// mpm: a monitor of the events of a touch, local or global, sees a tap in a
+/// window of mpm, but never a tap on the icon. A click on the icon sends a
+/// click of the mouse to mpm or to another app a fraction of
 /// a second before the panel opens, and a tap sends none. So, when mpm saw no
-/// click on the icon in the `clickLimit` seconds before an opening, a finger
-/// opened the panel.
+/// click of the mouse in the `clickLimit` seconds before an opening, a finger
+/// opened the panel. A click anywhere else in that time makes the panel take a
+/// tap for a click.
 ///
 /// Each opening logs what the panel saw, so that a log tells a tap from a
 /// click. The rows keep their height until the panel closes, so that no row
@@ -1325,19 +1335,15 @@ final class PanelInput {
     /// The latest click of the mouse that mpm saw: when, and where on the screen.
     private(set) var lastClick: (time: Date, location: CGPoint)?
 
-    /// How long before an opening of the panel a click on the icon still tells
-    /// that the pointer opened it. A click opens the panel in a fraction of a
-    /// second: the limit leaves room for a main thread that is busy.
+    /// How long before an opening of the panel a click still tells that the
+    /// pointer opened it. A click opens the panel in a fraction of a second: the
+    /// limit leaves room for a main thread that is busy.
     static let clickLimit: TimeInterval = 1
 
-    /// Whether a click of the mouse opened the panel: mpm saw a click on the
-    /// icon in the `clickLimit` seconds before, or less. A click somewhere else
-    /// does not count. Without the frame of the icon, any click counts.
-    func openedByClick(on frame: CGRect?) -> Bool {
-        guard let lastClick, Date().timeIntervalSince(lastClick.time) <= Self.clickLimit else {
-            return false
-        }
-        return frame?.contains(lastClick.location) ?? true
+    /// Whether a click of the mouse opened the panel: mpm saw one in the
+    /// `clickLimit` seconds before, or less.
+    var openedByClick: Bool {
+        lastClick.map { Date().timeIntervalSince($0.time) <= Self.clickLimit } ?? false
     }
 
     /// Starts to record the clicks of the mouse: in the windows of mpm, and in
