@@ -8,7 +8,10 @@ name: 🧰 Test tools
     paths:
       - .github/workflows/tests-tools.yaml
       - Casks/mpm.rb
+      - Sources/MPMKit/NotificationText.swift
+      - Sources/mpm-app/ConsoleView.swift
       - Sources/mpm-app/MPMApp.swift
+      - bar-plugin/docs/outdated-sample.json
       - changelog.md
       - docs/appcast.xml
       - pyproject.toml
@@ -19,7 +22,10 @@ name: 🧰 Test tools
     paths:
       - .github/workflows/tests-tools.yaml
       - Casks/mpm.rb
+      - Sources/MPMKit/NotificationText.swift
+      - Sources/mpm-app/ConsoleView.swift
       - Sources/mpm-app/MPMApp.swift
+      - bar-plugin/docs/outdated-sample.json
       - changelog.md
       - docs/appcast.xml
       - pyproject.toml

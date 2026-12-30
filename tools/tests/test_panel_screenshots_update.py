@@ -9,16 +9,21 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import subprocess
 from pathlib import Path
 
 import pytest
 from panel_screenshots_update import (
+    OUTCOMES_REPORT,
     POINTER_RENDERS,
     RENDERS,
+    ROOT,
     TOUCH_TARGETS,
     UPGRADE_TRANSCRIPTS,
+    UPGRADED,
+    upgrade_answers,
     write_stand_in,
 )
 
@@ -257,3 +262,68 @@ def test_each_picture_has_a_touch_twin(
 ) -> None:
     """Render each picture a second time, with the touch areas drawn over it."""
     assert (view, f"{stem}-touch", (*preferences, *TOUCH_TARGETS)) in RENDERS
+
+
+def packages(listing: dict[str, dict]) -> set[tuple[str, str]]:
+    """Name each package of a listing or of a report, with its manager."""
+    return {
+        (manager_id, package["id"])
+        for manager_id, manager in listing.items()
+        for package in manager["packages"]
+    }
+
+
+@pytest.mark.parametrize(
+    ("view", "reported"),
+    [("panel-upgrade-done", {UPGRADED}), ("panel-upgrade-unchanged", set())],
+)
+def test_upgrade_answers_take_the_upgraded_package_off_the_list(
+    view: str, reported: set[tuple[str, str]]
+) -> None:
+    """Take the package off the list, also when the upgrade had nothing to change."""
+    answers = upgrade_answers(view)
+    assert packages(answers["FAKE_MPM_UPGRADE_REPORT"]) == reported
+    assert packages(answers["FAKE_MPM_OUTDATED_AFTER"]) == (
+        packages(answers["FAKE_MPM_OUTDATED"]) - {UPGRADED}
+    )
+
+
+def test_upgrade_answers_list_what_the_upgrade_left_outdated() -> None:
+    """List the packages that the report of every outcome leaves outdated."""
+    answers = upgrade_answers("panel-upgrade-outcomes")
+    left = {("brew", "banana-bread"), ("brew", "strawberry"), ("cask", "peach")}
+    assert packages(answers["FAKE_MPM_OUTDATED_AFTER"]) == left
+    assert packages(answers["FAKE_MPM_OUTDATED"]) == {
+        *left,
+        ("brew", "apple-tart"),
+        ("brew", "apricot"),
+    }
+
+
+def test_outcomes_report_holds_each_outcome_that_the_app_knows() -> None:
+    """Draw each outcome once: the console and the notifications name the same ones."""
+    report = json.loads(OUTCOMES_REPORT.read_text(encoding="UTF-8"))
+    drawn = [
+        package["status"]
+        for manager in report.values()
+        for package in manager["packages"]
+    ]
+    console = (ROOT / "Sources" / "mpm-app" / "ConsoleView.swift").read_text(
+        encoding="UTF-8"
+    )
+    marked = re.findall(r'^ +case "([^"]+)":$', console, flags=re.MULTILINE)
+    notifications = (ROOT / "Sources" / "MPMKit" / "NotificationText.swift").read_text(
+        encoding="UTF-8"
+    )
+    order = re.search(r"let outcomeOrder = \[([^]]+)\]", notifications)
+    assert order is not None
+    assert sorted(drawn) == sorted(marked)
+    assert sorted(drawn) == sorted(re.findall(r'"([^"]+)"', order[1]))
+
+
+def test_outcomes_report_sorts_the_packages_of_each_manager() -> None:
+    """Keep the order of mpm, which sorts the packages of a manager by their IDs."""
+    report = json.loads(OUTCOMES_REPORT.read_text(encoding="UTF-8"))
+    for manager in report.values():
+        ids = [package["id"] for package in manager["packages"]]
+        assert ids == sorted(ids)

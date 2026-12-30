@@ -1,0 +1,79 @@
+{
+	"brew": {
+		"id": "brew",
+		"name": "Homebrew Formulae",
+		"packages": [
+			{
+				"id": "apple-tart",
+				"name": null,
+				"from_version": "5.9.2",
+				"to_version": "5.9.3",
+				"status": "upgraded",
+				"released": null,
+				"eligible": null
+			},
+			{
+				"id": "apricot",
+				"name": null,
+				"from_version": "2.1.0",
+				"to_version": "2.0.4",
+				"status": "downgraded",
+				"released": null,
+				"eligible": null
+			},
+			{
+				"id": "banana-bread",
+				"name": null,
+				"from_version": "7.0.0",
+				"to_version": "7.1.0",
+				"status": "still outdated",
+				"released": null,
+				"eligible": null
+			},
+			{
+				"id": "cherry-pie",
+				"name": null,
+				"from_version": null,
+				"to_version": "1.4.0",
+				"status": "installed",
+				"released": null,
+				"eligible": null
+			},
+			{
+				"id": "old-lemon",
+				"name": null,
+				"from_version": "0.9.1",
+				"to_version": null,
+				"status": "removed",
+				"released": null,
+				"eligible": null
+			},
+			{
+				"id": "strawberry",
+				"name": null,
+				"from_version": "3.2.1",
+				"to_version": "4.0.0",
+				"status": "cooldown",
+				"released": null,
+				"eligible": null
+			}
+		],
+		"errors": ["Error: banana-bread: no bottle available!"]
+	},
+	"cask": {
+		"id": "cask",
+		"name": "Homebrew Casks",
+		"packages": [
+			{
+				"id": "peach",
+				"name": null,
+				"from_version": "6.0.1",
+				"to_version": "6.1.0",
+				"status": "no password",
+				"released": null,
+				"eligible": null
+			}
+		],
+		"errors": ["sudo: timed out reading password"]
+	}
+}

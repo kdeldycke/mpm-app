@@ -1,6 +1,6 @@
 // Renders the Settings of mpm.app to a PNG file for the documentation, or its
-// menu bar panel: with the update row of the app, or during and after the
-// upgrade of a package, for the tutorial.
+// menu bar panel: with the update row of the app, or during and after an
+// upgrade, for the tutorial.
 //
 // tools/panel_screenshots_update.py compiles this file with the sources of the
 // app into one module, then runs it once per picture. The real panel cannot be
@@ -9,10 +9,10 @@
 // AppStore in an offscreen window, against the stand-in `mpm` that
 // MPM_APP_BINARY names.
 //
-// An upgrade runs for real: the store calls the stand-in, which answers with a
-// recorded report. The stand-in waits for the file that FAKE_MPM_GATE names
-// before it answers, so the picture of a running upgrade is drawn while the
-// stand-in waits, and the gate opens after the draw.
+// An upgrade runs for real: the store calls the stand-in, which answers with the
+// report of the picture. The stand-in waits for the file that FAKE_MPM_GATE
+// names before it answers, so the picture of a running upgrade is drawn while
+// the stand-in waits, and the gate opens after the draw.
 //
 // To probe how the real `MenuBarExtraWindow` behaves, like how it resizes, a
 // process can open its own panel through private AppKit API: read `_statusItem`
@@ -40,10 +40,14 @@ import SwiftUI
 /// value of the pane follows it.
 let settingsViewPrefix = "settings-"
 
-/// The views that a picture can draw: the panel in four states, then each pane
+/// The start of the name of a view that draws an upgrade.
+let upgradeViewPrefix = "panel-upgrade-"
+
+/// The views that a picture can draw: the panel in six states, then each pane
 /// of the Settings.
 let views =
-    ["panel", "panel-update", "panel-upgrade-running", "panel-upgrade-done"]
+    ["panel", "panel-update"]
+    + ["running", "done", "outcomes", "unchanged"].map { upgradeViewPrefix + $0 }
     + SettingsPane.allCases.map { settingsViewPrefix + $0.rawValue }
 
 /// The update that the update row of the panel offers, and the version of the
@@ -56,7 +60,7 @@ let installedVersion = "0.9.2"
 
 /// The manager and the package that the pictures of an upgrade upgrade: the
 /// outdated fixture lists the package, and the recorded report of the stand-in
-/// `mpm` names it.
+/// `mpm` names it. The picture of the outcomes upgrades everything instead.
 let upgradedManager = "npm"
 let upgradedPackage = "typescript"
 
@@ -87,7 +91,7 @@ let sidebarSaturatedPixels = 1000
 /// out of 255. The brown tile is under it, the gray one far under it.
 let saturation = 80
 
-/// A window that draws its controls like the key window.
+/// A window that draws like the key window of a Retina screen.
 ///
 /// This process cannot become active, so its window draws every switch and
 /// selected segment in the gray of an inactive window, where the Settings that
@@ -104,6 +108,13 @@ final class KeyLookWindow: NSWindow {
     /// not key draws its selected sidebar row in gray.
     override var canBecomeKey: Bool {
         true
+    }
+
+    /// Off screen, a window can have a scale of 1. SwiftUI then rounds each
+    /// position to a whole point, and the picture shows icons half a point off
+    /// the middle of their column.
+    override var backingScaleFactor: CGFloat {
+        2
     }
 }
 
@@ -232,9 +243,9 @@ func hostSettings(store: AppStore, pane: SettingsPane, in window: NSWindow) -> N
 /// Draws `view` into a PNG file at 2x, like a Retina screen.
 @MainActor
 func writePNG(of view: NSView, to output: URL) -> Int32 {
-    // A bitmap of twice the pixels for the same size in points, in the color
-    // space the view caches with. The bitmap that
-    // `bitmapImageRepForCachingDisplay` returns is 1x off screen.
+    // A bitmap of twice the pixels for the same size in points, in generic RGB
+    // on every screen. The bitmap that `bitmapImageRepForCachingDisplay` returns
+    // takes the color space of the window.
     let size = view.bounds.size
     guard let template = view.bitmapImageRepForCachingDisplay(in: view.bounds),
         let bitmap = NSBitmapImageRep(
@@ -345,33 +356,49 @@ func photograph(_ window: NSWindow, sidebar: NSScrollView, to output: URL) -> In
     return 0
 }
 
-/// Upgrades upgradedPackage from the panel, then waits until the upgrade runs,
-/// or until it ended and the check that follows it ended too.
+/// Lets the stand-in `mpm` answer to an upgrade.
+///
+/// `FileManager.createFile` would not do: in a sandbox, it can fail without an
+/// error, and the stand-in then waits for a minute.
+func openGate(_ path: String) {
+    do {
+        try Data().write(to: URL(fileURLWithPath: path))
+    } catch {
+        print("cannot open the gate \(path): \(error)")
+    }
+}
+
+/// Starts an upgrade from the panel, then waits until it runs, or until it
+/// ended and the check that follows it ended too.
 ///
 /// - Parameters:
 ///   - gate: The file that lets the stand-in `mpm` answer.
+///   - everything: Whether to upgrade everything, in place of upgradedPackage.
 ///   - finished: Whether to wait for the end of the upgrade. The gate opens
 ///     first then, so the stand-in answers at once.
 @MainActor
-func upgrade(store: AppStore, gate: String, finished: Bool) -> Bool {
-    guard let manager = store.snapshot?.managers.first(where: { $0.id == upgradedManager }),
-        let package = manager.packages.first(where: { $0.id == upgradedPackage })
-    else {
-        print("the snapshot lists no \(upgradedPackage) of \(upgradedManager)")
-        return false
-    }
+func upgrade(store: AppStore, gate: String, everything: Bool, finished: Bool) -> Bool {
+    let checked = store.snapshot?.generatedAt
     if finished {
-        FileManager.default.createFile(atPath: gate, contents: nil)
+        openGate(gate)
     }
-    store.upgradePackage(package, manager: manager)
+    if everything {
+        store.upgradeEverything()
+    } else {
+        guard let manager = store.snapshot?.managers.first(where: { $0.id == upgradedManager }),
+            let package = manager.packages.first(where: { $0.id == upgradedPackage })
+        else {
+            print("the snapshot lists no \(upgradedPackage) of \(upgradedManager)")
+            return false
+        }
+        store.upgradePackage(package, manager: manager)
+    }
     guard finished else {
         return runLoop(for: 30) { store.activeJob?.isRunning == true }
     }
-    // The check after the upgrade ends with a snapshot that lists the package
-    // no more.
+    // The check after the upgrade ends with a new snapshot.
     return runLoop(for: 90) {
-        let listed = store.snapshot?.managers.contains { $0.packages.contains { $0.id == upgradedPackage } }
-        return store.activeJob?.isRunning == false && !store.isRefreshing && listed == false
+        store.activeJob?.isRunning == false && !store.isRefreshing && store.snapshot?.generatedAt != checked
     }
 }
 
@@ -450,12 +477,18 @@ func render() -> Int32 {
         updater?.showPendingUpdateWithoutSparkle(offeredUpdate, installedVersion: installedVersion)
     }
     let gate = ProcessInfo.processInfo.environment["FAKE_MPM_GATE"] ?? ""
-    if view.hasPrefix("panel-upgrade-") {
+    if view.hasPrefix(upgradeViewPrefix) {
         guard !gate.isEmpty else {
             print("FAKE_MPM_GATE names no gate file for the stand-in mpm")
             return 2
         }
-        guard upgrade(store: store, gate: gate, finished: view == "panel-upgrade-done") else {
+        let reached = upgrade(
+            store: store,
+            gate: gate,
+            everything: view == upgradeViewPrefix + "outcomes",
+            finished: view != upgradeViewPrefix + "running"
+        )
+        guard reached else {
             print("the upgrade did not reach the stage of \(view)")
             return 1
         }
@@ -465,7 +498,7 @@ func render() -> Int32 {
     let status = writePNG(of: controller.view, to: output)
     // Lets a stand-in that still waits answer and exit.
     if !gate.isEmpty {
-        FileManager.default.createFile(atPath: gate, contents: nil)
+        openGate(gate)
     }
     return status
 }

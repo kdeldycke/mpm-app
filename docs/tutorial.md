@@ -178,7 +178,117 @@ Then the console lists what the upgrade changed, and the panel checks again for 
 ```````
 ````````
 
-*Log* opens the output of mpm. The *Upgrade all* row of each manager, like *Upgrade all npm packages*, and the *Upgrade everything* button at the bottom of the panel run the same way.
+*Log* opens the output of mpm. The *Upgrade all* row of each manager, like *Upgrade all npm packages*, and the *Upgrade everything* button at the bottom of the panel run the same way. The report then gives the [outcome](https://mpm.run/augmentations/#a-report-of-what-each-command-changed) of each package, and the errors of the managers under the packages:
+
+````````{tab-set}
+```````{tab-item} Default
+:sync: default
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/panel-upgrade-outcomes-light.png
+:alt: The console of the panel after an upgrade of everything, which reports seven packages, each with another outcome, then the errors of two managers
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/panel-upgrade-outcomes-dark.png
+:alt: The console of the panel after an upgrade of everything, which reports seven packages, each with another outcome, then the errors of two managers
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+
+```````{tab-item} Touchscreen
+:sync: touchscreen
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/panel-upgrade-outcomes-touch-light.png
+:alt: The console of the panel after an upgrade of everything, which reports seven packages, each with another outcome, then the errors of two managers, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/panel-upgrade-outcomes-touch-dark.png
+:alt: The console of the panel after an upgrade of everything, which reports seven packages, each with another outcome, then the errors of two managers, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+````````
+
+The list dates from the last check, so it can show a package that you upgraded in a terminal since. A click on its row then changes nothing, and the package leaves the list:
+
+````````{tab-set}
+```````{tab-item} Default
+:sync: default
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/panel-upgrade-unchanged-light.png
+:alt: The console of the panel after the upgrade of typescript, which reports that nothing changed
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/panel-upgrade-unchanged-dark.png
+:alt: The console of the panel after the upgrade of typescript, which reports that nothing changed
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+
+```````{tab-item} Touchscreen
+:sync: touchscreen
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} assets/panel-upgrade-unchanged-touch-light.png
+:alt: The console of the panel after the upgrade of typescript, which reports that nothing changed, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} assets/panel-upgrade-unchanged-touch-dark.png
+:alt: The console of the panel after the upgrade of typescript, which reports that nothing changed, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+````````
 
 ## Upgrade a package in a terminal
 

@@ -44,6 +44,7 @@
 - Keep the Settings over an app in full screen, instead of moving the screen to a desktop Space.
 - Show the Dock icon and the menus of mpm while its Settings are open, so that a click on the menu bar keeps them in front.
 - Say in the docs that an upgrade that replaces an app, like a cask, needs the *App Management* permission of macOS.
+- Show in the tutorial the report of an upgrade with each outcome, and the one of an upgrade that changed nothing.
 - Show the dark colors of mpm in the dark picture of an upgrade in a terminal, in the tutorial, where the name of its job was black.
 
 ## [`0.4.0` (2026-12-24)](https://github.com/kdeldycke/mpm-app/compare/v0.3.2...v0.4.0)

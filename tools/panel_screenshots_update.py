@@ -3,8 +3,8 @@
 
 Writes `docs/assets/settings-{pane}-{light,dark}.png`, one pair per pane of the
 Settings, which the settings page of the documentation shows, and the pictures
-of the panel that the tutorial shows: the update row of the app, then the
-upgrade of a package while it runs and once it ended (see `RENDERS`). Each
+of the panel that the tutorial shows: the update row of the app, then upgrades
+that run or that ended, with the report of each one (see `RENDERS`). Each
 picture has a touchscreen twin, `{name}-touch-{light,dark}.png`, that draws the
 touch area of each small control over it.
 
@@ -20,11 +20,11 @@ That stand-in serves `bar-plugin/docs/outdated-sample.json`, the packages of the
 SwiftBar captures, and the managers of that machine, from
 `tools/managers-sample.json`, which the Settings list.
 
-For the upgrade, the store of the app calls the stand-in, which answers with a
-recorded report and lists the package no more afterwards. To look at a change of
-the panel without a privacy prompt, set `ASSETS` to a scratch folder, then call
-`main`. For the plain panel, set `RENDERS` to `(("panel", "panel",
-PREFERENCES),)`.
+For an upgrade, the store of the app calls the stand-in, which answers with a
+report, then lists the packages that the report leaves outdated: see
+`upgrade_answers`. To look at a change of the panel without a privacy prompt,
+set `ASSETS` to a scratch folder, then call `main`. For the plain panel, set
+`RENDERS` to `(("panel", "panel", PREFERENCES),)`.
 
 Off screen, the sidebar of the Settings comes out blank on macOS 26: AppKit
 draws no glass there. With `--on-screen`, which the workflow passes, each
@@ -52,6 +52,10 @@ from contextlib import ExitStack
 from pathlib import Path
 
 import desktop_screenshots_update as desktop
+
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from collections.abc import Container
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -104,11 +108,24 @@ UPGRADING = (
 """Layout of the panel during and after the upgrade: the group of the upgraded
 package unfolded, so the list shows it before the upgrade and lacks it after."""
 
+UPGRADED_EVERYTHING = (
+    "-groupByManager",
+    "YES",
+    "-tableRendering",
+    "YES",
+    "-expandedManagers",
+    "brew",
+)
+"""Layout of the panel after the upgrade of `OUTCOMES_REPORT`: the group with the
+most packages unfolded, so the list shows what the upgrade left outdated."""
+
 POINTER_RENDERS = (
     *((f"settings-{pane}", f"settings-{pane}", ()) for pane in SETTINGS_PANES),
     ("panel-update", "panel-update", FOLDED),
     ("panel-upgrade-running", "panel-upgrade-running", UPGRADING),
     ("panel-upgrade-done", "panel-upgrade-done", UPGRADING),
+    ("panel-upgrade-outcomes", "panel-upgrade-outcomes", UPGRADED_EVERYTHING),
+    ("panel-upgrade-unchanged", "panel-upgrade-unchanged", UPGRADING),
 )
 """The view each picture draws, its name, and the user defaults it runs with.
 
@@ -134,6 +151,17 @@ UPGRADE_REPORT = ROOT / "tools" / "upgrade-sample.json"
 """What the stand-in `mpm` answers to the upgrade of the panel: the report of a
 real `mpm --npm upgrade typescript` from mpm `8.3.1`, with the version that
 `FIXTURE` offers in place of the newest one."""
+
+OUTCOMES_REPORT = ROOT / "tools" / "upgrade-outcomes-sample.json"
+"""What the stand-in `mpm` answers to the upgrade of everything: a made-up report,
+with one package for each outcome of mpm `8.3.1` and one error of each manager.
+
+An unanswered password leaves all the packages of a manager in the same outcome,
+so it takes a manager of its own.
+"""
+
+LEFT_OUTDATED = frozenset({"cooldown", "no password", "still outdated"})
+"""The outcomes of mpm that leave a package outdated."""
 
 UPGRADED = ("npm", "typescript")
 """The manager and the package that the upgrade of the pictures upgrades."""
@@ -295,21 +323,75 @@ def build(work: Path) -> Path:
     return binary
 
 
-def write_outdated_after(path: Path) -> None:
-    """Write `FIXTURE` without the package that the upgrade upgrades.
+def upgrade_answers(view: str) -> dict[str, dict]:
+    """Answer the calls of the app around the upgrade of a picture.
 
-    The stand-in `mpm` lists this file once the upgrade ran.
+    - `panel-upgrade-outcomes` upgrades everything, with `OUTCOMES_REPORT`. The
+      packages of the report give the two listings.
+    - `panel-upgrade-unchanged` upgrades a package that another terminal upgraded
+      since the last check: the report holds no package.
+    - The other views upgrade the package of `UPGRADED`, with `UPGRADE_REPORT`.
 
-    :param path: Where to write the JSON file.
+    :param view: The view that the picture draws.
+    :return: The outdated packages before the upgrade, its report, and the
+        outdated packages after it, by the variable of the stand-in `mpm` that
+        names the file of each.
     """
-    manager_id, package_id = UPGRADED
-    outdated = json.loads(FIXTURE.read_text(encoding="UTF-8"))
-    packages = outdated[manager_id]["packages"]
-    kept = [package for package in packages if package["id"] != package_id]
-    if len(kept) == len(packages):
-        raise SystemExit(f"{FIXTURE} lists no {package_id} of {manager_id}.")
-    outdated[manager_id]["packages"] = kept
-    path.write_text(json.dumps(outdated, indent=2), encoding="UTF-8")
+    if view == "panel-upgrade-outcomes":
+        report = json.loads(OUTCOMES_REPORT.read_text(encoding="UTF-8"))
+        before = outdated_packages(report)
+        after = outdated_packages(report, LEFT_OUTDATED)
+    else:
+        report = json.loads(UPGRADE_REPORT.read_text(encoding="UTF-8"))
+        before = json.loads(FIXTURE.read_text(encoding="UTF-8"))
+        after = json.loads(FIXTURE.read_text(encoding="UTF-8"))
+        manager_id, package_id = UPGRADED
+        packages = after[manager_id]["packages"]
+        kept = [package for package in packages if package["id"] != package_id]
+        if len(kept) == len(packages):
+            raise SystemExit(f"{FIXTURE} lists no {package_id} of {manager_id}.")
+        after[manager_id]["packages"] = kept
+        if view == "panel-upgrade-unchanged":
+            report[manager_id]["packages"] = []
+    return {
+        "FAKE_MPM_OUTDATED": before,
+        "FAKE_MPM_UPGRADE_REPORT": report,
+        "FAKE_MPM_OUTDATED_AFTER": after,
+    }
+
+
+def outdated_packages(
+    report: dict[str, dict], statuses: Container[str] | None = None
+) -> dict[str, dict]:
+    """List the packages of an upgrade report that were outdated.
+
+    A package that the upgrade installed or removed was not: it lacks one of its
+    two versions.
+
+    :param report: The report of the upgrade, by manager ID.
+    :param statuses: The outcomes to keep, or `None` for all of them.
+    :return: The listing that `mpm outdated` gives, by manager ID.
+    """
+    return {
+        manager_id: {
+            "errors": [],
+            "id": manager["id"],
+            "name": manager["name"],
+            "packages": [
+                {
+                    "id": package["id"],
+                    "installed_version": package["from_version"],
+                    "latest_version": package["to_version"],
+                    "name": package["name"],
+                }
+                for package in manager["packages"]
+                if package["from_version"]
+                and package["to_version"]
+                and (statuses is None or package["status"] in statuses)
+            ],
+        }
+        for manager_id, manager in report.items()
+    }
 
 
 def main(on_screen: bool = False) -> int:
@@ -336,17 +418,18 @@ def main(on_screen: bool = False) -> int:
                 stand_in = home / STAND_IN
                 stand_in.parent.mkdir(parents=True)
                 write_stand_in(stand_in)
-                outdated_after = home / "outdated-after.json"
-                write_outdated_after(outdated_after)
+                answers = {}
+                for variable, answer in upgrade_answers(view).items():
+                    path = home / f"{variable.lower()}.json"
+                    path.write_text(json.dumps(answer, indent=2), encoding="UTF-8")
+                    answers[variable] = str(path)
                 gate = home / "upgrade-gate"
                 environment = {
                     **os.environ,
                     "CFFIXED_USER_HOME": str(home),
                     "MPM_APP_BINARY": str(stand_in),
-                    "FAKE_MPM_OUTDATED": str(FIXTURE),
-                    "FAKE_MPM_OUTDATED_AFTER": str(outdated_after),
+                    **answers,
                     "FAKE_MPM_MANAGERS": str(MANAGERS_FIXTURE),
-                    "FAKE_MPM_UPGRADE_REPORT": str(UPGRADE_REPORT),
                     "FAKE_MPM_UPGRADED": str(home / "upgraded"),
                     "FAKE_MPM_GATE": str(gate),
                     "SNAPSHOT_APP_ICON": str(APP_ICON),
