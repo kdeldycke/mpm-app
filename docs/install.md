@@ -42,6 +42,17 @@ The app already passes the Gatekeeper checks of [Acceptable Casks](https://docs.
 The token `mpm` clashes with no formula: the formula of the CLI is `meta-package-manager`.
 ```
 
+```{todo}
+Once the repository reaches 225 stars, submit mpm.app to MacPorts and nixpkgs too.
+Neither sets a number, but both expect users beyond the author, so use the number that Homebrew asks of an author.
+The [rules of nixpkgs](https://github.com/NixOS/nixpkgs/blob/master/pkgs/README.md#quick-start-to-adding-a-package) ask whether other people will use the package.
+MacPorts has no written rule, and its maintainers [discuss one](https://lists.macports.org/pipermail/macports-dev/2026-December/047100.html): read what they decided first.
+MacPorts asks for a build from source, and nixpkgs prefers one. That build needs two changes:
+
+- Leave Sparkle out, as the [`abendrot`](https://github.com/macports/macports-ports/tree/master/aqua/abendrot) port does. The app compiles without its two dependency lines in `Package.swift`.
+- Run the `mpm` of the `meta-package-manager` package in place of the bundled binary, as the [`syncthing-macos`](https://github.com/macports/macports-ports/tree/master/net/syncthing-macos) port does with `syncthing`. `MPMBinary.locate()` finds it only through the `MPM_APP_BINARY` variable.
+```
+
 ## From a release
 
 1. Download `mpm-<version>.dmg` from the [releases](https://github.com/kdeldycke/mpm-app/releases).
