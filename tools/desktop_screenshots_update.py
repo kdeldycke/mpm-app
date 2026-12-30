@@ -224,7 +224,7 @@ def launch_app(preferences: tuple[str, ...] | None = None) -> None:
         raise RuntimeError(msg)
     sys.path.insert(0, str(ROOT / "tools"))
     try:
-        import panel_screenshots_update  # noqa: PLC0415
+        import panel_screenshots_update
     finally:
         sys.path.remove(str(ROOT / "tools"))
     STAND_IN_DIR.mkdir(parents=True, exist_ok=True)
@@ -354,7 +354,7 @@ def display_helper():
     """
     sys.path.insert(0, str(BAR_PLUGIN_DOCS))
     try:
-        import bar_screenshots_update  # noqa: PLC0415
+        import bar_screenshots_update
     finally:
         sys.path.remove(str(BAR_PLUGIN_DOCS))
     return bar_screenshots_update

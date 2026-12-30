@@ -1074,7 +1074,7 @@ def display_scale() -> float:
         import CoreGraphics
         let display = CGMainDisplayID()
         print(Double(CGDisplayPixelsWide(display)) / Double(CGDisplayBounds(display).width))
-        """  # noqa: E501
+        """
         )
     )
 
@@ -1501,7 +1501,7 @@ tell application "System Events"
         return "none"
     end tell
 end tell
-"""  # noqa: E501
+"""
 """Locates the plugin's own status item and returns its centre.
 
 Matched on the title rather than taken as item 1: a developer running this
@@ -1884,7 +1884,7 @@ for (let i = 0; i < list.count; i++) {
     rows.push(`layer=${layer} owner=${owner} x=${b.X} y=${b.Y} w=${b.Width} h=${b.Height}`);
 }
 rows.join(String.fromCharCode(10));
-""",  # noqa: E501
+""",
         language="JXA",
     )
     print(f"  windows at {label}:")
@@ -1940,7 +1940,7 @@ tell application "System Events"
         return "none"
     end tell
 end tell
-""")  # noqa: E501
+""")
     )
     if reply == "none":
         return None
@@ -2093,7 +2093,7 @@ tell application "System Events"
         return "none"
     end tell
 end tell
-""")  # noqa: E501
+""")
     )
     if reply != "pressed":
         msg = f"{host.name} shows no {label!r} toolbar item"
