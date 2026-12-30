@@ -39,7 +39,7 @@ Problems the frontends hit first and reported to [SwiftBar](https://github.com/s
 
 ## Open upstream
 
-- [sparkle-project/Sparkle#2992](https://github.com/sparkle-project/Sparkle/issues/2992): with its Markdown release notes scrolled down, the update alert of the app keeps stale line breaks, or a blank band at the top, while a drag resizes it. It shows on macOS 15.8.3 and on 27.3.1, and a plain TextKit 2 text view keeps the stale line breaks too. Open: the maintainer asks for a report to Apple, with its feedback ID.
+- [sparkle-project/Sparkle#2992](https://github.com/sparkle-project/Sparkle/issues/2992): with its Markdown release notes scrolled down, the update alert of the app keeps stale line breaks, or a blank band at the top, while a drag resizes it. It shows on macOS 15.8.3 and on 27.3.1, and a plain TextKit 2 text view keeps the stale line breaks too. Open: Apple has the stale line breaks of the plain view as FB26179817, which [the thread names](https://github.com/sparkle-project/Sparkle/issues/2992#issuecomment-8221195020). That report leaves out the blank band, which shows only with the view of Sparkle.
 
 ## Fixed upstream, not released
 
