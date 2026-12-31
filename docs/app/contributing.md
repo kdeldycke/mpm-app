@@ -81,7 +81,7 @@ That release also reports several rows for a package that has several versions: 
 ```{todo}
 Interrupt mpm when the user stops an upgrade in the panel, once `vendor/mpm.json` pins a release of mpm that an interrupt ends cleanly: it gives the running command time to clean up, and starts no other one.
 Until then, a stop only frees the console, and mpm completes the upgrade.
-After an interrupt, mpm `8.3.1` starts the next command of the upgrade. The launcher of its binary kills mpm 5 seconds later, and that command goes on alone.
+After an interrupt, mpm `8.4.0` starts the next command of the upgrade. The launcher of its binary kills mpm 5 seconds later, and that command goes on alone.
 In the app, pass the cancellation through `SerialTaskQueue`, and interrupt mpm in `ProcessRunner.stream` like `ProcessRunner.run` does for a check.
 ```
 

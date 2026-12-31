@@ -65,11 +65,11 @@ wheels = [
 
 [[package]]
 name = "extra-platforms"
-version = "14.0.1"
+version = "15.2.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/99/37/5c2fde6d7c6036fd53144e63b37d8632314f791f3d681d3fcf0456d06292/extra_platforms-14.0.1.tar.gz", hash = "sha256:c58c5cb5dab87ee907b977be403ed2fa2e923bdc27bd39c76c6b60c99ea0700c", size = 506679, upload-time = "2026-10-31T14:39:37.474Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/ef/1719c1b169761220a662ae1ec36711ae43f46283550385da6d9d8eeaa1ba/extra_platforms-15.2.0.tar.gz", hash = "sha256:7c2d2898406e8d6f9df5cf67cde990e0f24b64a0b89af2940614dc5312a0d12a", size = 574315, upload-time = "2026-12-23T11:21:23.844Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/90/b8/4679e946fbb68bc3889595c612fa79e0d95f30b9c2f815b64e5a03769425/extra_platforms-14.0.1-py3-none-any.whl", hash = "sha256:39be8b76a407d5f2506484fa164bafb0c2ecd7578cc9b0b1bc3507477d2f296a", size = 106791, upload-time = "2026-10-31T14:39:35.994Z" },
+    { url = "https://files.pythonhosted.org/packages/33/01/5933675bff445e89e351650caed5ecaabe88596bcfb3d5a8acf176c708e6/extra_platforms-15.2.0-py3-none-any.whl", hash = "sha256:1eeaf4c38aa3797c4fe7e02b622b2f609ea56dddc8cc9c7eb1c6dfe8a726aa6a", size = 117198, upload-time = "2026-12-23T11:21:22.662Z" },
 ]
 
 [[package]]
@@ -83,16 +83,17 @@ wheels = [
 
 [[package]]
 name = "meta-package-manager"
-version = "8.3.1"
+version = "8.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click-extra" },
     { name = "extra-platforms" },
     { name = "tomli-w" },
+    { name = "tomlrt" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ea/d2/abd332eb590b8d028f063ade8f4f1dabb8dc4834c38f0957a693ca1ee3f8/meta_package_manager-8.3.1.tar.gz", hash = "sha256:004b110788cc611666dd285c2a61b5bcdddb748222358adca3e8761df0f3be30", size = 5183903, upload-time = "2026-11-21T13:40:14.282Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d4/69/fefb9bb89dff71c3ee954d18ee684993a96118505ba1869ac2e48a17c989/meta_package_manager-8.4.0.tar.gz", hash = "sha256:c05b35c00f49cf11ecd6f31b197793f14fd52ae74fd88d719d24db67850fad6f", size = 2390725, upload-time = "2026-12-21T08:01:47.42Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8f/7b/76d7d3a3389a29bcb934c03a98a1f1e3f7b71956b97eb1950907a43d7724/meta_package_manager-8.3.1-py3-none-any.whl", hash = "sha256:62131e84142f0a1f6f30dbfd7e22225ed7007c4fb135d66817307e492da7edee", size = 909346, upload-time = "2026-11-21T13:40:12.24Z" },
+    { url = "https://files.pythonhosted.org/packages/f9/58/0dea26290cefafcc9efb12526ee1da84c9dc0fdcfe92243a24da6f8be326/meta_package_manager-8.4.0-py3-none-any.whl", hash = "sha256:5e7380a0f64a00ac6b0a4def3f71730b2d1d10d65801a88d448ef0cd4ea6499d", size = 919469, upload-time = "2026-12-21T08:01:45.618Z" },
 ]
 
 [[package]]
@@ -111,7 +112,7 @@ test = [
 
 [package.metadata.requires-dev]
 test = [
-    { name = "meta-package-manager", specifier = "==8.3.1" },
+    { name = "meta-package-manager", specifier = "==8.4" },
     { name = "pytest", specifier = ">=9" },
 ]
 
@@ -179,6 +180,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/19/75/241269d1da26b624c0d5e110e8149093c759b7a286138f4efd61a60e75fe/tomli_w-1.2.0.tar.gz", hash = "sha256:2dd14fac5a47c27be9cd4c976af5a12d87fb1f0b4512f81d69cce3b35ae25021", size = 7184, upload-time = "2025-01-15T12:07:24.262Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c7/18/c86eb8e0202e32dd3df50d43d7ff9854f8e0603945ff398974c1d91ac1ef/tomli_w-1.2.0-py3-none-any.whl", hash = "sha256:188306098d013b691fcadc011abd66727d3c414c571bb01b1a174ba8c983cf90", size = 6675, upload-time = "2025-01-15T12:07:22.074Z" },
+]
+
+[[package]]
+name = "tomlrt"
+version = "2.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions", marker = "python_full_version < '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5b/33/aa89d173c359810e50e6c302a157485b1986b037ada40812fb21e329d604/tomlrt-2.4.0.tar.gz", hash = "sha256:da10c7c094a6a78aaaa2c9fd8d75879074b1850edb1b559f825dcdf70ea4de5c", size = 339158, upload-time = "2026-12-23T01:45:56.21Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/bb/a1/d202978a825fe619784f2660157b60f71df8bf960a3f712ef873e6c1ce09/tomlrt-2.4.0-py3-none-any.whl", hash = "sha256:189de65c36759dfb5e0b46271edfb93a5dc1477637ad4604096904afe7305b87", size = 120741, upload-time = "2026-12-23T01:45:55.125Z" },
 ]
 
 [[package]]

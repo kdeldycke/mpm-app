@@ -281,7 +281,7 @@ struct MPMServiceCommandTests {
         func failure(_ stderr: String) -> MPMServiceError {
             .commandFailed(arguments: ["--no-brew", "outdated"], exitCode: 2, stderr: stderr)
         }
-        // What mpm `8.3.1` prints when its selectors drop each manager.
+        // What mpm `8.4.0` prints when its selectors drop each manager.
         #expect(failure("critical: No manager selected.").isNoManagerSelected)
         #expect(!failure("Error: No such option: --no-kiwi").isNoManagerSelected)
         #expect(!MPMServiceError.emptyOutput.isNoManagerSelected)

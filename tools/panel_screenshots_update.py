@@ -161,17 +161,17 @@ Try 'mpm --help' for help.
 Error: Invalid value for '-t' / '--timeout': 'soon' is not a valid integer range.
 """
 """What the stand-in `mpm` prints when it fails to list the managers or the outdated
-packages: the error of mpm `8.3.1` when the `[mpm]` table of its configuration
+packages: the error of mpm `8.4.0` when the `[mpm]` table of its configuration
 file holds `timeout = "soon"`."""
 
 UPGRADE_REPORT = ROOT / "tools" / "upgrade-sample.json"
 """What the stand-in `mpm` answers to the upgrade of the panel: the report of a
-real `mpm --npm upgrade typescript` from mpm `8.3.1`, with the version that
+real `mpm --npm upgrade typescript` from mpm `8.4.0`, with the version that
 `FIXTURE` offers in place of the newest one."""
 
 OUTCOMES_REPORT = ROOT / "tools" / "upgrade-outcomes-sample.json"
 """What the stand-in `mpm` answers to the upgrade of everything: a made-up report,
-with one package for each outcome of mpm `8.3.1` and one error of each manager.
+with one package for each outcome of mpm `8.4.0` and one error of each manager.
 
 An unanswered password leaves all the packages of a manager in the same outcome,
 so it takes a manager of its own.
@@ -202,7 +202,7 @@ UPGRADE_TRANSCRIPTS = {
     "dark": UPGRADE_TRANSCRIPT,
     "light": UPGRADE_TRANSCRIPT.replace("\x1b[97m", "\x1b[30m"),
 }
-"""The transcript in each palette that mpm `8.3.1` picks from `CLITHEME`.
+"""The transcript in each palette that mpm `8.4.0` picks from `CLITHEME`.
 
 The `light` palette draws the name of the operation in black, where the `dark`
 one draws it in bright white.
