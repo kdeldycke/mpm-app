@@ -316,6 +316,9 @@ struct PanelView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
+            // A lone line, like the one of the first check, centers on the
+            // buttons.
+            .frame(maxHeight: .infinity, alignment: .leading)
             Spacer()
             // The biggest action of the panel spells itself out, beside the
             // icon of the "Upgrade all" rows: see AGENTS.md. The gear and the
@@ -355,6 +358,7 @@ struct PanelView: View {
             .help("Quit mpm.app")
             .accessibilityLabel("Quit")
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func upgradeEverything() {
@@ -583,12 +587,14 @@ struct OutdatedList: View {
 
     /// The header of a section that does not fold. It takes no taps, but it
     /// takes the height of the rows, like the header of a section that folds.
+    /// Its badge also keeps the place it has beside a chevron: the icon column
+    /// holds controls only, and a search moves no badge.
     private func plainHeader(_ manager: ManagerOutdated) -> some View {
         headerLabel(manager, foldable: false)
             .foregroundStyle(.secondary)
             .modifier(RowHeight())
             .padding(.leading, Self.inset)
-            .padding(.trailing, trailingInset)
+            .padding(.trailing, trailingInset + PackageRowLabel.iconWidth + Self.headerSpacing)
     }
 
     private func headerLabel(_ manager: ManagerOutdated, foldable: Bool) -> some View {
@@ -1607,7 +1613,8 @@ struct ErrorTriangle: View {
 }
 
 /// The spinner that takes the place of an upgrade icon while that upgrade
-/// runs. The frame matches the icon, so the row keeps its height.
+/// runs. Its frame is no taller than a line of the table, so the row keeps its
+/// height.
 struct UpgradeSpinner: View {
     /// Whether the panel can stop the upgrade: the place then stays empty, for
     /// the spinner that `UpgradeStop` lays over it.
@@ -1617,7 +1624,7 @@ struct UpgradeSpinner: View {
         ProgressView()
             .controlSize(.small)
             .opacity(stops ? 0 : 1)
-            .frame(width: PackageRowLabel.iconWidth, height: PackageRowLabel.iconWidth)
+            .frame(width: PackageRowLabel.iconWidth, height: OutdatedList.monospacedLineHeight)
             .help("Upgrading…")
             .anchorPreference(key: UpgradeStopKey.self, value: .bounds) { stops ? $0 : nil }
     }
