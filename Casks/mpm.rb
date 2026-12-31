@@ -7,8 +7,8 @@
 # The `bump-cask` job of `.github/workflows/release-app.yaml` writes the
 # version and the checksum of each release, through `tools/bump_cask.py`.
 cask "mpm" do
-  version "0.4.0"
-  sha256 "2443699ec97ef57b6c95ad1b9e18cab97a7498ebf3ae73bdf82d8c417bfe4bef"
+  version "0.5.0"
+  sha256 "a1fb4b40f231836b015991a58aa13b16971ef64c380d790fcabc6f696259a7a8"
 
   url "https://github.com/kdeldycke/mpm-app/releases/download/v#{version}/mpm-#{version}.dmg"
   name "mpm"
