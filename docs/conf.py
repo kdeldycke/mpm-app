@@ -9,7 +9,6 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urljoin
 
-from extra_platforms import is_github_ci
 from sphinx.util import logging
 
 TYPE_CHECKING = False
@@ -70,6 +69,10 @@ myst_heading_slug_func = "docutils"
 # sphinx.fail-on-warning`, so this list is what still fails a local build run
 # without `--fail-on-warning`.
 click_extra_fail_on_warnings = ["myst.xref_missing"]
+
+# Keep what Sphinx leaves in the output tree that is not content off the site:
+# `wrangler deploy` uploads dot files too, like `.buildinfo`.
+click_extra_prune_build_artifacts = True
 
 # The mpm.app documentation opens at `/app/`, which leaves the root of the site to
 # the landing page.
@@ -258,36 +261,6 @@ def check_redirects(app: Sphinx, exception: Exception | None) -> None:
             logger.warning("The redirect of %s leads to no page: %s.", source, target)
 
 
-def prune_build_artifacts(app: Sphinx, exception: Exception | None) -> None:
-    """Delete what Sphinx leaves in the output tree that is not content.
-
-    `.buildinfo` records the configuration hash an incremental build compares
-    against, and `.buildinfo.bak` is the copy Sphinx keeps when that comparison
-    fails. The HTML builder writes `.buildinfo` from a finish task
-    unconditionally, and `wrangler deploy` uploads dot files, so the only
-    way to keep them out of the published tree is to remove them once written.
-
-    `_sources/` is created unconditionally too, before `html_copy_source` is
-    consulted, so switching that off empties the directory without removing it.
-    It is deleted here only while empty.
-
-    The markers go in a GitHub Actions build alone. That build starts from an
-    empty output directory, and its tree is the one that gets published. A
-    local incremental build needs `.buildinfo`: without it, Sphinx compares file
-    times only, so a changed html-only setting like `html_title` leaves every
-    page as it was.
-    """
-    if exception:
-        return
-    outdir = Path(app.outdir)
-    if is_github_ci():
-        for marker in (".buildinfo", ".buildinfo.bak"):
-            (outdir / marker).unlink(missing_ok=True)
-    sources = outdir / "_sources"
-    if sources.is_dir() and not any(sources.iterdir()):
-        sources.rmdir()
-
-
 def publish_update_feed(app: Sphinx, exception: Exception | None) -> None:
     """Copy the Sparkle update feed to `/app/appcast.xml`.
 
@@ -307,10 +280,8 @@ def publish_update_feed(app: Sphinx, exception: Exception | None) -> None:
 def setup(app: Sphinx) -> None:
     """Sphinx extension entry point.
 
-    Checks the redirects with :func:`check_redirects`, adds the update feed of
-    mpm.app with :func:`publish_update_feed`, and removes what the build leaves in
-    the output tree that is not content, with :func:`prune_build_artifacts`.
+    Checks the redirects with :func:`check_redirects`, and adds the update feed of
+    mpm.app with :func:`publish_update_feed`.
     """
     app.connect("build-finished", check_redirects)
     app.connect("build-finished", publish_update_feed)
-    app.connect("build-finished", prune_build_artifacts)

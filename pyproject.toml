@@ -33,11 +33,9 @@ test = [
   "pytest",
 ]
 docs = [
-  # click-extra 10.2 is the first release whose `click_extra.sphinx` signs the
-  # github.com requests of the linkcheck builder with `GITHUB_TOKEN`.
-  "click-extra[sphinx]>=10.2",
-  # docs/conf.py imports `is_github_ci` from it.
-  "extra-platforms",
+  # click-extra 10.6 added the `click_extra_prune_build_artifacts` setting of
+  # docs/conf.py, which keeps the build markers of Sphinx off the site.
+  "click-extra[sphinx]>=10.6",
   # furo 2025.12.19 is the first release that accepts Sphinx 9 (`sphinx<10`);
   # 2025.09.25 caps it below 9, which the lock cannot satisfy.
   "furo>=2025.12.19",
