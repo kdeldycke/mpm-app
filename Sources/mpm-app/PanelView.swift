@@ -264,7 +264,7 @@ struct PanelView: View {
         }
         if let failure = store.lastRefreshError {
             Divider()
-            failureBand("Refresh failed.", failure)
+            failureBand("The check failed.", failure)
         }
         if let failure = store.terminalError {
             Divider()
@@ -308,7 +308,10 @@ struct PanelView: View {
                         Text("Last check \(generatedAt, format: .relative(presentation: .named))")
                     }
                     if store.isRefreshing {
-                        Text("Checking now…")
+                        // The first check says so in the place of the list.
+                        if store.snapshot != nil {
+                            Text("Checking now…")
+                        }
                     } else if let nextCheck = store.nextCheck {
                         Text("Next check \(nextCheck, format: .relative(presentation: .named))")
                     }
@@ -316,8 +319,8 @@ struct PanelView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
-            // A lone line, like the one of the first check, centers on the
-            // buttons.
+            // A lone line, like the next check after a first one that failed,
+            // centers on the buttons.
             .frame(maxHeight: .infinity, alignment: .leading)
             Spacer()
             // The biggest action of the panel spells itself out, beside the
