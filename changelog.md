@@ -1,9 +1,6 @@
 # Changelog
 
-## [`0.5.0.dev0` (unreleased)](https://github.com/kdeldycke/mpm-app/compare/v0.4.0...main)
-
-> [!WARNING]
-> This version is **not released yet** and is under active development.
+## [`0.5.0` (2026-12-31)](https://github.com/kdeldycke/mpm-app/compare/v0.4.0...v0.5.0)
 
 - **Breaking:** Read the managers to accept and to block from the `managersAccepted` and `managersBlocked` defaults keys. The app converts `managerExceptions` at its first launch.
 - Add a *Notifications* pane to the Settings, with a switch for new outdated packages, failed checks, finished upgrades and updates of the app.
