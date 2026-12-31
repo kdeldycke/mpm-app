@@ -3,6 +3,8 @@ import Foundation
 public enum MPMServiceError: Error, LocalizedError {
     case emptyOutput
     case commandFailed(arguments: [String], exitCode: Int32, stderr: String)
+    /// The app stopped a call that ran for longer than its `timeout`, in seconds.
+    case timedOut(arguments: [String], timeout: TimeInterval, stderr: String)
 
     public var errorDescription: String? {
         switch self {
@@ -12,6 +14,8 @@ public enum MPMServiceError: Error, LocalizedError {
             let command = MPMService.displayCommand(arguments)
             let detail = stderr.isEmpty ? "" : "\n\(stderr.prefix(500))"
             return "\(command) failed with exit code \(exitCode).\(detail)"
+        case .timedOut(let arguments, let timeout, _):
+            return "\(MPMService.displayCommand(arguments)): \(MPMService.timeoutLine(timeout))"
         }
     }
 
@@ -280,6 +284,12 @@ public actor MPMService {
         "mpm exited with code \(exitCode)."
     }
 
+    /// Why the app stopped a call of mpm that ran for longer than `timeout`, in
+    /// seconds.
+    public nonisolated static func timeoutLine(_ timeout: TimeInterval) -> String {
+        "mpm did not end within \(Int(timeout / 60)) minutes."
+    }
+
     /// Extracts a dotted version number from `mpm --version` output,
     /// tolerating prefixes and suffixes (like `.dev0`), same spirit as
     /// bar_plugin.py.
@@ -308,14 +318,19 @@ public actor MPMService {
 
     /// Whether a parsed `mpm --version` answer is recent enough for
     /// `--shell-env`.
-    public nonisolated static func supportsShellEnv(version: String) -> Bool {
-        isVersion(version, atLeast: shellEnvMinimumVersion)
+    ///
+    /// A nil version, of an mpm that has not answered, counts as the one of the
+    /// bundled mpm, which accepts the option. Without it, an upgrade can miss a
+    /// manager with no word of it, where an older mpm rejects it with an error.
+    public nonisolated static func supportsShellEnv(version: String?) -> Bool {
+        version.map { isVersion($0, atLeast: shellEnvMinimumVersion) } ?? true
     }
 
     /// Whether a parsed `mpm --version` answer accepts the policy keywords of
-    /// `--cooldown`.
-    public nonisolated static func supportsCooldownKeywords(version: String) -> Bool {
-        isVersion(version, atLeast: cooldownKeywordsMinimumVersion)
+    /// `--cooldown`. A nil version counts as in `supportsShellEnv(version:)`:
+    /// without its keyword, an upgrade ignores the cooldown policy of the Settings.
+    public nonisolated static func supportsCooldownKeywords(version: String?) -> Bool {
+        version.map { isVersion($0, atLeast: cooldownKeywordsMinimumVersion) } ?? true
     }
 
     /// Compares numeric components only, missing ones read as zero.
@@ -468,14 +483,16 @@ public actor MPMService {
             environment: environment(),
             timeout: timeout
         )
-        // The exit code does not tell a cancelled call: an interrupted mpm can
-        // exit with code 0.
+        // The exit code does not tell a cancelled call, nor one that ran out of
+        // time: an interrupted mpm can exit with code 0.
         try Task.checkCancellation()
+        let stderr = result.stderrText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !result.timedOut else {
+            throw MPMServiceError.timedOut(arguments: arguments, timeout: timeout, stderr: stderr)
+        }
         guard result.exitCode == 0 else {
             throw MPMServiceError.commandFailed(
-                arguments: arguments,
-                exitCode: result.exitCode,
-                stderr: result.stderrText.trimmingCharacters(in: .whitespacesAndNewlines)
+                arguments: arguments, exitCode: result.exitCode, stderr: stderr
             )
         }
         return result

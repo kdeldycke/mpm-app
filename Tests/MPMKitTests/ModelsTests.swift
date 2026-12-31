@@ -349,8 +349,11 @@ struct MPMServiceCommandTests {
         ("8.0.0", true),
         ("8.3.1", true),
         ("10.0", true),
+        // An mpm that has not answered: an upgrade never drops the cooldown of the
+        // Settings with no word of it.
+        (nil, true),
     ])
-    func cooldownKeywordsNeedMPM8(version: String, accepted: Bool) {
+    func cooldownKeywordsNeedMPM8(version: String?, accepted: Bool) {
         #expect(MPMService.supportsCooldownKeywords(version: version) == accepted)
     }
 

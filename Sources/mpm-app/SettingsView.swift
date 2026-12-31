@@ -27,12 +27,12 @@ import SwiftUI
 /// menus of mpm, and mpm gives the focus back to the app once they close.
 ///
 /// Settings that the user closed open fresh: at their ideal size, in the
-/// middle of the screen under the pointer, on their first pane or the pane
-/// that the caller asks for, scrolled to the top, with the sidebar in view.
+/// middle of the screen of the panel, on their first pane or the pane that the
+/// caller asks for, scrolled to the top, with the sidebar in view.
 /// The window saves no frame for that, the app deletes the frames that its
 /// split view saves, and `SettingsSession` rebuilds the view. Settings still
-/// open on another screen move to the screen under the pointer, at the size
-/// they have, and switch to the pane that the caller asks for.
+/// open on another screen move to the screen of the panel, at the size they
+/// have, and switch to the pane that the caller asks for.
 @MainActor
 enum SettingsWindow {
     /// The identifier of the Settings window of SwiftUI, and the name under
@@ -47,14 +47,16 @@ enum SettingsWindow {
     /// notification.
     static let showPaneNotification = Notification.Name("run.mpm.app.showSettingsPane")
 
-    /// - Parameter pane: The pane to show, or nil for the first pane of fresh
-    ///   Settings and the current pane of Settings already open.
-    static func present(_ openSettings: OpenSettingsAction, pane: SettingsPane? = nil) {
+    /// - Parameters:
+    ///   - pane: The pane to show, or nil for the first pane of fresh Settings and
+    ///     the current pane of Settings already open.
+    ///   - screen: The screen of the panel that opens the Settings, or nil for the
+    ///     screen under the pointer, where a click in the app menu leaves it. A
+    ///     finger does not move the pointer.
+    static func present(_ openSettings: OpenSettingsAction, pane: SettingsPane? = nil, on screen: NSScreen? = nil) {
         let wasOpen = window?.isVisible == true
-        // A click in the panel or in the app menu opens the Settings, so the
-        // pointer is on the screen the user works on.
         let pointer = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
+        let screen = screen ?? NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
         if !wasOpen {
             // Before the new view builds its split view, which reads these
             // frames: a sidebar that they mark as hidden would stay hidden,
@@ -481,7 +483,8 @@ struct SettingsView: View {
     /// not find keeps its row after a click on *Default*, so another click can
     /// set its rule again.
     @State private var ruled: Set<String> = []
-    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    /// Whether macOS opens the app at login: see `launchAtLogin`.
+    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
     @State private var selection: SettingsPane?
     /// The columns of the split view: the sidebar and a pane, always.
     @State private var columns = NavigationSplitViewVisibility.all
@@ -552,18 +555,22 @@ struct SettingsView: View {
         // points more.
         .frame(minWidth: 700, idealWidth: Self.idealSize.width, minHeight: 420, idealHeight: Self.idealSize.height)
         .task {
+            await store.loadVersion()
+        }
+        .task {
             await store.loadConfiguration()
         }
         .task {
             ruled = rules.ruled
             await store.loadManagersInventory()
         }
-        // System Settings can turn the notifications of the app on or off
-        // while the Settings stay open.
+        // System Settings can turn the notifications and the login item of the
+        // app on or off while the Settings stay open.
         .task {
             await store.notifier.refreshAuthorization()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            opensAtLogin = SMAppService.mainApp.status == .enabled
             Task {
                 await store.notifier.refreshAuthorization()
             }
@@ -580,6 +587,25 @@ struct SettingsView: View {
             },
             set: { hours in
                 refreshIntervalHours = hours
+            }
+        )
+    }
+
+    /// The login item of the app. A click registers it or removes it, then the
+    /// switch shows what macOS answers: the registration of an unbundled
+    /// `swift run` build fails.
+    private var launchAtLogin: Binding<Bool> {
+        Binding(
+            get: {
+                opensAtLogin
+            },
+            set: { enabled in
+                if enabled {
+                    try? SMAppService.mainApp.register()
+                } else {
+                    try? SMAppService.mainApp.unregister()
+                }
+                opensAtLogin = SMAppService.mainApp.status == .enabled
             }
         )
     }
@@ -619,10 +645,7 @@ struct SettingsView: View {
                 }
             }
             Section("System") {
-                Toggle("Launch at login", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) {
-                        applyLaunchAtLogin()
-                    }
+                Toggle("Launch at login", isOn: launchAtLogin)
             }
         case .upgrades:
             upgradesSection
@@ -1138,21 +1161,5 @@ struct SettingsView: View {
     /// manager's own homepage.
     private static func managerPage(_ managerID: String) -> URL {
         URL(string: "\(mpmDocumentation)/managers/\(managerID)/") ?? URL(fileURLWithPath: "/")
-    }
-
-    // MARK: Launch at login.
-
-    private func applyLaunchAtLogin() {
-        do {
-            if launchAtLogin {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-        } catch {
-            // Registration fails for unbundled `swift run` builds; reflect
-            // the real state instead of lying.
-            launchAtLogin = SMAppService.mainApp.status == .enabled
-        }
     }
 }

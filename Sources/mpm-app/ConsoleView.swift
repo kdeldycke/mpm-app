@@ -35,7 +35,8 @@ struct ConsoleView: View {
     /// with no mark, like the line of progress, starts there too.
     static let textInset = markWidth + markSpacing
 
-    @State private var showsLog = false
+    /// Whether the user opened or closed the log. Nil leaves it to `logExpanded`.
+    @State private var showsLog: Bool?
     @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets: Bool?
 
     var body: some View {
@@ -82,6 +83,12 @@ struct ConsoleView: View {
         }
         .padding(OutdatedList.margin)
         .background(Self.background)
+        // A log closed during the upgrade still opens by itself at its end.
+        .onChange(of: job.isRunning) {
+            if showsLog == false {
+                showsLog = nil
+            }
+        }
     }
 
     /// Like a terminal: black in a dark panel, where a shade blends into the
@@ -137,7 +144,7 @@ struct ConsoleView: View {
     /// Open on demand, or by itself once the job ended with an output but no
     /// report to show.
     private var logExpanded: Bool {
-        showsLog || (!job.isRunning && job.report == nil && !job.lines.isEmpty)
+        showsLog ?? (!job.isRunning && job.report == nil && !job.lines.isEmpty)
     }
 
     private func toggleLog() {

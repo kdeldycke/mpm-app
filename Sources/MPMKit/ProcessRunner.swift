@@ -1,10 +1,14 @@
 import Foundation
+import os
 
 /// Outcome of a completed subprocess.
 public struct ProcessResult: Sendable {
     public let exitCode: Int32
     public let stdout: Data
     public let stderr: Data
+    /// Whether the process outlived its `timeout`, which then stopped it. Its exit
+    /// code does not tell: an interrupted mpm can exit with code 0.
+    public let timedOut: Bool
 
     public var stdoutText: String {
         String(decoding: stdout, as: UTF8.self)
@@ -51,16 +55,21 @@ public enum ProcessRunnerError: Error, LocalizedError {
 /// exit while the reader of its pipe still holds that line: a result made at
 /// the exit then misses the line.
 public enum ProcessRunner {
+    /// How long a process gets to end after the interrupt of its timeout. The
+    /// launcher in the mpm binary gives mpm 5 seconds.
+    public static let interruptGrace: TimeInterval = 10
+
     /// Runs to completion and returns the captured output.
     ///
-    /// `timeout` terminates (SIGTERM) the process when exceeded; the result
-    /// then carries the corresponding non-zero exit code. Cancelling the calling
-    /// task interrupts the process: see `interrupt(_:)`.
+    /// Cancelling the calling task interrupts the process, and so does its
+    /// `timeout`: see `interrupt(_:)`. A process still running `grace` seconds
+    /// after the interrupt of its timeout is terminated.
     public static func run(
         executable: URL,
         arguments: [String],
         environment: [String: String]? = nil,
-        timeout: TimeInterval? = nil
+        timeout: TimeInterval? = nil,
+        grace: TimeInterval = interruptGrace
     ) async throws -> ProcessResult {
         let process = Process()
         process.executableURL = executable
@@ -78,6 +87,7 @@ public enum ProcessRunner {
         let drained = DispatchGroup()
         drain(outPipe, leaving: drained) { collector.append($0, isStderr: false) }
         drain(errPipe, leaving: drained) { collector.append($0, isStderr: true) }
+        let timedOut = OSAllocatedUnfairLock(initialState: false)
 
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ProcessResult, Error>) in
@@ -88,7 +98,8 @@ public enum ProcessRunner {
                             returning: ProcessResult(
                                 exitCode: exitCode,
                                 stdout: collector.stdoutData,
-                                stderr: collector.stderrData
+                                stderr: collector.stderrData,
+                                timedOut: timedOut.withLock { $0 }
                             )
                         )
                     }
@@ -107,8 +118,15 @@ public enum ProcessRunner {
                 }
                 if let timeout {
                     DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
-                        if process.isRunning {
-                            process.terminate()
+                        guard process.isRunning else {
+                            return
+                        }
+                        timedOut.withLock { $0 = true }
+                        interrupt(process)
+                        DispatchQueue.global().asyncAfter(deadline: .now() + grace) {
+                            if process.isRunning {
+                                process.terminate()
+                            }
                         }
                     }
                 }

@@ -19,6 +19,7 @@ final class AppStore {
     /// Why mpm did not answer the last request for that list.
     private(set) var managersInventoryError: CommandFailure?
     private(set) var activeJob: UpgradeJob?
+    /// The version of mpm, once it answered: see `loadVersion()`.
     private(set) var mpmVersion: String?
     /// The configuration file mpm reads, once probed.
     private(set) var mpmConfiguration: MPMConfiguration?
@@ -70,6 +71,18 @@ final class AppStore {
             return
         }
         mpmConfiguration = try? await service.configuration()
+    }
+
+    /// Asks mpm for its version, until it answers once: at launch, then each time
+    /// the Settings open.
+    func loadVersion() async {
+        guard let service, mpmVersion == nil else {
+            return
+        }
+        // A call that fails leaves the answer of another one that ran beside it.
+        if let version = try? await service.version() {
+            mpmVersion = version
+        }
     }
 
     // MARK: Refresh.
@@ -256,7 +269,7 @@ final class AppStore {
     /// `--cooldown` with the policy of the Settings, when the binary accepts
     /// its keywords.
     private func cooldownFlags() -> [String] {
-        guard mpmVersion.map(MPMService.supportsCooldownKeywords(version:)) == true else {
+        guard MPMService.supportsCooldownKeywords(version: mpmVersion) else {
             return []
         }
         let stored = settings.string(forKey: PrefKey.cooldownPolicy) ?? ""
@@ -309,7 +322,7 @@ final class AppStore {
         }
         // A terminal shows the colors that the panel's console drops.
         let visible = arguments.filter { $0 != "--no-color" }
-        let shellEnv = mpmVersion.map(MPMService.supportsShellEnv(version:)) == true ? ["--shell-env"] : []
+        let shellEnv = MPMService.supportsShellEnv(version: mpmVersion) ? ["--shell-env"] : []
         let command = ([binaryPath] + shellEnv + visible).map(Self.shellQuoted).joined(separator: " ")
         let id = UUID().uuidString
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent("mpm-upgrade-\(id).running")
@@ -585,15 +598,6 @@ final class AppStore {
             }
         }
         observerTokens.append(token)
-    }
-
-    // MARK: mpm probing.
-
-    private func loadVersion() async {
-        guard let service else {
-            return
-        }
-        mpmVersion = try? await service.version()
     }
 
     // MARK: Snapshot persistence.

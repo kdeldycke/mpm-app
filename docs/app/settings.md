@@ -274,7 +274,7 @@ Measure its energy use, as it moves all day, where the spinner stops with the up
 
 ### System
 
-*Launch at login* starts the app when you log in. It is on by default: the app turns it on at its first launch from the Applications folder.
+*Launch at login* starts the app when you log in. It is on by default: the app turns it on at its first launch from the Applications folder. It follows a change in the *Login Items* of System Settings.
 
 ## Upgrades
 

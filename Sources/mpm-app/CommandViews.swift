@@ -18,8 +18,8 @@ struct CommandLineView: View {
     /// Height of the touch area of the button: see `TouchTarget.height`.
     var touchHeight = TouchTarget.side
 
-    /// Shows a check mark on the button for a moment after a copy.
-    @State private var copied = false
+    /// The copies of the last moment: see `Pasteboard.copy(_:counting:)`.
+    @State private var copies = 0
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: ConsoleView.markSpacing) {
@@ -35,14 +35,14 @@ struct CommandLineView: View {
                     Button("Copy Command", action: copy)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-            CopyButton(name: "Copy the command", copied: copied, touchHeight: touchHeight, copy: copy)
+            CopyButton(name: "Copy the command", copied: copies > 0, touchHeight: touchHeight, copy: copy)
         }
         .font(.caption.monospaced())
         .padding(.trailing, iconInset)
     }
 
     private func copy() {
-        Pasteboard.copy(command, showing: $copied)
+        Pasteboard.copy(command, counting: $copies)
     }
 }
 
@@ -62,8 +62,8 @@ struct CommandLogView: View {
     /// Makes the text that the button copies, at the click: a log can be long.
     let transcript: () -> String
 
-    /// Shows a check mark on the button for a moment after a copy.
-    @State private var copied = false
+    /// The copies of the last moment: see `Pasteboard.copy(_:counting:)`.
+    @State private var copies = 0
     /// The width of the log, and the size of its text. A scroll bar of the
     /// legacy style takes the difference of the widths.
     @State private var width: CGFloat = 0
@@ -111,13 +111,15 @@ struct CommandLogView: View {
                 self.width = width
             }
             .overlay(alignment: .topTrailing) {
-                CopyButton(name: "Copy the log", copied: copied, floats: true, copy: copy)
+                CopyButton(name: "Copy the log", copied: copies > 0, floats: true, copy: copy)
                     .disabled(lines.isEmpty)
                     .padding(.top, Self.buttonGap + (CopyButton.plateSide - CopyButton.height) / 2)
                     .padding(.trailing, buttonInset)
             }
-            .onChange(of: lines.count) {
-                if let lastID = lines.last?.id {
+            // Not the number of lines, which stays at `UpgradeJob.maxLines` in a
+            // long upgrade.
+            .onChange(of: lines.last?.id) { _, lastID in
+                if let lastID {
                     proxy.scrollTo(lastID, anchor: .bottom)
                 }
             }
@@ -126,7 +128,7 @@ struct CommandLogView: View {
     }
 
     private func copy() {
-        Pasteboard.copy(transcript(), showing: $copied)
+        Pasteboard.copy(transcript(), counting: $copies)
     }
 
     /// The space between the plate of the button and the top of the log.
@@ -206,6 +208,7 @@ struct CommandFailureView: View {
 struct CopyButton: View {
     /// What a click does, for the tooltip and for VoiceOver.
     let name: String
+    /// Whether the check mark of a copy takes the place of the icon.
     let copied: Bool
     /// Whether the button lies over a text that scrolls: a plate then sets it
     /// apart.

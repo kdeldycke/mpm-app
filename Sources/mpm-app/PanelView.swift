@@ -139,8 +139,9 @@ struct PanelView: View {
                 appIcon
                 SearchField(text: $query, prompt: "Search")
                     // Nothing to search before the first check, or once every
-                    // package is up to date.
-                    .disabled((store.snapshot?.totalOutdated ?? 0) == 0)
+                    // package is up to date. A search typed before then stays
+                    // open to a change, since it hides the errors.
+                    .disabled(query.isEmpty && (store.snapshot?.totalOutdated ?? 0) == 0)
             }
             if store.isRefreshing {
                 StopSpinner(name: "Stop the check", stop: store.cancelRefresh)
@@ -402,7 +403,7 @@ struct PanelView: View {
     }
 
     private func presentSettings(on pane: SettingsPane?) {
-        SettingsWindow.present(openSettings, pane: pane)
+        SettingsWindow.present(openSettings, pane: pane, on: PanelWindowAnchor.window?.screen)
         // Like a menu after a pick, the panel closes, so it never covers the
         // Settings. By itself, its window leaves the screen only once it is no
         // longer the key window.
@@ -1530,6 +1531,8 @@ struct PackageRowLabel: View {
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .frame(width: Self.iconWidth)
+                    // VoiceOver reads the versions, then what a click does.
+                    .accessibilityLabel("Upgrade")
             }
         }
     }
@@ -1537,12 +1540,13 @@ struct PackageRowLabel: View {
 
 /// The icon of an upgrade of many packages, as wide as the circle of a package
 /// row: at the same font size, SF Symbols draws the square a tenth narrower
-/// than the circle.
+/// than the circle. VoiceOver skips it: the text beside it says the same.
 struct UpgradeAllIcon: View {
     var body: some View {
         Image(systemName: "arrow.up.square.fill")
             .font(.system(size: 14.4))
             .frame(width: PackageRowLabel.iconWidth)
+            .accessibilityHidden(true)
     }
 }
 
@@ -1814,15 +1818,16 @@ enum Pasteboard {
         pasteboard.setString(text, forType: .string)
     }
 
-    /// Copies `text`, and turns on `copied` for a moment, for the sign of the
-    /// copy.
+    /// Copies `text`, and adds one to `copies` for a moment. A view shows the sign
+    /// of a copy while `copies` is not zero, so the sign of a second copy also
+    /// lasts that moment.
     @MainActor
-    static func copy(_ text: String, showing copied: Binding<Bool>) {
+    static func copy(_ text: String, counting copies: Binding<Int>) {
         copy(text)
-        copied.wrappedValue = true
+        copies.wrappedValue += 1
         Task {
             try? await Task.sleep(for: .seconds(1.5))
-            copied.wrappedValue = false
+            copies.wrappedValue -= 1
         }
     }
 }
