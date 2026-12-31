@@ -7,6 +7,9 @@
 
 ## [`0.5.0` (2026-12-31)](https://github.com/kdeldycke/mpm-app/compare/v0.4.0...v0.5.0)
 
+> [!NOTE]
+> `0.5.0` is available on [🐙 GitHub](https://github.com/kdeldycke/mpm-app/releases/tag/v0.5.0).
+
 - **Breaking:** Read the managers to accept and to block from the `managersAccepted` and `managersBlocked` defaults keys. The app converts `managerExceptions` at its first launch.
 - Add a *Notifications* pane to the Settings, with a switch for new outdated packages, failed checks, finished upgrades and updates of the app.
 - Set each manager of the Settings to *Default*, *Accept* or *Block* in one click, and all of them back to *Default* with *Revert to Default*.
