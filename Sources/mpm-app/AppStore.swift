@@ -36,8 +36,8 @@ final class AppStore {
     @ObservationIgnored private var consumeTask: Task<Void, Never>?
     /// The check that runs, which `cancelRefresh()` stops.
     @ObservationIgnored private var refreshTask: Task<OutdatedSnapshot, Error>?
-    /// The upgrades running in Terminal, by the marker file that their script
-    /// deletes when mpm exits.
+    /// The upgrades that run in a terminal, by the marker file that their
+    /// script deletes when mpm exits.
     private(set) var terminalJobs: [URL: UpgradeTarget] = [:]
     @ObservationIgnored private var terminalPoll: Timer?
     /// Opens the script of an upgrade in the terminal app, and tells whether it
@@ -82,48 +82,45 @@ final class AppStore {
     /// Checks for outdated packages, unless a check runs: that check answers
     /// the request.
     func refresh() async {
-        guard service != nil, checks.request() else {
+        guard let service, checks.request() else {
             return
         }
-        await runChecks(syncFirst: true)
+        await runChecks(with: service, syncFirst: true)
     }
 
     /// Checks again once an upgrade ended, without the redundant sync. A check
     /// that runs started before the end of the upgrade, so another check
     /// follows it: see `CheckQueue`.
     private func refreshAfterUpgrade() async {
-        guard service != nil, checks.requestAfterUpgrade() else {
+        guard let service, checks.requestAfterUpgrade() else {
             return
         }
-        await runChecks(syncFirst: false)
+        await runChecks(with: service, syncFirst: false)
     }
 
     /// Runs the check that `checks` started, then the check that waits for its
     /// end, if any.
-    private func runChecks(syncFirst: Bool) async {
+    private func runChecks(with service: MPMService, syncFirst: Bool) async {
         var syncFirst = syncFirst
         repeat {
-            await runCheck(syncFirst: syncFirst)
+            await runCheck(with: service, syncFirst: syncFirst)
             // The check that waits follows an upgrade: the sync is redundant.
             syncFirst = false
         } while checks.finish()
     }
 
-    private func runCheck(syncFirst: Bool) async {
-        guard let service else {
-            return
-        }
+    private func runCheck(with service: MPMService, syncFirst: Bool) async {
         lastAttempt = Date()
         terminalError = nil
+        let previousError = lastRefreshError
         let selection = managerRules().selection
         guard !selection.coversNothing else {
-            lastRefreshError = CommandFailure(reason: Self.noManagerMessage)
+            report(CommandFailure(reason: Self.noManagerMessage), after: previousError)
             scheduleNextCheck()
             return
         }
         // A failed check keeps the snapshot of the last check that worked.
         let previous = snapshot
-        let previousError = lastRefreshError
         lastRefreshError = nil
         let task = Task {
             try await service.outdated(selection: selection, syncFirst: syncFirst)
@@ -139,14 +136,19 @@ final class AppStore {
             // A stopped check changes nothing: the panel keeps what it showed.
             lastRefreshError = previousError
         } catch {
-            let failure = Self.failure(error)
-            lastRefreshError = failure
-            if failure != previousError {
-                notifier.post(.failedCheck, NotificationText.failedCheck(failure))
-            }
+            report(Self.failure(error), after: previousError)
         }
         refreshTask = nil
         scheduleNextCheck()
+    }
+
+    /// Shows why a check failed, and notifies it when the check before it did
+    /// not fail with the same error.
+    private func report(_ failure: CommandFailure, after previousError: CommandFailure?) {
+        lastRefreshError = failure
+        if failure != previousError {
+            notifier.post(.failedCheck, NotificationText.failedCheck(failure))
+        }
     }
 
     /// Stops the check that runs. The next check comes one period after the
@@ -218,8 +220,13 @@ final class AppStore {
         )
     }
 
-    /// Whether the upgrade of this target runs right now, in the panel or in
-    /// Terminal.
+    /// Whether an upgrade runs in the panel, which runs one at a time.
+    var isJobRunning: Bool {
+        activeJob?.isRunning == true
+    }
+
+    /// Whether the upgrade of this target runs right now, in the panel or in a
+    /// terminal.
     func isUpgrading(_ target: UpgradeTarget) -> Bool {
         canStop(target) || terminalJobs.values.contains(target)
     }
@@ -227,12 +234,12 @@ final class AppStore {
     /// Whether `cancelActiveJob()` stops the upgrade of this target: it then
     /// runs in the panel. The app cannot stop an upgrade in a terminal.
     func canStop(_ target: UpgradeTarget) -> Bool {
-        activeJob?.isRunning == true && activeJob?.target == target
+        isJobRunning && activeJob?.target == target
     }
 
-    /// Whether any upgrade runs right now, in the panel or in Terminal.
+    /// Whether any upgrade runs right now, in the panel or in a terminal.
     var isUpgradingAnything: Bool {
-        activeJob?.isRunning == true || !terminalJobs.isEmpty
+        isJobRunning || !terminalJobs.isEmpty
     }
 
     /// The command line of an upgrade, as the panel shows it.
@@ -256,8 +263,8 @@ final class AppStore {
         return (CooldownPolicy(rawValue: stored) ?? .appDefault).flags
     }
 
-    /// Whether an upgrade runs in a Terminal window rather than in the console
-    /// of the panel. The Settings choose the default, and holding Option while
+    /// Whether an upgrade runs in a terminal rather than in the console of the
+    /// panel. The Settings choose the default, and holding Option while
     /// clicking picks the other one, like the alternate items of the SwiftBar
     /// plugin.
     var upgradesInTerminal: Bool {
@@ -274,16 +281,16 @@ final class AppStore {
         }
     }
 
-    /// The bug report form of mpm, which the Terminal window of an upgrade
-    /// points to, in gray, once mpm exits. mpm prints its own pre-filled link
-    /// only for a problem it detects, like a version it cannot read.
+    /// The bug report form of mpm, which the terminal of an upgrade points to,
+    /// in gray, once mpm exits. mpm prints its own pre-filled link only for a
+    /// problem it detects, like a version it cannot read.
     private static let bugReportURL =
         "https://github.com/kdeldycke/meta-package-manager/issues/new?template=bug-report.yml"
 
-    /// Runs an upgrade in a new Terminal window, through a `.command` file
-    /// that Terminal opens. No Automation permission is needed, unlike a
-    /// script that drives Terminal. The file deletes itself and its folder
-    /// when it starts.
+    /// Runs an upgrade in a new window of a terminal, through a `.command`
+    /// file that the terminal opens. No Automation permission is needed, unlike
+    /// a script that drives Terminal.app. The file deletes itself and its
+    /// folder when it starts.
     ///
     /// A marker file stands for the running upgrade: the app creates it, and
     /// the script deletes it once mpm exits, or when its window closes. The
@@ -293,7 +300,7 @@ final class AppStore {
     /// mpm draws its output in the `dark` palette of click-extra unless told
     /// otherwise, and some of its colors are lost on a light window. The
     /// script asks for the `auto` palette, which follows `CLITHEME`: the
-    /// appearance of the Mac, that the Basic profile of Terminal follows too.
+    /// appearance of the Mac, that the Basic profile of Terminal.app follows too.
     /// A value that the user exports wins, and so does a theme in the
     /// configuration of mpm.
     private func openInTerminal(arguments: [String], target: UpgradeTarget) {
@@ -308,14 +315,14 @@ final class AppStore {
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent("mpm-upgrade-\(id).running")
         let removeMarker = "rm -f -- \(Self.shellQuoted(marker.path))"
         let appearance = NSApp.effectiveAppearance.isDark ? "dark" : "light"
-        // Terminal prints its login banner, a prompt and the path of the script
-        // before the script runs: `clear` starts the window on the command of
-        // the upgrade. The script waits for a key before it ends: a Terminal
-        // profile set to close the window when the shell exits cleanly would
-        // otherwise take the output away as soon as mpm succeeds. After the
-        // key, the script exits with status 0 whatever mpm returned, which
-        // the exit line shows: such a profile then also closes the window of
-        // a failed upgrade, as the last line says.
+        // Terminal.app prints its login banner, a prompt and the path of the
+        // script before the script runs: `clear` starts the window on the
+        // command of the upgrade. The script waits for a key before it ends: a
+        // profile of Terminal.app set to close the window when the shell exits
+        // cleanly would otherwise take the output away as soon as mpm
+        // succeeds. After the key, the script exits with status 0 whatever mpm
+        // returned, which the exit line shows: such a profile then also closes
+        // the window of a failed upgrade, as the last line says.
         let script = """
             #!/bin/zsh
             rm -f -- "$0"
@@ -344,8 +351,8 @@ final class AppStore {
             exit 0
 
             """
-        // Terminal shows the name of the script in its title: a folder of its
-        // own keeps that name the same for each upgrade.
+        // Terminal.app shows the name of the script in its title: a folder of
+        // its own keeps that name the same for each upgrade.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mpm-upgrade-\(id)")
         let url = folder.appendingPathComponent("mpm-upgrade.command")
         do {
@@ -383,8 +390,8 @@ final class AppStore {
         terminalPoll = timer
     }
 
-    /// Forgets the Terminal upgrades whose marker is gone, then checks again
-    /// for outdated packages, without the redundant sync.
+    /// Forgets the upgrades in a terminal whose marker is gone, then checks
+    /// again for outdated packages, without the redundant sync.
     private func pollTerminalJobs() {
         let finished = terminalJobs.keys.filter { !FileManager.default.fileExists(atPath: $0.path) }
         guard !finished.isEmpty else {
@@ -408,6 +415,8 @@ final class AppStore {
         "'" + word.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
+    /// Stops the console of the upgrade that runs in the panel, while mpm
+    /// completes it: see `MPMService.upgradeStream(arguments:)`.
     func cancelActiveJob() {
         consumeTask?.cancel()
     }
@@ -419,7 +428,7 @@ final class AppStore {
     }
 
     private func startJob(title: String, arguments: [String], target: UpgradeTarget) {
-        guard let service, activeJob?.isRunning != true else {
+        guard let service, !isJobRunning else {
             return
         }
         let job = UpgradeJob(title: title, command: MPMService.displayCommand(arguments), target: target)

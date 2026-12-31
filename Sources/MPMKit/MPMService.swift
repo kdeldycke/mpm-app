@@ -331,13 +331,16 @@ public actor MPMService {
     }
 
     /// `--shell-env` when the vendored binary accepts it, nothing otherwise.
-    /// Probed once per service, through the version call.
+    /// Probed through the version call, and kept once that call answers: the
+    /// stop of a check can stop it too.
     private func shellEnvFlags() async -> [String] {
         if let cachedShellEnvFlags {
             return cachedShellEnvFlags
         }
-        let version = try? await version()
-        let flags = version.map { Self.supportsShellEnv(version: $0) ? ["--shell-env"] : [] } ?? []
+        guard let version = try? await version() else {
+            return []
+        }
+        let flags = Self.supportsShellEnv(version: version) ? ["--shell-env"] : []
         cachedShellEnvFlags = flags
         return flags
     }
@@ -378,7 +381,7 @@ public actor MPMService {
 
     /// The plugin's refresh sequence: best-effort `sync`, then `outdated`.
     ///
-    /// Cancelling the calling task terminates the running mpm, and the call
+    /// Cancelling the calling task interrupts the running mpm, and the call
     /// throws `CancellationError`.
     public func outdated(selection: ManagerSelection = .all, syncFirst: Bool = true) async throws -> OutdatedSnapshot {
         let selectors = selection.flags
@@ -388,21 +391,14 @@ public actor MPMService {
                 ["--no-color"] + shellEnvFlags() + ["--verbosity", "ERROR"] + selectors + ["sync"],
                 timeout: Self.readTimeout
             )
-            // The sync swallows the failure of a terminated mpm too.
+            // `try?` also drops the cancellation, which stops the whole check.
             try Task.checkCancellation()
         }
-        let result: ProcessResult
-        do {
-            result = try await run(
-                ["--no-color"] + shellEnvFlags() + ["--verbosity", "ERROR", "--table-format", "json"] + selectors
-                    + ["outdated"],
-                timeout: Self.readTimeout
-            )
-        } catch {
-            // The termination of a cancelled task fails the command.
-            try Task.checkCancellation()
-            throw error
-        }
+        let result = try await run(
+            ["--no-color"] + shellEnvFlags() + ["--verbosity", "ERROR", "--table-format", "json"] + selectors
+                + ["outdated"],
+            timeout: Self.readTimeout
+        )
         guard !result.stdout.isEmpty else {
             throw MPMServiceError.emptyOutput
         }
@@ -412,8 +408,9 @@ public actor MPMService {
     // MARK: Mutating operations.
 
     /// Streams one upgrade invocation, serialized behind every previously
-    /// enqueued mutating command. Cancelling the consuming task terminates
-    /// the underlying process.
+    /// enqueued mutating command. Cancelling the consuming task ends the
+    /// stream at once, but not mpm: mpm completes the upgrade, and the next
+    /// command waits for its end.
     public nonisolated func upgradeStream(arguments: [String]) -> AsyncThrowingStream<OutputLine, Error> {
         AsyncThrowingStream<OutputLine, Error> { continuation in
             let task = Task {
@@ -471,6 +468,9 @@ public actor MPMService {
             environment: environment(),
             timeout: timeout
         )
+        // The exit code does not tell a cancelled call: an interrupted mpm can
+        // exit with code 0.
+        try Task.checkCancellation()
         guard result.exitCode == 0 else {
             throw MPMServiceError.commandFailed(
                 arguments: arguments,

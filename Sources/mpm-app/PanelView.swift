@@ -1,7 +1,7 @@
 import AppKit
 import MPMKit
+import OSLog
 import SwiftUI
-import os
 
 /// The menubar panel: manager sections of outdated packages, upgrade actions,
 /// inline console, and footer status.
@@ -191,13 +191,10 @@ struct PanelView: View {
     private func appUpdateRow(_ update: PendingUpdate) -> some View {
         let package = updatePackage(update)
         let versions = VersionPair(package)
-        let line =
-            columns.map { versions.alignedLine(name: package.displayName, columns: $0) }
-            ?? versions.line(name: package.displayName)
         return Button {
             updater?.checkForUpdates()
         } label: {
-            PackageRowLabel(line: line)
+            PackageRowLabel(line: versions.row(name: package.displayName, columns: columns))
                 // A scroll bar that takes room beside the rows of the list
                 // moves their icons left: this icon follows them.
                 .padding(.trailing, scrollBarWidth)
@@ -416,17 +413,13 @@ struct PanelView: View {
         NSApp.terminate(nil)
     }
 
-    private var jobRunning: Bool {
-        store.activeJob?.isRunning == true
-    }
-
     /// Whether *Upgrade everything* and its shortcut menu wait: an upgrade
-    /// runs in the panel, an upgrade of everything runs in Terminal, no
+    /// runs in the panel, an upgrade of everything runs in a terminal, no
     /// package is outdated, or the Settings block every manager. Unlike the
     /// rows of the packages, the button has no guard of its own: a click
     /// would start a second upgrade.
     private var upgradeEverythingBlocked: Bool {
-        jobRunning || store.isUpgrading(.everything) || (store.snapshot?.totalOutdated ?? 0) == 0
+        store.isJobRunning || store.isUpgrading(.everything) || (store.snapshot?.totalOutdated ?? 0) == 0
             || store.upgradeEverythingCommandLine == nil
     }
 
@@ -436,7 +429,7 @@ struct PanelView: View {
         guard let command = store.upgradeEverythingCommandLine else {
             return AppStore.noManagerMessage
         }
-        return ShellPrompt.line(command) + "\n" + OptionClickHint.line(upgradeInTerminal: upgradeInTerminal)
+        return UpgradeTooltip.text(command, upgradeInTerminal: upgradeInTerminal)
     }
 }
 
@@ -639,9 +632,6 @@ struct OutdatedList: View {
         _ package: OutdatedPackage, manager: ManagerOutdated, columns: ColumnWidths?
     ) -> some View {
         let versions = VersionPair(package)
-        let line =
-            columns.map { versions.alignedLine(name: package.displayName, columns: $0) }
-            ?? versions.line(name: package.displayName)
         let command = store.commandLine(
             MPMService.upgradeOneArguments(managerID: manager.id, packageID: package.id)
         )
@@ -656,27 +646,30 @@ struct OutdatedList: View {
             }
             store.upgradePackage(package, manager: manager)
         } label: {
-            PackageRowLabel(line: line, upgrading: upgrading, stops: store.canStop(target))
+            PackageRowLabel(
+                line: versions.row(name: package.displayName, columns: columns),
+                upgrading: upgrading,
+                stops: store.canStop(target)
+            )
         }
         .buttonStyle(MenuRowButtonStyle())
-        .disabled(store.activeJob?.isRunning == true && !upgrading)
+        .disabled(store.isJobRunning && !upgrading)
         // The full versions when the cut removed some, the command a click
         // runs behind the prompt, and where an Option-click runs it instead.
-        .help([versions.tooltip, ShellPrompt.line(command), optionClickHint].compactMap { $0 }.joined(separator: "\n"))
+        .help(
+            [versions.tooltip, UpgradeTooltip.text(command, upgradeInTerminal: upgradeInTerminal)]
+                .compactMap { $0 }.joined(separator: "\n")
+        )
         .modifier(UpgradeStop())
         .contextMenu {
             UpgradeMenu(
                 command: command,
                 versions: versions.tooltip,
-                blocked: store.activeJob?.isRunning == true || upgrading
+                blocked: store.isJobRunning || upgrading
             ) { inTerminal in
                 store.upgradePackage(package, manager: manager, inTerminal: inTerminal)
             }
         }
-    }
-
-    private var optionClickHint: String {
-        OptionClickHint.line(upgradeInTerminal: upgradeInTerminal)
     }
 
     private func upgradeAllRow(_ manager: ManagerOutdated) -> some View {
@@ -705,11 +698,11 @@ struct OutdatedList: View {
         }
         .buttonStyle(MenuRowButtonStyle())
         .font(.body)
-        .disabled(store.activeJob?.isRunning == true && !upgrading)
-        .help(ShellPrompt.line(command) + "\n" + optionClickHint)
+        .disabled(store.isJobRunning && !upgrading)
+        .help(UpgradeTooltip.text(command, upgradeInTerminal: upgradeInTerminal))
         .modifier(UpgradeStop())
         .contextMenu {
-            UpgradeMenu(command: command, blocked: store.activeJob?.isRunning == true || upgrading) { inTerminal in
+            UpgradeMenu(command: command, blocked: store.isJobRunning || upgrading) { inTerminal in
                 store.upgradeAll(manager: manager, inTerminal: inTerminal)
             }
         }
@@ -783,9 +776,18 @@ struct VersionPair {
         tooltip = old == fullOld && new == fullNew ? nil : "\(fullOld) → \(fullNew)"
     }
 
+    /// The row of a package: in the columns of the aligned table when it is
+    /// on, and in the plugin's standard rendering otherwise.
+    ///
+    /// - Parameter indent: How much further right than the names of the list
+    ///   this name starts in the table, in points.
+    func row(name: String, columns: ColumnWidths?, indent: CGFloat = 0) -> AttributedString {
+        columns.map { alignedLine(name: name, columns: $0, indent: indent) } ?? line(name: name)
+    }
+
     /// A row of the plugin's standard rendering: the name, two spaces, then
     /// the versions around the arrow. A lone version has no arrow.
-    func line(name: String) -> AttributedString {
+    private func line(name: String) -> AttributedString {
         let arrow = installed.characters.isEmpty || latest.characters.isEmpty ? "" : Self.arrow
         return AttributedString(name + "  ") + installed + AttributedString(arrow) + latest
     }
@@ -794,11 +796,8 @@ struct VersionPair {
     /// two spaces, the installed version flush right in its column, then the
     /// arrow and the latest version. In a monospace font the padding lines up
     /// the arrows of every row. A lone version has no arrow, and stays in its
-    /// column.
-    ///
-    /// - Parameter indent: How much further right than the names of the list
-    ///   this name starts, in points. The gap after the name gives it back.
-    func alignedLine(name: String, columns: ColumnWidths, indent: CGFloat = 0) -> AttributedString {
+    /// column. The gap after the name gives back its indent.
+    private func alignedLine(name: String, columns: ColumnWidths, indent: CGFloat) -> AttributedString {
         let gapWidth = max(0, columns.name - name.count) + 2
         var nameGap = AttributedString(String(repeating: " ", count: gapWidth))
         if indent != 0 {
@@ -866,21 +865,11 @@ extension Color {
     /// plugin swaps `systemRed`, too pale there, for `#af0000`. On a dark one
     /// `#ff7b72` takes its place: `systemRed` reads at 3.5:1 at worst on the
     /// tint of the update row and of a row under the pointer.
-    static let versionOld = Color(
-        nsColor: NSColor(name: nil) { appearance in
-            appearance.isDark
-                ? NSColor(srgbRed: 1, green: 0x7B / 255, blue: 0x72 / 255, alpha: 1)
-                : NSColor(srgbRed: 0xAF / 255, green: 0, blue: 0, alpha: 1)
-        })
+    static let versionOld = adaptive(light: NSColor(hex: 0xAF0000), dark: NSColor(hex: 0xFF7B72))
 
     /// Green of the latest version's suffix: the plugin's `#006600` on a light
     /// background and `#00ff00` on a dark one.
-    static let versionNew = Color(
-        nsColor: NSColor(name: nil) { appearance in
-            appearance.isDark
-                ? NSColor(srgbRed: 0, green: 1, blue: 0, alpha: 1)
-                : NSColor(srgbRed: 0, green: 0x66 / 255, blue: 0, alpha: 1)
-        })
+    static let versionNew = adaptive(light: darkGreen, dark: NSColor(hex: 0x00FF00))
 
     /// Red of an error, of an upgrade that failed and of a package that stays
     /// outdated: the red of `versionOld`. `systemRed` reads at 3.6:1 at best
@@ -890,30 +879,39 @@ extension Color {
 
     /// Green of an upgrade that went well: `systemGreen` reads at 2.2:1 at best
     /// on a light panel, where the `#006600` of `versionNew` takes its place.
-    static let readableGreen = readable(
-        .systemGreen, light: NSColor(srgbRed: 0, green: 0x66 / 255, blue: 0, alpha: 1)
-    )
+    static let readableGreen = adaptive(light: darkGreen, dark: .systemGreen)
 
     /// Orange of a package that went down or that the cooldown holds:
     /// `systemOrange` reads at 2.1:1 at best on the console of a light panel,
     /// and `#944400` at 4.5:1 or more.
-    static let readableOrange = readable(
-        .systemOrange, light: NSColor(srgbRed: 0x94 / 255, green: 0x44 / 255, blue: 0, alpha: 1)
-    )
+    static let readableOrange = adaptive(light: NSColor(hex: 0x944400), dark: .systemOrange)
 
     /// Teal of an installed package: `systemTeal` reads at 1.9:1 at best on
     /// the console of a light panel, and `#00646e` at 4.5:1 or more.
-    static let readableTeal = readable(
-        .systemTeal, light: NSColor(srgbRed: 0, green: 0x64 / 255, blue: 0x6E / 255, alpha: 1)
-    )
+    static let readableTeal = adaptive(light: NSColor(hex: 0x00646E), dark: .systemTeal)
 
-    /// `system` in the dark appearance, where the system colors read on the
-    /// panel and on the black console, and `light` in the light one.
-    private static func readable(_ system: NSColor, light: NSColor) -> Color {
+    private static let darkGreen = NSColor(hex: 0x006600)
+
+    /// `light` in the light appearance, and `dark` in the dark one, where the
+    /// system colors read on the panel and on the black console.
+    static func adaptive(light: NSColor, dark: NSColor) -> Color {
         Color(
             nsColor: NSColor(name: nil) { appearance in
-                appearance.isDark ? system : light
+                appearance.isDark ? dark : light
             })
+    }
+}
+
+extension NSColor {
+    /// The opaque sRGB color of a hexadecimal notation: `0xAF0000` for
+    /// `#af0000`.
+    fileprivate convenience init(hex: UInt32) {
+        self.init(
+            srgbRed: CGFloat(hex >> 16 & 0xFF) / 255,
+            green: CGFloat(hex >> 8 & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
+        )
     }
 }
 
@@ -955,10 +953,9 @@ struct IdealSizeLayout: Layout {
 ///
 /// macOS places the window of a `MenuBarExtra` from the frame of its status
 /// item, which can go stale with a second display: the panel then opens to the
-/// side of its icon, or on the other display. When a click on the icon opens
-/// the panel, this view moves the window under the icon, where
-/// `PanelPlacement` finds it, and keeps it there while the window grows and
-/// shrinks.
+/// side of its icon, or on the other display. This view moves the window under
+/// the icon, where `PanelPlacement` finds it, and keeps it there while the
+/// window grows and shrinks.
 ///
 /// `MenuBarExtra` grows its window to fit the content and keeps the top edge in
 /// place, but it never shrinks the window. When the content gets shorter, as
@@ -969,8 +966,7 @@ struct IdealSizeLayout: Layout {
 /// content: when the window is taller, it lowers the bottom edge of the window
 /// to match, and leaves the top edge in place.
 struct PanelWindowAnchor: NSViewRepresentable {
-    /// The window of the panel, which the gear of the panel closes when it
-    /// opens the Settings.
+    /// The window of the panel, for `close()`.
     @MainActor static weak var window: NSWindow?
 
     /// Closes the panel the way a click on its icon does, so that the next
@@ -1037,7 +1033,7 @@ struct PanelWindowAnchor: NSViewRepresentable {
         /// window until the panel closes. Nil while the panel is closed, and
         /// when it opened in another way than a click on its icon.
         private var opening: (pointer: CGPoint, clickOffset: CGFloat?)?
-        /// Whether the pointer was away from the icon when the panel opened.
+        /// Whether the panel opened in another way than a click on its icon.
         /// The window then takes its place from the frame of the status item,
         /// until the panel closes.
         private var followsStatusItem = false
@@ -1550,9 +1546,9 @@ struct UpgradeAllIcon: View {
     }
 }
 
-/// The mark of an error of a manager, or of an upgrade: the triangle of
-/// `MenuBarSymbol.error`. The white mark of the multicolor symbol reads at
-/// 1.5:1 at best on its yellow.
+/// The mark of an error of a manager or of an upgrade, and of a call of mpm
+/// that failed: the triangle of `MenuBarSymbol.error`. The white mark of the
+/// multicolor symbol reads at 1.5:1 at best on its yellow.
 struct ErrorTriangle: View {
     var body: some View {
         Image(systemName: "exclamationmark.triangle.fill")
@@ -1630,10 +1626,10 @@ struct BandButtonStyle: ButtonStyle {
 /// icon and sends the action that opens the panel. No event of the tap reaches
 /// mpm: a monitor of the events of a touch, local or global, sees a tap in a
 /// window of mpm, but never a tap on the icon. A click on the icon sends a
-/// click of the mouse to mpm or to another app a fraction of
-/// a second before the panel opens, and a tap sends none. So, when mpm saw no
-/// click of the mouse in the `clickLimit` seconds before an opening, a finger
-/// opened the panel. A click anywhere else in that time makes the panel take a
+/// click of the mouse to mpm or to another app a fraction of a second before
+/// the panel opens, and a tap sends none. So, when mpm saw no click of the
+/// mouse in the `clickLimit` seconds before an opening, the panel takes the
+/// opening for a tap. A click anywhere else in that time makes the panel take a
 /// tap for a click.
 ///
 /// Each opening logs what the panel saw, so that a log tells a tap from a
@@ -1645,7 +1641,7 @@ final class PanelInput {
     static let shared = PanelInput()
 
     /// Whether the panel opened in another way than a click of the pointer.
-    var isTouch = false
+    fileprivate(set) var isTouch = false
 
     /// The latest click of the mouse that mpm saw: when, and where on the screen.
     private(set) var lastClick: (time: Date, location: CGPoint)?
@@ -1665,8 +1661,10 @@ final class PanelInput {
     /// the windows of the other apps. Call it once, at launch.
     func watchClicks() {
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            // `locationInWindow` is a place on the screen only for an event
+            // of another app, which has no window here.
             MainActor.assumeIsolated {
-                PanelInput.shared.lastClick = (Date(), event.locationInWindow)
+                PanelInput.shared.lastClick = (Date(), NSEvent.mouseLocation)
             }
             return event
         }
@@ -1768,7 +1766,7 @@ struct UpgradeMenu: View {
     var versions: String?
     /// Whether the upgrade cannot start now.
     let blocked: Bool
-    /// Starts the upgrade, in Terminal when given `true`.
+    /// Starts the upgrade, in a terminal when given `true`.
     let upgrade: (Bool) -> Void
 
     var body: some View {
@@ -1795,13 +1793,14 @@ struct UpgradeMenu: View {
     }
 }
 
-/// The line of the tooltip of an upgrade, under its command line, that names
-/// where an Option-click runs it: the place that a plain click does not take.
-enum OptionClickHint {
-    /// - Parameter upgradeInTerminal: Whether a plain click runs an upgrade in
-    ///   Terminal, as the Settings say.
-    static func line(upgradeInTerminal: Bool) -> String {
-        upgradeInTerminal ? "⌥ + Click to run in the panel" : "⌥ + Click to run in a terminal"
+/// The tooltip of an upgrade: its command line, then where an Option-click runs
+/// it, which is the place that a plain click does not take.
+enum UpgradeTooltip {
+    /// - Parameter upgradeInTerminal: Whether a plain click runs an upgrade in a
+    ///   terminal, as the Settings say.
+    static func text(_ command: String, upgradeInTerminal: Bool) -> String {
+        ShellPrompt.line(command) + "\n"
+            + (upgradeInTerminal ? "⌥ + Click to run in the panel" : "⌥ + Click to run in a terminal")
     }
 }
 

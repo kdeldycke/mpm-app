@@ -66,7 +66,7 @@ The search field is off before the first check, and when every package is up to 
 
 ## Upgrade a package in the panel
 
-Click the row of a package to upgrade it. A console opens at the bottom of the panel. It shows the command that runs, with a button that copies it, and a spinner until mpm exits. A click on the spinner of the row stops the upgrade:
+Click the row of a package to upgrade it. A console opens at the bottom of the panel. It shows the command that runs, with a button that copies it, and a spinner until mpm exits:
 
 ````````{tab-set}
 ```````{tab-item} Default
@@ -122,7 +122,9 @@ Click the row of a package to upgrade it. A console opens at the bottom of the p
 ```````
 ````````
 
-Then the console lists what the upgrade changed, and the panel checks again for outdated packages. The upgraded package leaves the list:
+A click on the spinner of the row stops the console. mpm still completes the upgrade in the background, and the next upgrade waits for its end.
+
+When mpm exits, the console lists what the upgrade changed, and the panel checks again for outdated packages. The upgraded package leaves the list:
 
 ````````{tab-set}
 ```````{tab-item} Default
@@ -496,7 +498,7 @@ The button at the end of the command copies it, to run it in a terminal. The but
 
 ## Use a touchscreen
 
-On a Mac with a touchscreen, a tap acts like a click. Each small control of the panel and of the Settings takes the taps in an area of at least 36 by 36 points around it, larger than its symbol. The *Touchscreen* tab of each picture draws these areas.
+On a Mac with a touchscreen, a tap acts like a click. Each small control of the panel and of the Settings takes the taps in an area of at least 36 by 36 points around it, larger than its symbol. The pictures of the *Touchscreen* tabs draw these areas.
 
 When a finger opens the panel, each row of the panel is 36 points tall, until the panel closes. A click on the icon in the menu bar opens the panel with its rows at their usual height. A tap less than a second after a click opens the panel with the rows of a click.
 

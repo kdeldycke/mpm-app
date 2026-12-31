@@ -34,18 +34,18 @@ public struct NotificationText: Equatable, Sendable {
         guard let first = packages.first else {
             return nil
         }
-        let title =
-            packages.count == 1
-            ? "1 new outdated package"
-            : "\(packages.count) new outdated packages"
         guard packages.count > 1 else {
-            let versions = [first.installedVersion, first.latestVersion]
-                .compactMap { $0 }
-                .joined(separator: " → ")
-            return NotificationText(title: title, body: "\(first.displayName) \(versions)")
+            return NotificationText(
+                title: "1 new outdated package",
+                body: "\(first.displayName) \(versions(first.installedVersion, first.latestVersion))"
+            )
         }
-        return NotificationText(title: title, body: listed(packages.map(\.displayName)))
+        return NotificationText(
+            title: "\(packages.count) new outdated packages", body: listed(packages.map(\.displayName))
+        )
     }
+
+    private static let failedCheckTitle = "A check failed"
 
     /// A check that mpm could not run to its end.
     ///
@@ -54,7 +54,7 @@ public struct NotificationText: Equatable, Sendable {
     public static func failedCheck(_ failure: CommandFailure) -> NotificationText {
         let cause = failure.output.split(whereSeparator: \.isNewline).last.map(String.init)
         return NotificationText(
-            title: "A check failed", body: [failure.reason, cause].compactMap { $0 }.joined(separator: "\n")
+            title: failedCheckTitle, body: [failure.reason, cause].compactMap { $0 }.joined(separator: "\n")
         )
     }
 
@@ -69,15 +69,17 @@ public struct NotificationText: Equatable, Sendable {
             return nil
         }
         guard failing.count > 1 else {
-            return NotificationText(title: "A check failed", body: "\(first.id): \(first.errors[0])")
+            return NotificationText(title: failedCheckTitle, body: "\(first.id): \(first.errors[0])")
         }
-        return NotificationText(title: "A check failed", body: "\(listed(failing.map(\.id))) reported errors.")
+        return NotificationText(title: failedCheckTitle, body: "\(listed(failing.map(\.id))) reported errors.")
     }
 
     /// An upgrade that ended, under the title of its console.
     ///
     /// The body gives the one change of the report with its versions, or
-    /// counts the outcomes of more changes. A failed upgrade gives the reason.
+    /// counts the outcomes of more changes. With no change, it gives the first
+    /// error of the managers: mpm exits with code 0 when one of them fails. A
+    /// failed upgrade gives the reason.
     public static func finishedUpgrade(
         title: String, succeeded: Bool, detail: String?, report: ChangeReport?
     ) -> NotificationText {
@@ -87,14 +89,13 @@ public struct NotificationText: Equatable, Sendable {
         guard let report else {
             return NotificationText(title: title, body: "The upgrade ended.")
         }
+        guard let change = report.changes.first else {
+            return NotificationText(title: title, body: report.errors.first ?? "No package changed.")
+        }
         guard report.changes.count > 1 else {
-            guard let change = report.changes.first else {
-                return NotificationText(title: title, body: "No package changed.")
-            }
-            let versions = [change.fromVersion, change.toVersion]
-                .compactMap { $0 }
-                .joined(separator: " → ")
-            let line = [change.displayName, versions].filter { !$0.isEmpty }.joined(separator: " ")
+            let line = [change.displayName, versions(change.fromVersion, change.toVersion)]
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
             return NotificationText(title: title, body: "\(line): \(change.status)")
         }
         var counts: [String: Int] = [:]
@@ -114,6 +115,12 @@ public struct NotificationText: Equatable, Sendable {
     /// An update of mpm.app that the panel offers.
     public static func appUpdate(version: String) -> NotificationText {
         NotificationText(title: "mpm.app \(version) is available", body: "Click to see the update.")
+    }
+
+    /// The versions of a package around an arrow, without the ones that mpm
+    /// does not know.
+    private static func versions(_ from: String?, _ to: String?) -> String {
+        [from, to].compactMap { $0 }.joined(separator: " → ")
     }
 
     /// Names in a sentence: `a, b and c`, or the first ones and a count of

@@ -124,6 +124,13 @@ def _install_argv(source: str) -> tuple[str, ...]:
     return tuple(re.findall(r"['\"]([^'\"]+)['\"]", literal.group(1)))
 
 
+def _install_docs_url(source: str) -> str:
+    """The `INSTALL_DOCS_URL` literal of a source file, JavaScript or Python."""
+    literal = re.search(r"INSTALL_DOCS_URL = ['\"]([^'\"]+)['\"]", source)
+    assert literal
+    return literal.group(1)
+
+
 def _shell_env_gate(source: str) -> tuple[int, ...]:
     """The `SHELL_ENV_MIN_VERSION` literal of a source file, JavaScript or Python.
 
@@ -250,13 +257,15 @@ def test_no_orphan_icons():
 
 
 def test_install_bootstrap_matches_the_bar_plugin():
-    """Both frontends offer the same command to install a missing `mpm`.
+    """Both frontends offer the same command and page to install a missing `mpm`.
 
     The two menus are written in different languages against different toolkits,
     so nothing else holds their bootstrap offer together.
     """
-    extension = _install_argv(_extension_source("mpm.js"))
-    assert extension == _install_argv(_bar_plugin_source())
+    extension = _extension_source("mpm.js")
+    plugin = _bar_plugin_source()
+    assert _install_argv(extension) == _install_argv(plugin)
+    assert _install_docs_url(extension) == _install_docs_url(plugin)
 
 
 def test_pack_whitelists_are_identical():

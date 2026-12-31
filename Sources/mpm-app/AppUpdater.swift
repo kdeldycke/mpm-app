@@ -33,10 +33,10 @@ final class AppUpdater {
     /// The update that the panel offers, until the user installs or skips it:
     /// see `PendingUpdate`.
     ///
-    /// mpm.app has no Dock icon, so an alert that Sparkle opens behind the
-    /// windows of other apps can go unseen. When Sparkle cannot open its alert
-    /// in focus, the panel shows the update instead, which Sparkle calls a
-    /// gentle reminder.
+    /// mpm.app has no Dock icon unless its Settings are open, so an alert that
+    /// Sparkle opens behind the windows of other apps can go unseen. When
+    /// Sparkle cannot open its alert in focus, the panel shows the update
+    /// instead, which Sparkle calls a gentle reminder.
     fileprivate(set) var pendingUpdate: PendingUpdate?
 
     /// The version of the running app, which the update row of the panel shows
@@ -221,7 +221,7 @@ final class AppUpdater {
         #endif
     }
 
-    /// Runs `action` once no upgrade runs, in the panel or in Terminal.
+    /// Runs `action` once no upgrade runs, in the panel or in a terminal.
     fileprivate func whenIdle(_ action: @escaping () -> Void) {
         guard store.isUpgradingAnything else {
             action()

@@ -50,7 +50,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    # One Swift build, two renders, and the bundle the menu bar capture opens.
+    # The build of the renderer and its pictures, then the build of the app and its two captures.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,31 +63,28 @@ jobs:
       # Each step carries its own cap: a job that dies on its own timeout reports
       # no step, and nothing says which one hung.
       #
-      # The other pictures still reach the pull request when a picture of this
-      # step fails: the last step then fails the job.
+      # A failure in one of the three capture steps does not stop the job: the
+      # other pictures still reach the pull request, and the last step then
+      # fails the job.
       - name: Render the Settings and the panel
         id: render
         continue-on-error: true
         timeout-minutes: 20
         run: python3 tools/panel_screenshots_update.py --on-screen
 
-      # The capture launches the app itself, against the stand-in `mpm` that
-      # serves the recorded packages: a runner has no package manager, and the
-      # panel would show an error state no other picture of the app carries.
+      # The two captures below launch the app against the stand-in `mpm`, which
+      # serves the recorded packages: a runner has no package manager, so the
+      # panel would show errors instead.
       - name: Build the app
         timeout-minutes: 30
         run: tools/package.sh
 
-      # The other pictures still reach the pull request when a frame of this
-      # step fails: the last step then fails the job.
       - name: Photograph the panel open on the desktop
         id: desktop
         continue-on-error: true
         timeout-minutes: 10
         run: python3 tools/desktop_screenshots_update.py
 
-      # The other pictures still reach the pull request when this capture
-      # fails: the last step then fails the job.
       - name: Photograph an upgrade in Terminal
         id: terminal
         continue-on-error: true

@@ -56,7 +56,7 @@ def test_capture_runs_one_upgrade_in_each_appearance(
     windows: list[dict] = []
     shots: list[str] = []
 
-    def press(appearance: str = "") -> str:
+    def press(appearance: str) -> str:
         events.append(("press", appearance))
         windows.append({"id": len(windows) + 1, "bounds": {"Width": 640}})
         return "pressed"

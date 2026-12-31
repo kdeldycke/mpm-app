@@ -70,7 +70,7 @@
     <key name="upgrade-in-terminal" type="b">
       <default>true</default>
       <summary>Run upgrades in a terminal</summary>
-      <description>Open a terminal window for upgrade commands so their progress can be followed and sudo can prompt for a password. When disabled, upgrades run silently in the background, which requires passwordless escalation for system package managers: see https://mpm.run/sudo/</description>
+      <description>Open a terminal window for upgrade commands so their progress can be followed and sudo can prompt for a password. When disabled, upgrades run silently in the background, which requires passwordless escalation for system package managers: see https://mpm.run/cli/sudo/</description>
     </key>
   </schema>
 </schemalist>

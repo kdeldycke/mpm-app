@@ -1,10 +1,10 @@
-import AppKit
+import Foundation
 import MPMKit
 import Observation
 import UserNotifications
 
 /// Posts the notifications of the app, each behind its switch in the
-/// *Notifications* section of the Settings.
+/// *Notifications* pane of the Settings.
 ///
 /// macOS ties the notifications to an app bundle. `UNUserNotificationCenter`
 /// stops the process where there is none, like in a `swift run` build and in

@@ -10,18 +10,18 @@ name: 🧩 Test bar plugin
       - .github/workflows/tests-bar-plugin.yaml
       - Tests/MPMKitTests/Fixtures/version-diff-cases.json
       - bar-plugin/**
+      - docs/app/bar-plugin.md
       - docs/assets/swiftbar-*.png
       - docs/assets/xbar-*.png
-      - docs/app/bar-plugin.md
   pull_request:
     paths:
       - .github/workflows/bar-plugin-screenshots.yaml
       - .github/workflows/tests-bar-plugin.yaml
       - Tests/MPMKitTests/Fixtures/version-diff-cases.json
       - bar-plugin/**
+      - docs/app/bar-plugin.md
       - docs/assets/swiftbar-*.png
       - docs/assets/xbar-*.png
-      - docs/app/bar-plugin.md
 
 permissions: {}
 

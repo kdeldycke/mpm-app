@@ -43,7 +43,7 @@ export const INSTALL_ARGV = [
     'uv', 'tool', 'install', '--upgrade', 'meta-package-manager',
 ];
 
-export const INSTALL_DOCS_URL = 'https://mpm.run/install/';
+export const INSTALL_DOCS_URL = 'https://mpm.run/cli/install/';
 
 /* The two readings of `mpm --no-color --version`: the numeric components,
  * which the code compares, and the token as printed, which names a development
@@ -500,7 +500,7 @@ export function terminalArgv(terminal, argv) {
 /**
  * Start an action command and do not wait for it. The command is either inside
  * a terminal or in the background with no output, which is the NOPASSWD case
- * documented at https://mpm.run/sudo/.
+ * documented at https://mpm.run/cli/sudo/.
  *
  * @param {string[]} argv - Command to start.
  * @returns {Gio.Subprocess} the handle of the started process.

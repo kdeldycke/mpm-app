@@ -18,7 +18,7 @@ enum UpgradeIndicator: String, CaseIterable {
 struct MenuBarLabel: View {
     let snapshot: OutdatedSnapshot?
     let isRefreshing: Bool
-    /// An upgrade runs, in the panel or in Terminal.
+    /// An upgrade runs, in the panel or in a terminal.
     let isUpgrading: Bool
     let hasError: Bool
 

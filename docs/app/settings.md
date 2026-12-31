@@ -2,7 +2,7 @@
 
 To open the Settings, click the gear button at the bottom of the panel. The panel closes, and the Settings open on its screen. Once closed, they open again on the *Managers* pane, at their default size and place, scrolled to the top. Over an app in full screen, they stay over that app. The screen does not move to a desktop Space.
 
-The sidebar groups the Settings in five panes. The pictures show the default values, with a manager on *Accept* and one on *Block*, as the current sources of the app draw them: see [the contributing guide](contributing.md#the-app).
+The sidebar groups the Settings in five panes. The pictures show the default values, as the current sources of the app draw them: see [the contributing guide](contributing.md#the-app). Three settings differ in them: one manager is on *Accept*, one is on *Block*, and *Launch at login* is off.
 
 ## Managers
 
@@ -247,13 +247,13 @@ When mpm fails and the app has no list yet, the pane shows the command, the exit
 
 ### Refresh
 
-*Check every* sets the period between two automatic checks for outdated packages: 13 or 31 minutes, 2, 7 or 23 hours, 3 or 5 days, or a week. Each period is a prime number of minutes, hours or days, so the checks seldom start at the same time as the jobs of other apps that run each hour or each day. A check uses many resources, and a short period can use up the GitHub API quota that Homebrew needs: the app never checks more often than every 13 minutes.
+*Check every* sets the period between two automatic checks for outdated packages: 13 or 31 minutes, 2, 7 or 23 hours, 3 or 5 days, or a week. Each period is a prime number of minutes, hours or days, so the checks seldom start at the same time as the jobs of other apps that run each hour or each day. A check uses many resources, and a short period can use up the GitHub API quota that Homebrew needs: the shortest period is 13 minutes.
 
 The footer of the panel shows when the last check ran and when the next one runs. When the Mac wakes from sleep, the app checks at once if the last check is older than the period.
 
 ### Layout
 
-*Group packages by manager* lets you fold the section of each manager, with a click on its header.
+*Group packages by manager* folds the section of each manager. A click on its header opens or closes it.
 
 *Align versions in a table* puts each package on a monospaced line, with the versions of all the managers in the same columns.
 
@@ -339,7 +339,7 @@ Measure its energy use, as it moves all day, where the spinner stops with the up
 
 To run one upgrade the other way, hold Option while you click it, or pick the place in its shortcut menu: see [the tutorial](tutorial.md#use-a-touchscreen).
 
-An upgrade that replaces an app, like the upgrade of a Homebrew cask, needs the *App Management* permission of macOS. In the panel, mpm.app needs it. In a terminal, the terminal app needs it. Without it, macOS stops the upgrade and shows *mpm.app was prevented from modifying apps on your Mac*. A click on that notification opens *System Settings* > *Privacy & Security* > *App Management*: turn on mpm.app there, then run the upgrade again.
+An upgrade that replaces an app, like the upgrade of a Homebrew cask, needs the *App Management* permission of macOS. In the panel, mpm.app needs it. In a terminal, the terminal app needs it. Without it, macOS stops the upgrade and shows a notification, like *"mpm" was prevented from modifying apps on your Mac*. A click on that notification opens *System Settings* > *Privacy & Security* > *App Management*: turn on the app that the notification names, then run the upgrade again.
 
 *Cooldown policy* tells mpm what to do with a manager that cannot hold back the releases younger than the [cooldown](https://mpm.run/cli/cooldown/) period:
 
@@ -410,9 +410,9 @@ Each switch turns on the notifications of one event. They are all off by default
 
 *New outdated packages* names the packages that a check finds and that the check before it did not list. A package that stays outdated is not new, even when a newer version comes out. A manager that failed or was off in the check before reports no new package.
 
-*Failed checks* reports a check that fails, or a manager that fails in a check, with an error that the check before it did not report.
+*Failed checks* reports a check that fails with an error that the check before it did not report. It also reports a manager that starts to fail.
 
-*Finished upgrades* gives the outcome of an upgrade that runs in the panel: the versions of the one package that it changed, or the count of each outcome. An upgrade that runs in a terminal shows its outcome there.
+*Finished upgrades* gives the outcome of an upgrade that runs in the panel: the versions of the one package that it changed, the count of each outcome, or the first error when no package changed. An upgrade that runs in a terminal shows its outcome there.
 
 *Updates of mpm.app* announces a new version that the panel offers when no alert opens for it, once for each version. A click on the notification opens the alert. Only a bundle that reads the update feed, like a release, shows this switch.
 

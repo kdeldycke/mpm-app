@@ -34,8 +34,9 @@ public enum PanelPlacement {
 
     /// What tells where the left edge of the icon is.
     public enum Anchor: Equatable, Sendable {
-        /// The frame of the status item, which holds the pointer: the frame is
-        /// right.
+        /// The frame of the status item. After a click, the frame holds the
+        /// pointer, so it is right. After a tap, nothing else tells where the
+        /// icon is.
         case statusItem
         /// The pointer, less the distance from the left edge of the icon to
         /// the click.
@@ -65,11 +66,11 @@ public enum PanelPlacement {
 
     /// The place of the panel under its icon after a click on it, or nil when
     /// the pointer is in no menu bar: the panel then opened in another way than
-    /// a click on its icon, and keeps the place that macOS gave it.
+    /// a click on its icon.
     ///
     /// Only a click tells where the icon is. A tap of a finger leaves the
-    /// pointer where it was, which can be over another icon of the menu bar:
-    /// take `underStatusItem` then.
+    /// pointer where it was, which can be over another icon of the menu bar.
+    /// After an opening that is no click, take `underStatusItem`.
     ///
     /// - Parameters:
     ///   - panel: The frame of the panel, for its size.

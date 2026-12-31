@@ -7,66 +7,52 @@
 
 - **Breaking:** Read the managers to accept and to block from the `managersAccepted` and `managersBlocked` defaults keys. The app converts `managerExceptions` at its first launch.
 - Add a *Notifications* pane to the Settings, with a switch for new outdated packages, failed checks, finished upgrades and updates of the app.
-- Set each manager of the Settings to *Default*, *Accept* or *Block* in one click, where *Default* follows the default policy and gray marks a manager left out.
+- Set each manager of the Settings to *Default*, *Accept* or *Block* in one click, and all of them back to *Default* with *Revert to Default*.
+- Put the default policy of the managers in its own group of the Settings. *Select All* and *Select None* no longer change it.
 - Keep a manager on *Accept* or *Block* in the list of the Settings, in gray, when mpm does not find it.
-- Add a *Revert to Default* button to the list of managers. *Select All* and *Select None* no longer change the default policy.
-- Put the default policy of the Settings in its own group, which takes a change while mpm still lists the managers.
-- Stop a running check or upgrade with a click on its spinner, which shows a stop square in its center under the pointer.
-- Pick the period of the automatic checks from 13 and 31 minutes, 2, 7 and 23 hours, 3 and 5 days, and a week, in place of 1 to 48 hours.
-- Show the icon of the app in place of its name at the top of the panel, as tall as the search field.
-- Open the *About* pane of the Settings with a click on the icon of the app at the top of the panel.
-- Show the command of an upgrade behind a `$` prompt in its tooltip, like in the console.
-- Show `⌥ + Click to run in a terminal` under the command in the tooltip of each upgrade, also on the *Upgrade all* rows.
+- Stop a running check, or the console of an upgrade, with a click on its spinner, which shows a stop square under the pointer.
+- Pick a period from 13 minutes to a week for the automatic checks, in place of 1 to 48 hours.
+- Show the icon of the app in place of its name at the top of the panel, where a click opens the *About* pane.
+- Copy the command of an upgrade with a button at the end of its line, and its log along with its command and its exit code.
+- Show a failed check like the console of an upgrade, with two copy buttons and the whole error of mpm, not its first 500 characters.
+- Make each row of the panel 36 points tall when a finger opens the panel, for the tap targets of the guidelines.
+- Draw the command of each upgrade in its tooltip behind a `$` prompt, above `⌥ + Click to run in a terminal`, also for *Upgrade all*.
 - Name the place of an upgrade outside the panel *In a terminal* in the Settings and *Upgrade in a Terminal* in its shortcut menu, in place of *Terminal*.
 - Ask mpm for the list of managers each time the Settings open, in place of once per launch of the app.
 - Draw the console of an upgrade in a light panel as a translucent shade, which stays darker than the package list over a dark window.
 - Open and close the log of an upgrade with a click anywhere on its row, not only on its chevron.
-- Put the copy button of the log in its top right corner, left of the scroll bar and clear of the text.
-- Copy the command of an upgrade with a button at the end of its line in the console.
-- Copy the log of an upgrade along with its command and its exit code, for a bug report.
-- Show the command, the exit code and the output of mpm after a failed check, like the console of an upgrade, with two copy buttons.
-- Show *Could not open a terminal.* and the command of the upgrade when no terminal opens, in place of *Refresh failed.* or an endless spinner.
-- Line up the versions and the icon of the update row of the app with the columns of the package list.
-- Highlight the whole update row of the app under the pointer, and read *Self-update mpm.app to its latest version* in its tooltip.
-- Center the icons at the right edge of the panel in one column, from the refresh button to the close button of the console.
-- Put the mark of each outcome before the name of its package, in the report of an upgrade.
-- Line up the marks at the left edge of the console, from the dot of its title to the chevron of its log.
-- Line up the text of the log of an upgrade with the texts above it, right of the marks of the console.
-- Line up the version arrows of an upgrade report with those of the package list, and never cut a version.
+- Center the icons at the right edge of the panel in one column, and move the icon of each *Upgrade all* row there.
+- Line up the marks at the left edge of the console in one column, and its texts in another one, the log included.
+- Put the mark of each outcome before the name of its package in the report of an upgrade, and each error behind a yellow triangle.
+- Line up the version arrows of an upgrade report with those of the package list, and widen the panel where a row was cut.
 - Show the version of a removed package in red before the arrows, and of an installed package in green after them.
-- Set the errors of an upgrade apart from its packages, each behind a yellow triangle.
 - Show *Password needed* and a lock for an upgrade that stopped at a password prompt, in place of a question mark.
-- Draw the square icon of *Upgrade all* and *Upgrade everything* as wide as the round icon of a package.
-- Show a wrench and a screwdriver for the *Upgrades* pane of the Settings, in place of sliders.
-- Space the versions of the *About* pane evenly from their links, and put dots between its text links.
-- Name the rows of mpm in the *About* pane *mpm CLI version* and *mpm CLI binary*.
-- Give the sidebar of the Settings a fixed width, like System Settings, and show it again when `0.4.0` saved it hidden.
-- Center the title of each pane of the Settings over the pane, in a title bar that hides the rows under it.
-- Open the panel under its icon at each opening, not to the side of the icon or on the other display.
-- Keep the panel under its icon when a finger opens it on a touchscreen, where it opened to the side of the icon.
-- Make each row of the panel 36 points tall when a finger opens the panel, for the tap targets of the guidelines.
-- Close the panel with a tap on its icon on a touchscreen, where the panel closed and opened again.
-- Close the panel when its gear opens the Settings, so that the panel never covers them.
-- Take an upgraded package off the list when its upgrade ends during a check, where it stayed until the next check.
-- Show *Stopped* and a red dot for an upgrade that you stop, in place of the green dot of a success.
+- Highlight the whole update row of the app under the pointer, and line up its versions with those of the package list.
 - Show errors, outcomes and versions in colors that read on a light and on a dark panel, with a black mark in the yellow triangle.
-- Open the Settings on the current Space, in place of moving the screen to the Space where they stayed open.
-- Keep the Settings over an app in full screen, instead of moving the screen to a desktop Space.
-- Show the Dock icon and the menus of mpm while its Settings are open, so that a click on the menu bar keeps them in front.
+- Show a wrench and a screwdriver for the *Upgrades* pane of the Settings, in place of sliders.
+- Name the rows of mpm in the *About* pane *mpm CLI version* and *mpm CLI binary*, and space its versions evenly from their links.
+- Give the sidebar of the Settings a fixed width, like System Settings, and show it again when `0.4.0` saved it hidden.
+- Center the title of each pane of the Settings over the pane, where it stood over the sidebar.
+- Show the Dock icon and the menus of mpm while its Settings are open, except over an app in full screen.
+- Close the panel when its gear opens the Settings, so that the panel never covers them.
 - Turn off *Upgrade everything* when the Settings block every manager, with the reason in its tooltip and in its shortcut menu.
-- Show the managers and the cooldown of the Settings at once in the command of an upgrade, where the panel kept the old ones.
+- Give each button that shows only an icon its name in VoiceOver, like *Settings* for the gear of the panel, in place of *Gear Shape*.
+- Raise the GNOME Shell extension to `8.4.2`, with the new address of the docs in its links and its 70+ package managers in its description.
+- Show *Stopped* and a red dot for an upgrade that you stop, in place of the green dot of a success.
+- Open the panel under its icon, from a click or a finger, not to the side of the icon or on the other display.
+- Close the panel with a tap on its icon on a touchscreen, where the panel closed and opened again.
+- Open the Settings on the current Space, also over an app in full screen, in place of moving the screen to another Space.
+- Show *Could not open a terminal.* and the command of the upgrade when no terminal opens, in place of *Refresh failed.* or an endless spinner.
 - Show the error of mpm in the *Managers* pane when mpm cannot list the managers, in place of a spinner that never stops.
-- Give each icon its name in VoiceOver, like *Settings* for the gear of the panel, in place of *Gear Shape*.
+- Take an upgraded package off the list when its upgrade ends during a check, where it stayed until the next check.
+- Show the managers and the cooldown of the Settings at once in the command of an upgrade, where the panel kept the old ones.
+- Keep the text of the log of an upgrade clear of its copy button, where a long line ran under the button.
 - Count one manager, or one outdated package, in the singular, in the panel and in the VoiceOver text of the menu bar.
-- Say in the docs that an upgrade that replaces an app, like a cask, needs the *App Management* permission of macOS.
-- Raise the GNOME Shell extension to `8.4.2`: its only change is a description that opens with its 70+ package managers.
-- Show a banner for mpm.app at the top of each page of the docs, and of the docs of the mpm CLI.
-- Center the name of the app on the home page of the docs, and under its icon in the sidebar.
-- Open the readme with *40+ package managers, one icon in your menu bar*, and describe the bar plugin with the same sentence.
-- Show in the tutorial the report of an upgrade with each outcome, and the one of an upgrade that changed nothing.
-- Show the dark colors of mpm in the dark picture of an upgrade in a terminal, in the tutorial, where the name of its job was black.
 - Point the links to the documentation of the mpm CLI at its new address, under `https://mpm.run/cli/`.
-- Publish the landing page of `https://mpm.run/` from this repository, with the version of each component read at build time.
+- Say in the docs that an upgrade that replaces an app, like a cask, needs the *App Management* permission of macOS.
+- Show each outcome of an upgrade in the pictures of the tutorial, and the dark colors of mpm in its picture of a terminal.
+- Show a banner for mpm.app at the top of each page of the docs, and center the name of the app on the home page.
+- Open the readme and the description of the bar plugin with *40+ package managers, one icon in your menu bar*.
 
 ## [`0.4.0` (2026-12-24)](https://github.com/kdeldycke/mpm-app/compare/v0.3.2...v0.4.0)
 

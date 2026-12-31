@@ -205,6 +205,17 @@ struct NotificationTextTests {
             ).body == "No package changed.")
     }
 
+    /// mpm exits with code 0 when a manager fails in an upgrade of several
+    /// packages: the error of the manager then says why no package changed.
+    @Test func upgradeThatChangedNothingGivesItsFirstError() {
+        let report = ChangeReport.decode(
+            Data(#"{"npm": {"packages": [], "errors": ["timeout", "no network"]}}"#.utf8))
+        #expect(
+            NotificationText.finishedUpgrade(
+                title: "Upgrade everything", succeeded: true, detail: nil, report: report
+            ).body == "npm: timeout")
+    }
+
     @Test func upgradeWithoutReport() {
         #expect(
             NotificationText.finishedUpgrade(

@@ -83,8 +83,8 @@ struct PanelPlacementTests {
         #expect(placement?.frame.minX == 400)
     }
 
-    /// A pointer out of every menu bar did not open the panel with a click:
-    /// the panel keeps the place that macOS gave it.
+    /// A pointer out of every menu bar did not open the panel with a click: it
+    /// tells nothing about the icon.
     @Test(arguments: [
         CGPoint(x: 400, y: 700),
         CGPoint(x: 400, y: 1087),
@@ -92,7 +92,7 @@ struct PanelPlacementTests {
         CGPoint(x: 1000, y: 2750),
         CGPoint(x: -10, y: 1110),
     ])
-    func pointerOutOfTheMenuBarKeepsThePlaceOfMacOS(pointer: CGPoint) {
+    func pointerOutOfTheMenuBarGivesNoPlace(pointer: CGPoint) {
         #expect(Self.placement(statusItem: Self.icon, pointer: pointer) == nil)
     }
 

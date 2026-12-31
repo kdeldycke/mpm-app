@@ -709,7 +709,8 @@ def test_launch_app_turns_update_checks_off(
 ) -> None:
     """Launch the app with the automatic checks of Sparkle turned off.
 
-    A check would open the update alert of Sparkle behind the panel.
+    A check that finds a later release opens the update alert of Sparkle behind
+    the panel.
     """
     app = tmp_path / "mpm-app"
     app.touch()

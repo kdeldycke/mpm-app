@@ -2,14 +2,14 @@
 """Render the Settings and the panel of mpm.app into the pictures of the docs.
 
 Writes `docs/assets/settings-{pane}-{light,dark}.png`, which the settings page of
-the documentation shows: one pair per pane of the Settings, and one of the
-*Managers* pane as it loads and one of its error. Also writes the pictures of the
-panel that the tutorial shows: the update row of the app, a failed check, an
-upgrade that opened no terminal, then upgrades that run or ended in the panel, with
-their reports (see `RENDERS`). Each picture has a
-touchscreen twin, `{name}-touch-{light,dark}.png`, that draws the touch area of
-each small control over it. Last, writes `docs/assets/panel-{light,dark}.png`,
-the panel in the banner at the top of the docs, which has no twin.
+the documentation shows: one pair per pane of the Settings, one of the *Managers*
+pane as it loads, and one of its error. Also writes the pictures of the panel that
+the tutorial shows: the update row of the app, a failed check, an upgrade that
+opened no terminal, then upgrades that run or ended in the panel, with their
+reports (see `POINTER_RENDERS`). Each picture has a touchscreen twin,
+`{name}-touch-{light,dark}.png`, that draws the touch area of each small control
+over it. Last, writes `docs/assets/panel-{light,dark}.png`, the panel in the banner
+at the top of the docs, which has no twin.
 
 Opening a window of the app takes a real click or an accessibility press on the
 status item, since SwiftUI ignores a synthetic click:
@@ -78,18 +78,17 @@ FIXTURE = ROOT / "bar-plugin" / "docs" / "outdated-sample.json"
 MANAGERS_FIXTURE = ROOT / "tools" / "managers-sample.json"
 """Managers the stand-in `mpm` detects: those of the outdated packages."""
 
-PREFERENCES = (
-    "-groupByManager",
-    "YES",
-    "-tableRendering",
-    "YES",
-    "-expandedManagers",
-    "brew,mas",
-)
-"""Layout of the panel: a group per manager, in columns, two of them unfolded.
+GROUPED = ("-groupByManager", "YES", "-tableRendering", "YES")
+"""Layout of the panel in every picture: a group per manager, in columns.
 
-The app reads these as arguments, like any user default. The photographs of
-`tools/desktop_screenshots_update.py` show the panel in this layout.
+The app reads these arguments like any user default.
+"""
+
+PREFERENCES = (*GROUPED, "-expandedManagers", "brew,mas")
+"""Layout of the panel of the banner: two groups unfolded.
+
+The photographs of `tools/desktop_screenshots_update.py` show the panel in this
+layout.
 """
 
 SETTINGS_PANES = ("managers", "general", "upgrades", "notifications", "about")
@@ -101,52 +100,35 @@ MANAGER_RULES = ("-managersAccepted", "brew", "-managersBlocked", "npm")
 """The managers that the *Managers* pane shows on *Accept* and on *Block*, beside
 the others on *Default*: the picture holds each state."""
 
-FOLDED = ("-groupByManager", "YES", "-tableRendering", "YES", "-expandedManagers", "")
+FOLDED = (*GROUPED, "-expandedManagers", "")
 """Layout of the panel around the update row or a failed check: every group folded,
 so that the row or the error stands out."""
 
-UPGRADING = (
-    "-groupByManager",
-    "YES",
-    "-tableRendering",
-    "YES",
-    "-expandedManagers",
-    "npm",
-)
+UPGRADING = (*GROUPED, "-expandedManagers", "npm")
 """Layout of the panel during and after the upgrade: the group of the upgraded
 package unfolded, so the list shows it before the upgrade and lacks it after."""
 
-UPGRADED_EVERYTHING = (
-    "-groupByManager",
-    "YES",
-    "-tableRendering",
-    "YES",
-    "-expandedManagers",
-    "brew",
-)
+UPGRADED_EVERYTHING = (*GROUPED, "-expandedManagers", "brew")
 """Layout of the panel after the upgrade of `OUTCOMES_REPORT`: the group with the
 most packages unfolded, so the list shows what the upgrade left outdated."""
 
 POINTER_RENDERS = (
     *(
-        (
-            f"settings-{pane}",
-            f"settings-{pane}",
-            MANAGER_RULES if pane == "managers" else (),
-        )
+        (f"settings-{pane}", MANAGER_RULES if pane == "managers" else ())
         for pane in SETTINGS_PANES
     ),
-    ("settings-managers-loading", "settings-managers-loading", ()),
-    ("settings-managers-error", "settings-managers-error", ()),
-    ("panel-update", "panel-update", FOLDED),
-    ("panel-check-failed", "panel-check-failed", FOLDED),
-    ("panel-terminal-failed", "panel-terminal-failed", UPGRADING),
-    ("panel-upgrade-running", "panel-upgrade-running", UPGRADING),
-    ("panel-upgrade-done", "panel-upgrade-done", UPGRADING),
-    ("panel-upgrade-outcomes", "panel-upgrade-outcomes", UPGRADED_EVERYTHING),
-    ("panel-upgrade-unchanged", "panel-upgrade-unchanged", UPGRADING),
+    ("settings-managers-loading", ()),
+    ("settings-managers-error", ()),
+    ("panel-update", FOLDED),
+    ("panel-check-failed", FOLDED),
+    ("panel-terminal-failed", UPGRADING),
+    ("panel-upgrade-running", UPGRADING),
+    ("panel-upgrade-done", UPGRADING),
+    ("panel-upgrade-outcomes", UPGRADED_EVERYTHING),
+    ("panel-upgrade-unchanged", UPGRADING),
 )
-"""The view each picture draws, its name, and the user defaults it runs with.
+"""The view that each picture draws, which also names the picture, and the user
+defaults that the app runs with.
 
 The panel pictures illustrate the tutorial of the docs. `tools/panel_snapshot.swift`
 lists the views.
@@ -162,15 +144,15 @@ BANNER_RENDER = ("panel", "panel", PREFERENCES)
 app and of the mpm CLI."""
 
 RENDERS = (
-    *POINTER_RENDERS,
+    *((view, view, preferences) for view, preferences in POINTER_RENDERS),
     *(
-        (view, f"{stem}-touch", (*preferences, *TOUCH_TARGETS))
-        for view, stem, preferences in POINTER_RENDERS
+        (view, f"{view}-touch", (*preferences, *TOUCH_TARGETS))
+        for view, preferences in POINTER_RENDERS
     ),
     BANNER_RENDER,
 )
-"""Each picture of `POINTER_RENDERS`, then its touchscreen twin, then the one of the
-banner."""
+"""The view, the name and the user defaults of each picture: those of
+`POINTER_RENDERS`, then their touchscreen twins, then the one of the banner."""
 
 CONFIGURATION_ERROR = """\
 Usage: mpm [OPTIONS] COMMAND [ARGS]...

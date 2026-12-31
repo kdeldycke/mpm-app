@@ -10,8 +10,8 @@ name: 🐚 Test GNOME Shell extension
       - .github/workflows/tests-gnome-extension.yaml
       - Tests/MPMKitTests/Fixtures/version-diff-cases.json
       - bar-plugin/bar_plugin.py
-      - docs/assets/gnome-shell-*.png
       - docs/app/gnome-shell.md
+      - docs/assets/gnome-shell-*.png
       - gnome-shell/**
       - license
   pull_request:
@@ -20,8 +20,8 @@ name: 🐚 Test GNOME Shell extension
       - .github/workflows/tests-gnome-extension.yaml
       - Tests/MPMKitTests/Fixtures/version-diff-cases.json
       - bar-plugin/bar_plugin.py
-      - docs/assets/gnome-shell-*.png
       - docs/app/gnome-shell.md
+      - docs/assets/gnome-shell-*.png
       - gnome-shell/**
       - license
 

@@ -27,12 +27,8 @@ public struct CheckQueue: Equatable, Sendable {
     /// Asks for a check once an upgrade ended, and tells whether it starts
     /// now. During a check, it waits for the end of that check.
     public mutating func requestAfterUpgrade() -> Bool {
-        guard !isRunning else {
-            isWaiting = true
-            return false
-        }
-        isRunning = true
-        return true
+        isWaiting = isRunning
+        return request()
     }
 
     /// Ends the running check, stopped or not, and tells whether the check

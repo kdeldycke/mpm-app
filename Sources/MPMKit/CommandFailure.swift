@@ -1,9 +1,9 @@
 import Foundation
 
 /// The `$` prompt of a shell, before each command line that the app shows: in
-/// the tooltip of an upgrade, in its console and in its Terminal window, and in
-/// the error of a call that failed. The line then reads as a command to type. A
-/// copy of the command alone leaves it out.
+/// the tooltip of an upgrade, in its console and in its terminal, and in the
+/// error of a call that failed. The line then reads as a command to type. A copy
+/// of the command alone leaves it out.
 public enum ShellPrompt {
     public static let symbol = "$"
 

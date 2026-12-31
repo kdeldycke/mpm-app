@@ -24,5 +24,5 @@ The commands to build the app, to run its tests and to render its pictures are o
 
 ## Landing page
 
-- **The page at the root of mpm.run is written by hand.** Sphinx only fills in the versions of `docs/_templates/landing.html`. Its pictures start from the root of the host, and the ones under `/cli/_static/` come from the documentation of the mpm CLI. To preview the page, serve a built tree over HTTP, with `/cli/` replaced by `https://mpm.run/cli/` in the page.
+- **The page at the root of mpm.run is written by hand.** Sphinx only fills in the versions of `docs/_templates/landing.html`, and the month and the download link of the app card. Its pictures start from the root of the host, and the ones under `/cli/_static/` come from the documentation of the mpm CLI. To preview the page, serve a built tree over HTTP, with `/cli/` replaced by `https://mpm.run/cli/` in the page.
 - **The size of each capture card comes from its capture.** The width and the menu bar stop of the card are measured from the picture, so a new capture moves both together. To measure a card, render the page headless and read `getBoundingClientRect()` from the dumped DOM.

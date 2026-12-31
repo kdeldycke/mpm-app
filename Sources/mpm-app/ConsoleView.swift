@@ -46,23 +46,9 @@ struct ConsoleView: View {
                     .font(.subheadline.weight(.medium))
                 Spacer()
                 if job.isRunning {
-                    Button(action: stop) {
-                        Image(systemName: "stop.circle")
-                            .frame(width: PackageRowLabel.iconWidth)
-                    }
-                    .buttonStyle(.borderless)
-                    .touchTarget(perform: stop)
-                    .help("Stop the upgrade")
-                    .accessibilityLabel("Stop the upgrade")
+                    titleButton("stop.circle", name: "Stop the upgrade", action: store.cancelActiveJob)
                 } else {
-                    Button(action: close) {
-                        Image(systemName: "xmark.circle")
-                            .frame(width: PackageRowLabel.iconWidth)
-                    }
-                    .buttonStyle(.borderless)
-                    .touchTarget(perform: close)
-                    .help("Close")
-                    .accessibilityLabel("Close")
+                    titleButton("xmark.circle", name: "Close", action: store.dismissJob)
                 }
             }
             .padding(.trailing, iconInset)
@@ -103,10 +89,7 @@ struct ConsoleView: View {
     /// shade is translucent, as the panel is: over a dark window, an opaque
     /// gray stays light while the panel goes dark, and the package list then
     /// looks dimmed beside it.
-    static let background = Color(
-        nsColor: NSColor(name: nil) { appearance in
-            appearance.isDark ? .black : NSColor(white: 0, alpha: 0.05)
-        })
+    static let background = Color.adaptive(light: NSColor(white: 0, alpha: 0.05), dark: .black)
 
     /// What went wrong: the errors that the managers reported, then why the
     /// job failed. This is about the whole upgrade: more space above it than
@@ -139,12 +122,16 @@ struct ConsoleView: View {
         }
     }
 
-    private func stop() {
-        store.cancelActiveJob()
-    }
-
-    private func close() {
-        store.dismissJob()
+    /// A button at the end of the title, in the icon column of the panel.
+    private func titleButton(_ symbol: String, name: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .frame(width: PackageRowLabel.iconWidth)
+        }
+        .buttonStyle(.borderless)
+        .touchTarget(perform: action)
+        .help(name)
+        .accessibilityLabel(name)
     }
 
     /// Open on demand, or by itself once the job ended with an output but no
@@ -185,13 +172,12 @@ struct ConsoleView: View {
         return CommandLineView(
             command: job.command, iconInset: iconInset, touchHeight: height ?? Self.commandTouchHeight
         )
-        .modifier(RowHeight(lineHeight: Self.captionLineHeight))
+        .modifier(RowHeight(lineHeight: CopyButton.height))
     }
 
-    /// The height of a line of the command, and of the touch area of its copy
-    /// button under a pointer: the line, and the space around it.
-    private static let captionLineHeight: CGFloat = 13
-    private static let commandTouchHeight = captionLineHeight + 2 * spacing
+    /// The height of the touch area of the copy button of the command under a
+    /// pointer: a line of the command, and the space around it.
+    private static let commandTouchHeight = CopyButton.height + 2 * spacing
 
     /// A spinner while the job runs, then a green or a red dot in its place, so
     /// that the title does not move.
@@ -256,14 +242,10 @@ struct ChangeReportView: View {
     /// its versions: a cut would move its arrow off the line of the others.
     private func row(_ change: ChangeReport.Change) -> some View {
         let outcome = Outcome(change.status)
-        let versions = VersionPair(change)
-        let line =
-            columns.map { versions.alignedLine(name: change.displayName, columns: $0, indent: Self.indent) }
-            ?? versions.line(name: change.displayName)
         return HStack(spacing: ConsoleView.markSpacing) {
             mark(outcome.symbol)
                 .foregroundStyle(outcome.color)
-            Text(line)
+            Text(VersionPair(change).row(name: change.displayName, columns: columns, indent: Self.indent))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
             Spacer(minLength: 8)

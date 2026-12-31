@@ -56,7 +56,8 @@ enum PrefKey {
     static let tableRendering = "tableRendering"
     /// An `UpgradeIndicator` raw value.
     static let upgradeIndicator = "upgradeIndicator"
-    /// Whether an upgrade runs in Terminal by default, rather than in the panel.
+    /// Whether an upgrade runs in a terminal by default, rather than in the
+    /// panel.
     static let upgradeInTerminal = "upgradeInTerminal"
 }
 
@@ -166,14 +167,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "mpm-app", category: "launch-at-login")
-
-    /// The category of the log of the panel openings: see `PanelInput`.
-    private static let panelLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? "mpm-app", category: "panel")
-
-    /// Records each activation of mpm, between the panel openings.
-    func applicationDidBecomeActive(_ notification: Notification) {
-        Self.panelLog.notice("mpm became active, event \(String(describing: NSApp.currentEvent), privacy: .public)")
-    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false

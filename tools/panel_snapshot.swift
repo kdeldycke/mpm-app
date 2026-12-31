@@ -382,17 +382,16 @@ func photograph(_ window: NSWindow, sidebar: NSScrollView, to output: URL) -> In
     // The sidebar in the pixels of the photograph, whose rows count from the
     // top.
     let frame = sidebar.convert(sidebar.bounds, to: nil)
-    let columns = max(0, Int(frame.minX * scale))..<min(bitmap.pixelsWide, Int(frame.maxX * scale))
-    let rows =
-        max(
-            0, Int((size.height - frame.maxY) * scale))..<min(
-            bitmap.pixelsHigh, Int((size.height - frame.minY) * scale))
+    let left = max(0, Int(frame.minX * scale))
+    let right = min(bitmap.pixelsWide, Int(frame.maxX * scale))
+    let top = max(0, Int((size.height - frame.maxY) * scale))
+    let bottom = min(bitmap.pixelsHigh, Int((size.height - frame.minY) * scale))
     let first = bitmap.bitmapFormat.contains(.alphaFirst) ? 1 : 0
     let threshold = saturation * ((1 << bitmap.bitsPerSample) - 1) / 255
     var pixel = [Int](repeating: 0, count: max(4, bitmap.samplesPerPixel))
     var saturated = 0
-    for y in rows {
-        for x in columns {
+    for y in top..<bottom {
+        for x in left..<right {
             bitmap.getPixel(&pixel, atX: x, y: y)
             let color = pixel[first..<first + 3]
             if let brightest = color.max(), let darkest = color.min(), brightest - darkest > threshold {
@@ -438,7 +437,7 @@ func packageToUpgrade(in store: AppStore) -> (package: OutdatedPackage, manager:
 ///
 /// - Parameters:
 ///   - gate: The file that lets the stand-in `mpm` answer.
-///   - everything: Whether to upgrade everything, in place of upgradedPackage.
+///   - everything: Whether to upgrade everything, in place of `upgradedPackage`.
 ///   - finished: Whether to wait for the end of the upgrade. The gate opens
 ///     first then, so the stand-in answers at once.
 @MainActor
@@ -456,7 +455,7 @@ func upgrade(store: AppStore, gate: String, everything: Bool, finished: Bool) ->
         store.upgradePackage(package, manager: manager)
     }
     guard finished else {
-        return runLoop(for: 30) { store.activeJob?.isRunning == true }
+        return runLoop(for: 30) { store.isJobRunning }
     }
     // The check after the upgrade ends with a new snapshot.
     return runLoop(for: 90) {

@@ -1,8 +1,9 @@
-"""Tests of the stand-in `mpm` that `panel_screenshots_update` writes.
+"""Tests of `panel_screenshots_update` that need no Swift build.
 
 The renders of the Settings and of the panel, and the desktop capture, run the
-app against this stand-in, so it must answer each call that the app makes. The
-tests run it under `sh`, from a synthetic `vendor/mpm.json`.
+app against a stand-in `mpm`, so it must answer each call that the app makes. The
+tests run it under `sh`, from a synthetic `vendor/mpm.json`. The other tests check
+the list of the pictures, and the packages that the stand-in reports.
 """
 
 from __future__ import annotations
@@ -19,11 +20,13 @@ from panel_screenshots_update import (
     ASSETS,
     BANNER_RENDER,
     CONFIGURATION_ERROR,
+    MANAGERS_FIXTURE,
     OUTCOMES_REPORT,
     POINTER_RENDERS,
     RENDERS,
     ROOT,
     TOUCH_TARGETS,
+    UPGRADE_REPORT,
     UPGRADE_TRANSCRIPTS,
     UPGRADED,
     upgrade_answers,
@@ -313,15 +316,14 @@ def test_stand_in_refuses_an_unknown_command(
 
 
 @pytest.mark.parametrize(
-    ("view", "stem", "preferences"),
+    ("view", "preferences"),
     POINTER_RENDERS,
-    ids=[render[1] for render in POINTER_RENDERS],
+    ids=[view for view, _ in POINTER_RENDERS],
 )
-def test_each_picture_has_a_touch_twin(
-    view: str, stem: str, preferences: tuple[str, ...]
-) -> None:
+def test_each_picture_has_a_touch_twin(view: str, preferences: tuple[str, ...]) -> None:
     """Render each picture a second time, with the touch areas drawn over it."""
-    assert (view, f"{stem}-touch", (*preferences, *TOUCH_TARGETS)) in RENDERS
+    assert (view, view, preferences) in RENDERS
+    assert (view, f"{view}-touch", (*preferences, *TOUCH_TARGETS)) in RENDERS
 
 
 def test_the_banner_shows_the_pictures_of_the_plain_panel() -> None:
@@ -398,3 +400,13 @@ def test_outcomes_report_sorts_the_packages_of_each_manager() -> None:
     for manager in report.values():
         ids = [package["id"] for package in manager["packages"]]
         assert ids == sorted(ids)
+
+
+@pytest.mark.parametrize(
+    "path", [OUTCOMES_REPORT, UPGRADE_REPORT], ids=["everything", "one package"]
+)
+def test_upgrade_reports_name_the_managers_as_the_settings_do(path: Path) -> None:
+    """Give each manager the name that mpm gives it, which the Settings list."""
+    managers = json.loads(MANAGERS_FIXTURE.read_text(encoding="UTF-8"))
+    for manager_id, manager in json.loads(path.read_text(encoding="UTF-8")).items():
+        assert manager["name"] == managers[manager_id]["name"]

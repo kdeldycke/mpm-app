@@ -28,12 +28,11 @@ import SwiftUI
 ///
 /// Settings that the user closed open fresh: at their ideal size, in the
 /// middle of the screen under the pointer, on their first pane or the pane
-/// that the caller asks for, scrolled to the top, with the sidebar at its
-/// ideal width. The window saves no frame for that, the app deletes the
-/// frames that its split view saves, and `SettingsSession` rebuilds the view.
-/// Settings still open on another screen move to the screen under the
-/// pointer, at the size they have, and switch to the pane that the caller
-/// asks for.
+/// that the caller asks for, scrolled to the top, with the sidebar in view.
+/// The window saves no frame for that, the app deletes the frames that its
+/// split view saves, and `SettingsSession` rebuilds the view. Settings still
+/// open on another screen move to the screen under the pointer, at the size
+/// they have, and switch to the pane that the caller asks for.
 @MainActor
 enum SettingsWindow {
     /// The identifier of the Settings window of SwiftUI, and the name under
@@ -52,8 +51,8 @@ enum SettingsWindow {
     ///   Settings and the current pane of Settings already open.
     static func present(_ openSettings: OpenSettingsAction, pane: SettingsPane? = nil) {
         let wasOpen = window?.isVisible == true
-        // The user just clicked the gear of the panel, so the pointer is on
-        // the screen they work on.
+        // A click in the panel or in the app menu opens the Settings, so the
+        // pointer is on the screen the user works on.
         let pointer = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
         if !wasOpen {
@@ -502,6 +501,9 @@ struct SettingsView: View {
     /// The repository of mpm, as `vendor/mpm.json` names it.
     private static let mpmRepository = "https://github.com/kdeldycke/meta-package-manager"
 
+    /// The documentation of the mpm CLI.
+    private static let mpmDocumentation = "https://mpm.run/cli"
+
     var body: some View {
         let pane = selection ?? .managers
         NavigationSplitView(columnVisibility: $columns) {
@@ -566,12 +568,6 @@ struct SettingsView: View {
                 await store.notifier.refreshAuthorization()
             }
         }
-    }
-
-    /// The managers of the last answer of mpm, which the list shows during
-    /// the next one.
-    private var inventory: [ManagerInfo] {
-        store.managersInventory
     }
 
     /// The interval between two automatic checks, as the app waits it: the
@@ -657,7 +653,7 @@ struct SettingsView: View {
             notificationToggle(
                 $notifyFailedCheck,
                 "Failed checks",
-                "A check or one of its managers fails with an error that the check before it did not report."
+                "A check fails with a new error, or a manager starts to fail."
             )
             notificationToggle(
                 $notifyFinishedUpgrade,
@@ -823,10 +819,10 @@ struct SettingsView: View {
     }
 
     /// Where the mpm documentation describes its configuration file.
-    private static let configurationPage = URL(string: "https://mpm.run/cli/configuration/")!
+    private static let configurationPage = URL(string: "\(mpmDocumentation)/configuration/")!
 
     /// Where the mpm documentation describes the release-age cooldown.
-    private static let cooldownPage = URL(string: "https://mpm.run/cli/cooldown/")!
+    private static let cooldownPage = URL(string: "\(mpmDocumentation)/cooldown/")!
 
     // MARK: Manager selection.
 
@@ -852,14 +848,14 @@ struct SettingsView: View {
 
     private var managersSection: some View {
         Section {
-            if inventory.isEmpty, let failure = store.managersInventoryError {
+            if store.managersInventory.isEmpty, let failure = store.managersInventoryError {
                 // At the size of the text of a pane, the triangle takes the width
                 // of an icon.
                 CommandFailureView(
                     title: "mpm failed to list the managers", failure: failure,
                     markWidth: PackageRowLabel.iconWidth, iconInset: OutdatedList.inset
                 )
-            } else if inventory.isEmpty {
+            } else if store.managersInventory.isEmpty {
                 HStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.small)
@@ -878,7 +874,7 @@ struct SettingsView: View {
     /// The managers of the list: the ones that mpm finds, then the ones that
     /// show for their rule alone.
     private var listed: [ManagerInfo] {
-        ManagerInfo.listed(in: inventory, ruled: ruled)
+        ManagerInfo.listed(in: store.managersInventory, ruled: ruled)
     }
 
     /// The buttons that change the rule of each manager at once. A manager found
@@ -1131,7 +1127,7 @@ struct SettingsView: View {
     /// anchors each release on its version: `#v8-3-1` for `8.3.1`.
     private static func changelogURL(_ version: String) -> URL {
         let anchor = "v" + version.replacingOccurrences(of: ".", with: "-")
-        return URL(string: "https://mpm.run/cli/changelog/#\(anchor)") ?? URL(fileURLWithPath: "/")
+        return URL(string: "\(mpmDocumentation)/changelog/#\(anchor)") ?? URL(fileURLWithPath: "/")
     }
 
     private static func releaseURL(_ version: String) -> URL {
@@ -1141,7 +1137,7 @@ struct SettingsView: View {
     /// The page of a manager in the mpm documentation, which links to the
     /// manager's own homepage.
     private static func managerPage(_ managerID: String) -> URL {
-        URL(string: "https://mpm.run/cli/managers/\(managerID)/") ?? URL(fileURLWithPath: "/")
+        URL(string: "\(mpmDocumentation)/managers/\(managerID)/") ?? URL(fileURLWithPath: "/")
     }
 
     // MARK: Launch at login.

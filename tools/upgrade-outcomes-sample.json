@@ -62,7 +62,7 @@
 	},
 	"cask": {
 		"id": "cask",
-		"name": "Homebrew Casks",
+		"name": "Homebrew Cask",
 		"packages": [
 			{
 				"id": "peach",

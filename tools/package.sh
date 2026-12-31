@@ -272,7 +272,7 @@ if [[ "${NOTARIZE}" == "true" ]]; then
 	done
 	xcrun stapler validate "${APP_DIR}"
 	# The assessment needs Gatekeeper on, which a runner can have off.
-	if spctl --status 2>&1 | grep --quiet 'assessments enabled'; then
+	if [[ "$(spctl --status 2>&1)" == *'assessments enabled'* ]]; then
 		spctl --assess --type execute --verbose=2 "${APP_DIR}" 2>&1 | tee "${WORK_DIR}/spctl.txt"
 		grep --quiet '^source=Notarized Developer ID$' "${WORK_DIR}/spctl.txt"
 	else

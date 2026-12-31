@@ -54,7 +54,8 @@ public enum ProcessRunner {
     /// Runs to completion and returns the captured output.
     ///
     /// `timeout` terminates (SIGTERM) the process when exceeded; the result
-    /// then carries the corresponding non-zero exit code.
+    /// then carries the corresponding non-zero exit code. Cancelling the calling
+    /// task interrupts the process: see `interrupt(_:)`.
     public static func run(
         executable: URL,
         arguments: [String],
@@ -100,9 +101,9 @@ public enum ProcessRunner {
                     return
                 }
                 // A cancellation that comes before the start finds no process
-                // to terminate: the process stops here instead.
+                // to interrupt: the process stops here instead.
                 if Task.isCancelled {
-                    process.terminate()
+                    interrupt(process)
                 }
                 if let timeout {
                     DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
@@ -113,9 +114,17 @@ public enum ProcessRunner {
                 }
             }
         } onCancel: {
-            if process.isRunning {
-                process.terminate()
-            }
+            interrupt(process)
+        }
+    }
+
+    /// Stops a process like Ctrl+C does in a terminal. mpm runs the command of
+    /// each manager in a session of its own, which no signal to mpm reaches: it
+    /// stops these commands on SIGINT, where SIGTERM ends mpm alone and leaves
+    /// them running.
+    private static func interrupt(_ process: Process) {
+        if process.isRunning {
+            process.interrupt()
         }
     }
 

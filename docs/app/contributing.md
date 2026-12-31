@@ -75,6 +75,14 @@ In CI, also verify the attestation of the binary with `gh attestation verify --r
 Give the `kept` outcome a symbol and a label in `Sources/mpm-app/ConsoleView.swift`, and a place in the `outcomeOrder` of `Sources/MPMKit/NotificationText.swift`, once `vendor/mpm.json` pins a release of mpm that holds [kdeldycke/meta-package-manager@fd2b452](https://github.com/kdeldycke/meta-package-manager/commit/fd2b45252ee64d44c46f6c461c0ac41782238164).
 With that commit, the report of an upgrade also lists each version that stays installed beside the one that changed. The console shows an outcome that it does not know with a question mark and the word of mpm.
 Add a `kept` package to `tools/upgrade-outcomes-sample.json` too, for the picture of the tutorial.
+That release also reports several rows for a package that has several versions: add the versions to `ChangeReport.Change.id` in `Sources/MPMKit/Models.swift`, or these rows share one ID in the console.
+```
+
+```{todo}
+Interrupt mpm when the user stops an upgrade in the panel, once `vendor/mpm.json` pins a release of mpm that an interrupt ends cleanly: it gives the running command time to clean up, and starts no other one.
+Until then, a stop only frees the console, and mpm completes the upgrade.
+After an interrupt, mpm `8.3.1` starts the next command of the upgrade. The launcher of its binary kills mpm 5 seconds later, and that command goes on alone.
+In the app, pass the cancellation through `SerialTaskQueue`, and interrupt mpm in `ProcessRunner.stream` like `ProcessRunner.run` does for a check.
 ```
 
 ## The bar plugin
@@ -106,9 +114,9 @@ A release follows the changelog, the way repomatic releases a Python package:
 6. Once that pull request lands and mpm.run serves the new feed, a macOS job installs the release before from its disk image, and lets it update itself to the new release through Sparkle, the way each installed copy does: see `.github/workflows/update-test.yaml`.
 7. The *Changelog & versions* run that follows lands the availability note it writes, so the release needs no hand merge after the pull request of step 3.
 
-`.github/workflows/release-app.yaml` runs steps 4 to 6, and the job appended to `.github/workflows/changelog.yaml` runs step 7.
+`.github/workflows/release-app.yaml` runs steps 4 to 6, and the job appended to `.github/workflows/changelog.yaml` runs step 7. `release-app.yaml` replaces the release workflow of repomatic, which builds a Python wheel and publishes it to PyPI.
 
-A macOS job can end cancelled with `The job was not acquired by Runner of type hosted even after multiple attempts`, when GitHub runs short of macOS runners. Re-run the failed jobs of the run: the tag, the release and the cask pull request skip what an earlier attempt already made, so the release goes on from where it stopped. It replaces the release workflow of repomatic, which builds a Python wheel and publishes it to PyPI.
+A macOS job can end cancelled with `The job was not acquired by Runner of type hosted even after multiple attempts`, when GitHub runs short of macOS runners. Re-run the failed jobs of the run: the tag, the release and the cask pull request skip what an earlier attempt already made, so the release goes on from where it stopped.
 
 The private key of Sparkle is the `SPARKLE_ED_PRIVATE_KEY` secret of the repository, which only the `bump-cask` job reads. Its public half is `SPARKLE_PUBLIC_ED_KEY` in `tools/package.sh`, which every bundle carries. A copy of the app installs only an update that this key signed, so keep a backup of it: without the key, no update reaches a copy already installed.
 

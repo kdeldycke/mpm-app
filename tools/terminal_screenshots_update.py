@@ -454,8 +454,8 @@ def main() -> int:
     if light < 200 or dark > 80:
         print(f"the {PROFILE} profile did not follow the appearance")
         return 1
-    for appearance, frame in frames.items():
-        desktop.update(frame, desktop.ASSETS / f"{PICTURE_STEM}-{appearance}.png", None)
+    for frame in frames.values():
+        desktop.update(frame, desktop.ASSETS / frame.name, None)
     return 0
 
 

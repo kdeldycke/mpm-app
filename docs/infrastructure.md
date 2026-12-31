@@ -37,22 +37,22 @@ meta-package-manager deploys its documentation to a Worker of its own, with the 
 
 A route runs before the Worker that a custom domain points at, so no request under `/cli/` reaches this site: `docs/_redirects` and `docs/404.html` never apply there.
 
-The landing page shows the logo, the favicon, the link preview and the terminal capture of that site, from `/cli/_static/`. meta-package-manager lists each file in its `html_static_path`, which keeps their URLs stable.
+The landing page shows the logo, the favicon, the link preview and the terminal capture of that site, from `/cli/_static/`. meta-package-manager names each file in its `docs/conf.py`, through `html_favicon` or `html_static_path`, which keeps their URLs stable.
 
 The other way, the pages of that site load `/_static/app-banner.css` from this one: it draws the banner of mpm.app at the top of each page of both sites. The markup of the banner is the `announcement` option in the `docs/conf.py` of each repository. Change both together, and deploy this site first.
 
 ## What the edge serves, exactly
 
-| Request              | Answer                          | Why                                                            |
-| -------------------- | ------------------------------- | -------------------------------------------------------------- |
-| `/`                  | `200`                           | The landing page                                               |
-| `/app/install/`      | `200`                           | The page                                                       |
-| `/app/install`       | `307` to `/app/install/`        | The Worker sends a directory to its trailing slash             |
-| `/app/appcast.xml`   | `200`                           | The update feed that every copy of mpm.app reads               |
-| `/managers/apk/`     | `301` to `/cli/managers/apk/`   | `docs/_redirects`, for the former address of a page of the CLI |
-| `/managers/apk.html` | `301` to `/cli/managers/apk/`   | The same file, for the address before the switch to `dirhtml`  |
-| `/usage.html`        | `301` to `/cli/cli-parameters/` | The same file, for a page renamed twice since 2021             |
-| `/nope`              | `404`                           | `docs/404.html`                                                |
+| Request              | Answer                            | Why                                                                                                                      |
+| -------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `/`                  | `200`                             | The landing page                                                                                                         |
+| `/app/install/`      | `200`                             | The page                                                                                                                 |
+| `/app/install`       | `307` to `/app/install/`          | The Worker sends a directory to its trailing slash                                                                       |
+| `/app/appcast.xml`   | `200`                             | The update feed that every copy of mpm.app reads                                                                         |
+| `/managers/apk/`     | `301` to `/cli/managers/apk/`     | `docs/_redirects`, for the former address of a page of the CLI                                                           |
+| `/managers/apk.html` | `301` to `/cli/managers/apk.html` | The same file, for the address before the switch to `dirhtml`. The CLI Worker then sends a `307` to `/cli/managers/apk/` |
+| `/usage.html`        | `301` to `/cli/cli-parameters/`   | The same file, for a page renamed twice since 2021                                                                       |
+| `/nope`              | `404`                             | `docs/404.html`                                                                                                          |
 
 Three findings sit behind that table:
 

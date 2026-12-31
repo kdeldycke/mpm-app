@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Photograph the panel of mpm.app open on the desktop, for the documentation.
 
-Writes `docs/assets/desktop-{light,dark}.png`: the top-right corner of the main
-display, menu bar, status item, panel and wallpaper together, at the size the
-landing page of https://mpm.run/ draws it. Every pixel comes from the app or
+Writes `docs/assets/desktop-{light,dark}.png`: the part of the main display that
+holds the panel, with the menu bar, the status item and the wallpaper, at the size
+the landing page of https://mpm.run/ draws it. Every pixel comes from the app or
 from the system: the panel is opened with `AXPress`, the accessibility action
 that reaches a SwiftUI `MenuBarExtra(.window)` where a mouse event and System
 Events' `click` do not. Each frame has a touchscreen twin,
@@ -80,9 +80,8 @@ TOUCH_SETTLE = 1.0
 """Seconds the app takes to redraw the panel after the user default changes."""
 
 CAPTURE = (480, 420)
-"""Width of a frame, in points: the card draws its desktop 30rem wide. The
-height is the minimum: the frame grows to hold the panel whole, whose footer a
-fixed height cut mid-row."""
+"""Size of a frame, in points. The card of the landing page draws its desktop 30rem
+wide. The height is the minimum: the frame grows to hold the panel whole."""
 
 BAR_HEIGHT = 24
 """Height of the menu bar, in points, which the two frames are measured on."""
@@ -100,13 +99,15 @@ SETTLE = 3.0
 then draws its bar in the new appearance."""
 
 WALLPAPER = ASSETS / "wallpaper.png"
-"""Ground of the frames, the same gradient the landing page draws around the
-capture: a runner has no wallpaper of its own, and a black desktop behind the
-panel says nothing about the app."""
+"""Ground of the frames: a runner has no wallpaper of its own, and a black desktop
+behind the panel says nothing about the app."""
 
 DIAGNOSTICS = ROOT / "dist" / "desktop-diagnostics"
-"""Folder of the full-screen evidence frames, uploaded by the workflow whether
-the gates pass or not, since a closed panel has to be seen to be diagnosed."""
+"""Folder of the new frames and of the full-screen evidence, and of the photographs
+of `tools/panel_screenshots_update.py` and `tools/terminal_screenshots_update.py`.
+
+The workflow uploads it whether the gates pass or not, since a closed panel has to be
+seen to be diagnosed."""
 
 APP = ROOT / "dist" / "mpm.app" / "Contents" / "MacOS" / "mpm-app"
 """The executable the capture launches, as `tools/package.sh` built it."""
@@ -118,11 +119,11 @@ sits: the pattern that `pgrep -f` and `pkill -f` match."""
 UPDATE_CHECKS_OFF = ("-SUEnableAutomaticChecks", "NO")
 """Launch arguments that keep Sparkle from checking for updates.
 
-`tools/package.sh` turns the automatic checks on, and gives the bundle the build
-number 1. A check then finds the last release of the feed newer, and Sparkle
-opens its update alert on the desktop that the frames show. Sparkle reads its
-settings from the user defaults before the `Info.plist` of the bundle, and a
-launch argument is a user default."""
+`tools/package.sh` turns the automatic checks on, and gives a local build the
+number of the newest release of `docs/appcast.xml`. Once the live feed holds a
+later release, a check opens the update alert of Sparkle on the desktop that the
+frames show. Sparkle reads its settings from the user defaults before the
+`Info.plist` of the bundle, and a launch argument is a user default."""
 
 STAND_IN_DIR = ROOT / "dist" / "stand-in"
 """Folder the stand-in `mpm` lives in, which outlives the launched app."""
@@ -221,15 +222,14 @@ def launch_app(preferences: tuple[str, ...] | None = None) -> None:
     """Launch the app against the sample packages, as the renders of the Settings do.
 
     A runner has no package manager, so the real `mpm` reports hundreds of errors
-    and the panel shows an error state that no other picture of the app carries.
-    `tools/panel_screenshots_update.py` solves this with a stand-in `mpm` that
-    serves the recorded packages of `bar-plugin/docs/outdated-sample.json`; the
-    same stand-in and the same layout preferences are given to the launched app,
-    so every picture of the app shows one machine. `MPM_APP_BINARY` is how the app
-    finds its `mpm`, which a plain `open` cannot hand it.
+    in place of packages. `tools/panel_screenshots_update.py` solves this with a
+    stand-in `mpm` that serves the recorded packages of
+    `bar-plugin/docs/outdated-sample.json`. The launched app gets the same stand-in
+    and the same layout, so it shows the machine of the renders. `MPM_APP_BINARY`
+    is how the app finds its `mpm`, which a plain `open` cannot hand it.
 
     :param preferences: The user defaults the app runs with, as arguments.
-        Defaults to the layout of the panel of the renders.
+        Defaults to `PREFERENCES` of `tools/panel_screenshots_update.py`.
     :raises RuntimeError: When the app is neither running nor launchable.
     """
     if app_running():
@@ -384,9 +384,8 @@ def open_panel() -> dict[str, float] | None:
     bare (run 48116738217).
 
     The app's own menu bar is enumerated rather than the system's, so only the
-    mpm item is pressed, and the panel's bounds are read back afterwards: on a
-    runner with few status items the panel may hang at the left of the bar, far
-    from the corner a hand-written rect would guess.
+    mpm item is pressed. The panel's bounds are read back afterwards: they place
+    the frame (see `capture_rect`), and `under_icon` checks them against the icon.
 
     :return: The panel's bounds, or `None` when no window of the app appeared.
     :raises RuntimeError: When the press itself is refused.
@@ -936,9 +935,7 @@ def main() -> int:
 
     helper = display_helper()
     ASSETS.mkdir(parents=True, exist_ok=True)
-    pictures = {}
     candidates = {}
-    touch_pictures = {}
     touch_candidates = {}
     ignored: dict[str, tuple[int, int, int, int] | None] = {}
     touch_ignored: dict[str, tuple[int, int, int, int] | None] = {}
@@ -950,11 +947,10 @@ def main() -> int:
     scale = 1.0
     for dark, appearance in ((False, "light"), (True, "dark")):
         set_appearance(dark)
-        pictures[appearance] = ASSETS / f"{PICTURE_STEM}-{appearance}.png"
         # The new frame lands beside the evidence. It replaces the committed
-        # picture once every gate passed, and only if it shows more than noise.
+        # picture of the same name once every gate passed, and only if it shows
+        # more than noise.
         candidates[appearance] = DIAGNOSTICS / f"{PICTURE_STEM}-{appearance}.png"
-        touch_pictures[appearance] = ASSETS / f"{TOUCH_STEM}-{appearance}.png"
         touch_candidates[appearance] = DIAGNOSTICS / f"{TOUCH_STEM}-{appearance}.png"
         # A fresh display per frame: its bar is drawn after the switch, where a
         # bar already up keeps the appearance it started with. The panel opens
@@ -1044,9 +1040,9 @@ def main() -> int:
                 return 1
     # The ground: the gradient reads 180 to 230 beside the panel, and a desktop
     # whose picture never landed reads near 0.
-    for appearance, (low, high) in (("light", (150, 240)), ("dark", (150, 240))):
-        wallpaper = metrics[appearance]["wallpaper"]
-        if not low <= wallpaper <= high:
+    for appearance, reading in metrics.items():
+        wallpaper = reading["wallpaper"]
+        if not 150 <= wallpaper <= 240:
             print(
                 f"the wallpaper did not land in the {appearance} frame: it "
                 f"reads {wallpaper:.0f} beside the panel"
@@ -1064,7 +1060,7 @@ def main() -> int:
         )
         return 1
     for appearance, candidate in candidates.items():
-        update(candidate, pictures[appearance], ignored[appearance])
+        update(candidate, ASSETS / candidate.name, ignored[appearance])
     # A twin whose panel did not grow never got the rows of a finger, nor the
     # touch areas: it stays out, and the run fails once the frames are in place.
     failed = False
@@ -1073,7 +1069,7 @@ def main() -> int:
             print(f"the rows of a finger did not show in the {appearance} frame")
             failed = True
             continue
-        update(candidate, touch_pictures[appearance], touch_ignored[appearance])
+        update(candidate, ASSETS / candidate.name, touch_ignored[appearance])
     return 1 if failed else 0
 
 
