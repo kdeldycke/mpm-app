@@ -18,6 +18,8 @@
 - Show the check mark of a second copy for as long as the one of the first copy.
 - Read *Upgrade* in VoiceOver after the versions of an outdated package, where its arrow had no name.
 - Open the Settings on the display of the panel after a tap, where they opened on the display under the pointer.
+- Bring open Settings over an app in full screen at a click on the gear, where they could stay on the desktop.
+- Show Settings on a desktop with the Dock icon, the menus and the active colors of mpm, where their buttons could stay gray.
 - Raise the GNOME Shell extension to `8.4.3`, which stops the package managers of a check that runs too long, and says so in its menu.
 - Bundle mpm `8.4.0`, which finds `pip`, and never starts the first-run setup of cpan, which wrote to `~/.zshrc`.
 

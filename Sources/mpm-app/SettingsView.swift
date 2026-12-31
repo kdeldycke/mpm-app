@@ -1,6 +1,7 @@
 import AppKit
 import ColorSync
 import MPMKit
+import OSLog
 import ServiceManagement
 import SwiftUI
 
@@ -25,6 +26,8 @@ import SwiftUI
 /// activation of a regular app whose Settings are open on a desktop Space moves
 /// the screen there. The Settings open over the app, with no Dock icon and no
 /// menus of mpm, and mpm gives the focus back to the app once they close.
+/// Settings that end on a desktop Space, like when that app leaves full screen,
+/// make mpm a regular app again: see `becomeRegularOnDesktop`.
 ///
 /// Settings that the user closed open fresh: at their ideal size, in the
 /// middle of the screen of the panel, on their first pane or the pane that the
@@ -46,6 +49,8 @@ enum SettingsWindow {
     /// Asks Settings already open to show the pane in the object of the
     /// notification.
     static let showPaneNotification = Notification.Name("run.mpm.app.showSettingsPane")
+
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "mpm-app", category: "settings")
 
     /// - Parameters:
     ///   - pane: The pane to show, or nil for the first pane of fresh Settings and
@@ -77,8 +82,14 @@ enum SettingsWindow {
             window?.collectionBehavior.remove(.fullScreenNone)
             window?.collectionBehavior.insert(.fullScreenAuxiliary)
             // Do not activate mpm here: it would leave the full-screen Space.
-            if wasOpen {
-                window?.orderFrontRegardless()
+            // Without an activation, Settings open on another Space can stay
+            // there. So they leave the screen first, then open on this one like
+            // Settings that the user closed.
+            if wasOpen, let window, !window.isOnActiveSpace || window.screen != screen {
+                window.orderOut(nil)
+                if window.screen != screen {
+                    center(window, on: screen)
+                }
             }
         } else {
             NSApp.setActivationPolicy(.regular)
@@ -118,6 +129,7 @@ enum SettingsWindow {
                 window.makeKeyAndOrderFront(nil)
             }
             window.orderFrontRegardless()
+            logState("Settings opened, already open: \(wasOpen), full screen: \(fullScreen)")
         }
     }
 
@@ -150,8 +162,9 @@ enum SettingsWindow {
         return FullScreenSpace.isShown(on: display, in: spaces as? [[String: Any]] ?? [])
     }
 
-    /// Watch for the close of the Settings and for the activation of another
-    /// app, from the first opening of the Settings.
+    /// Watch for the close of the Settings, for the activation of mpm and of
+    /// another app, and for another Space or screen under the Settings, from
+    /// the first opening of the Settings.
     private static var observers: [NSObjectProtocol] = []
 
     private static func observe() {
@@ -174,6 +187,25 @@ enum SettingsWindow {
             center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { _ in
                 MainActor.assumeIsolated {
                     becomeAccessoryIfDone()
+                }
+            },
+            center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: nil) { _ in
+                MainActor.assumeIsolated {
+                    becomeRegularOnDesktop()
+                }
+            },
+            center.addObserver(forName: NSWindow.didChangeScreenNotification, object: nil, queue: nil) { note in
+                MainActor.assumeIsolated {
+                    if let moved = note.object as? NSWindow, isSettings(moved) {
+                        becomeRegularOnDesktop()
+                    }
+                }
+            },
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: nil
+            ) { _ in
+                MainActor.assumeIsolated {
+                    becomeRegularOnDesktop()
                 }
             },
         ]
@@ -200,6 +232,34 @@ enum SettingsWindow {
         if window?.isVisible != true, !NSApp.isActive {
             NSApp.setActivationPolicy(.accessory)
         }
+    }
+
+    /// Makes an accessory mpm a regular app again once its Settings show on a
+    /// desktop Space, as when they open there. When mpm is active, the Settings
+    /// also become the key window: without that, they can keep the gray look of
+    /// a window in the background.
+    private static func becomeRegularOnDesktop() {
+        guard let window, window.isVisible, window.isOnActiveSpace, let screen = window.screen,
+            NSApp.activationPolicy() == .accessory, !showsFullScreenSpace(screen)
+        else {
+            return
+        }
+        NSApp.setActivationPolicy(.regular)
+        if NSApp.isActive {
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
+        }
+        logState("Settings on a desktop Space")
+    }
+
+    /// Writes what decides the look of the Settings to the system log.
+    private static func logState(_ event: String) {
+        let policy = NSApp.activationPolicy() == .regular ? "regular" : "accessory"
+        let space = window?.isOnActiveSpace == true
+        let key = window?.isKeyWindow == true
+        log.notice(
+            "\(event, privacy: .public): mpm is \(policy, privacy: .public), active: \(NSApp.isActive), Settings on the current Space: \(space), key: \(key)"
+        )
     }
 
     /// Centers `window` in the visible part of `screen`, shrunk to fit it.
