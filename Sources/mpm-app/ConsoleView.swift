@@ -16,9 +16,6 @@ struct ConsoleView: View {
     /// The columns of the aligned table of the panel, when it is on: see
     /// `PanelView.columns`.
     let columns: ColumnWidths?
-    /// Space between the padding of the console and the icon column of the
-    /// panel, where its stop and close buttons go.
-    let iconInset: CGFloat
 
     /// Space between the rows of the console.
     static let spacing: CGFloat = 6
@@ -52,7 +49,7 @@ struct ConsoleView: View {
                     titleButton("xmark.circle", name: "Close", action: store.dismissJob)
                 }
             }
-            .padding(.trailing, iconInset)
+            .padding(.trailing, OutdatedList.inset)
             .wrapsInPanel()
             .modifier(RowHeight())
             commandLine
@@ -68,13 +65,13 @@ struct ConsoleView: View {
                     .wrapsInPanel()
             } else {
                 if let report = job.report {
-                    ChangeReportView(report: report, columns: columns, iconInset: iconInset)
+                    ChangeReportView(report: report, columns: columns)
                 }
                 failures
             }
             logRow
             if logExpanded {
-                CommandLogView(lines: job.lines, iconInset: iconInset) {
+                CommandLogView(lines: job.lines) {
                     job.transcript
                 }
                 .padding(.leading, Self.textInset)
@@ -176,10 +173,8 @@ struct ConsoleView: View {
     /// row low: a taller area would cover the button above.
     private var commandLine: some View {
         let height = PanelInput.shared.rowHeight(showsTouchTargets: showsTouchTargets)
-        return CommandLineView(
-            command: job.command, iconInset: iconInset, touchHeight: height ?? Self.commandTouchHeight
-        )
-        .modifier(RowHeight(lineHeight: CopyButton.height))
+        return CommandLineView(command: job.command, touchHeight: height ?? Self.commandTouchHeight)
+            .modifier(RowHeight(lineHeight: CopyButton.height))
     }
 
     /// The height of the touch area of the copy button of the command under a
@@ -224,8 +219,6 @@ struct ChangeReportView: View {
     let report: ChangeReport
     /// The columns of the aligned table of the panel, when it is on.
     let columns: ColumnWidths?
-    /// Space between the right edge of the report and the icon column.
-    let iconInset: CGFloat
 
     /// How much further right than the names of the list the names of the
     /// report start: the marks go before them.
@@ -264,7 +257,7 @@ struct ChangeReportView: View {
         }
         .padding(.vertical, 2)
         // The labels end where the count badges of the list end.
-        .padding(.trailing, iconInset + PackageRowLabel.iconWidth + OutdatedList.headerSpacing)
+        .padding(.trailing, OutdatedList.inset + PackageRowLabel.iconWidth + OutdatedList.headerSpacing)
         .help("\(change.managerID): \(change.packageID)")
     }
 

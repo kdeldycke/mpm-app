@@ -876,7 +876,7 @@ struct SettingsView: View {
                 // of an icon.
                 CommandFailureView(
                     title: "mpm failed to list the managers", failure: failure,
-                    markWidth: PackageRowLabel.iconWidth, iconInset: OutdatedList.inset
+                    markWidth: PackageRowLabel.iconWidth
                 )
             } else if store.managersInventory.isEmpty {
                 HStack(spacing: 8) {

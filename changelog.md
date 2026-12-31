@@ -5,6 +5,7 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- Keep the icons at the right edge of the panel in one column beside a scroll bar that always shows, as with a mouse.
 - Pass the cooldown policy of the Settings to mpm when the app does not know the version of mpm, where an upgrade ran without it.
 - Stop the package managers of a check that runs for over 15 minutes, and say in the panel that mpm did not end in time.
 - Keep the search field on while it holds a text, where a search could hide the errors of a check with no way to clear it.
