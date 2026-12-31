@@ -32,6 +32,8 @@ name: 📦 Package
       - .github/workflows/package.yaml
       - Package.swift
       - Sources/**
+      - docs/assets/app-icon-1024.png
+      - license
       - tools/**
       - vendor/mpm.json
   pull_request:
@@ -39,6 +41,8 @@ name: 📦 Package
       - .github/workflows/package.yaml
       - Package.swift
       - Sources/**
+      - docs/assets/app-icon-1024.png
+      - license
       - tools/**
       - vendor/mpm.json
 

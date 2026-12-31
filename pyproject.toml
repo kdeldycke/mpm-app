@@ -240,13 +240,15 @@ regexes = [ "^Ed25519PrivateKey$" ]
 
 [tool.repomatic]
 # A Swift package: its tests depend on the SwiftPM manifest, the sources, the
-# tests and the workflows that `WorkflowTests` reads, none of which the Python
-# defaults of the `paths:` filter name.
+# tests, the workflows that `WorkflowTests` reads and the version above, which
+# `AppVersionTests` reads. The Python defaults of the `paths:` filter name the
+# last one only.
 workflow.paths."tests.yaml" = [
   ".github/workflows/*.yaml",
   "Package.swift",
   "Sources/**",
   "Tests/**",
+  "pyproject.toml",
 ]
 # The landing page of the docs shows the version that each of these files holds.
 workflow.extend-paths."docs.yaml" = [
