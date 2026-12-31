@@ -14,6 +14,7 @@
 - Show the check mark of a second copy for as long as the one of the first copy.
 - Read *Upgrade* in VoiceOver after the versions of an outdated package, where its arrow had no name.
 - Open the Settings on the display of the panel after a tap, where they opened on the display under the pointer.
+- Raise the GNOME Shell extension to `8.4.3`, which stops the package managers of a check that runs too long, and says so in its menu.
 
 ## [`0.5.0` (2026-12-31)](https://github.com/kdeldycke/mpm-app/compare/v0.4.0...v0.5.0)
 

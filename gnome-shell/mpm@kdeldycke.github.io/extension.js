@@ -358,6 +358,11 @@ class MpmIndicator extends PanelMenu.Button {
             const result = await Mpm.runCommand(
                 Mpm.outdatedArgv(mpm, timeout, options),
                 cancellable, watchdog);
+            if (result.timedOut) {
+                this._setError(
+                    _('mpm did not end within %d seconds.').format(watchdog));
+                return;
+            }
             /* The exit status is the test for a failed check. stderr alone is
              * not enough: a --verbosity option from mpm-options replaces the
              * CRITICAL value that outdatedArgv() sets, and a successful check

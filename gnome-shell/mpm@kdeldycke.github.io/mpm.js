@@ -35,6 +35,14 @@ export const SHELL_ENV_MIN_VERSION = [8, 0, 0];
  * refresh. */
 export const MPM_TIMEOUT = 60;
 
+/* The signal of Ctrl+C, which GLib does not name. On this signal, mpm stops the
+ * package managers that it runs. SIGKILL ends mpm alone, and they run on. */
+const SIGINT = 2;
+
+/* Seconds between the interrupt of a command and its SIGKILL. The launcher in
+ * the mpm binary gives mpm 5 seconds. */
+const INTERRUPT_GRACE = 10;
+
 /* Command offered when no mpm is found. bar_plugin.py offers the same command
  * in its own menu, and gnome-shell/tests/test_gnome_extension.py checks that
  * the two are equal. uv may be missing too, and the documentation item next to it covers
@@ -167,15 +175,21 @@ export function compareVersions(left, right) {
  *   disabled. This parameter is required and has no default: a caller with
  *   nothing to cancel would leave the watchdog below as the one source that
  *   `disable()` cannot stop.
- * @param {number} watchdogSeconds - Kill the command after this delay. Use 0
- *   for no watchdog. mpm's own `--timeout` option limits each manager command
+ * @param {number} watchdogSeconds - Interrupt the command after this delay. Use
+ *   0 for no watchdog. mpm's own `--timeout` option limits each manager command
  *   that mpm runs, and it does not limit a hung mpm process.
- * @returns {Promise<{status: number, stdout: string, stderr: string}>}
+ * @param {number} graceSeconds - Kill a command that ignores the interrupt of
+ *   the watchdog after this delay.
+ * @returns {Promise<{status: number, stdout: string, stderr: string,
+ *   timedOut: boolean}>} the exit status, or -1 for a command that a signal or
+ *   the watchdog stopped. `timedOut` is true for the watchdog.
  */
-export async function runCommand(argv, cancellable, watchdogSeconds = 0) {
+export async function runCommand(
+    argv, cancellable, watchdogSeconds = 0, graceSeconds = INTERRUPT_GRACE) {
     const proc = Gio.Subprocess.new(
         argv,
         Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+    let timedOut = false;
     let watchdogId = 0;
     const clearWatchdog = () => {
         if (watchdogId) {
@@ -183,33 +197,47 @@ export async function runCommand(argv, cancellable, watchdogSeconds = 0) {
             watchdogId = 0;
         }
     };
-    /* Cancelling communicate_utf8_async stops the read only, and the child
-     * process keeps running. This handler kills the child and removes the
-     * watchdog at once, and it does not wait for the abandoned read to end. A
-     * main loop source that still exists after disable() keeps firing, and the
-     * session may be locked by then. */
-    const cancelId = cancellable.connect(() => {
-        clearWatchdog();
-        proc.force_exit();
-    });
-    if (watchdogSeconds > 0) {
+    const startWatchdog = (seconds, stop) => {
         watchdogId = GLib.timeout_add_seconds(
-            GLib.PRIORITY_DEFAULT, watchdogSeconds, () => {
+            GLib.PRIORITY_DEFAULT, seconds, () => {
                 watchdogId = 0;
-                proc.force_exit();
+                stop();
                 return GLib.SOURCE_REMOVE;
             });
+    };
+    /* Cancelling communicate_utf8_async stops the read only, and the child
+     * process keeps running. This handler interrupts the child and removes the
+     * watchdog at once, and it does not wait for the abandoned read to end. A
+     * main loop source that still exists after disable() keeps firing, and the
+     * session may be locked by then. So no source waits here to kill a child
+     * that ignores the interrupt: only a child that the watchdog interrupted
+     * before is killed. */
+    const cancelId = cancellable.connect(() => {
+        clearWatchdog();
+        if (timedOut)
+            proc.force_exit();
+        else
+            proc.send_signal(SIGINT);
+    });
+    if (watchdogSeconds > 0) {
+        startWatchdog(watchdogSeconds, () => {
+            timedOut = true;
+            proc.send_signal(SIGINT);
+            startWatchdog(graceSeconds, () => proc.force_exit());
+        });
     }
     try {
         const [stdout, stderr] =
             await proc.communicate_utf8_async(null, cancellable);
         return {
-            /* get_exit_status() fails an assertion when a signal killed the
-             * process, and force_exit kills it with SIGKILL. Report that case
-             * as -1. */
-            status: proc.get_if_exited() ? proc.get_exit_status() : -1,
+            /* get_exit_status() fails an assertion when a signal ended the
+             * process. An interrupted mpm can also exit with code 0, which
+             * would read as a success. Report both cases as -1. */
+            status: !timedOut && proc.get_if_exited()
+                ? proc.get_exit_status() : -1,
             stdout: stdout ?? '',
             stderr: stderr ?? '',
+            timedOut,
         };
     } finally {
         clearWatchdog();
@@ -225,7 +253,7 @@ export async function runCommand(argv, cancellable, watchdogSeconds = 0) {
  * @param {string[]} mpm - The mpm argv to probe.
  * @param {Gio.Cancellable} cancellable - Cancelled when the extension is
  *   disabled.
- * @param {number} watchdogSeconds - Kill a probe that does not end.
+ * @param {number} watchdogSeconds - Interrupt a probe that does not end.
  * @returns {Promise<{runnable: boolean, upToDate: boolean,
  *   version: number[]|null, release: string|null, error: string|null}>}
  */
@@ -240,6 +268,8 @@ export async function probeMpm(mpm, cancellable, watchdogSeconds = 30) {
     } catch (error) {
         return noVersion(false, String(error));
     }
+    if (result.timedOut)
+        return noVersion(false, `no answer within ${watchdogSeconds} seconds`);
     if (result.status !== 0 || result.stderr)
         return noVersion(false, result.stderr || `exit code ${result.status}`);
     const version = parseVersion(result.stdout);
