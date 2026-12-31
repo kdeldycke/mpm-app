@@ -44,7 +44,7 @@
 		"errors": []
 	},
 	"mas": {
-		"name": "Mac AppStore",
+		"name": "Mac App Store",
 		"id": "mas",
 		"supported": true,
 		"cli_path": "/opt/homebrew/bin/mas",
