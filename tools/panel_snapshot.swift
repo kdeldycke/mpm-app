@@ -1,7 +1,5 @@
 // Renders the Settings of mpm.app to a PNG file for the documentation, or its
-// menu bar panel: with the update row of the app, after a failed check, after an
-// upgrade that opened no terminal, or during and after an upgrade in the panel,
-// for the tutorial.
+// menu bar panel in one of the states of `views`.
 //
 // tools/panel_screenshots_update.py compiles this file with the sources of the
 // app into one module, then runs it once per picture. The real panel cannot be
@@ -16,7 +14,9 @@
 // of a running upgrade and the one of a list that loads are drawn while the
 // stand-in waits. The gate opens after the draw, or before the call for the
 // other pictures. The check of the picture of a failed one runs with the gate
-// open, after a check that lists the packages.
+// open, after a check that lists the packages. With FAKE_MPM_CHECK_WAITS, the
+// stand-in waits before it lists the packages too, for the picture of the first
+// check.
 //
 // To probe how the real `MenuBarExtraWindow` behaves, like how it resizes, a
 // process can open its own panel through private AppKit API: read `_statusItem`
@@ -50,6 +50,16 @@ let loadingView = settingsViewPrefix + SettingsPane.managers.rawValue + "-loadin
 /// The view that draws the *Managers* pane once mpm failed to list the managers.
 let errorView = settingsViewPrefix + SettingsPane.managers.rawValue + "-error"
 
+/// The view that draws the panel during the first check, before any list.
+let firstCheckView = "panel-first-check"
+
+/// The view that draws the panel during a search for `searchedText`.
+let searchView = "panel-search"
+
+/// The text of that search: the name of a package, and a word in the name of the
+/// manager of other packages.
+let searchedText = "node"
+
 /// The view that draws the panel after a check that failed.
 let failedCheckView = "panel-check-failed"
 
@@ -59,11 +69,29 @@ let failedTerminalView = "panel-terminal-failed"
 /// The start of the name of a view that draws an upgrade.
 let upgradeViewPrefix = "panel-upgrade-"
 
-/// The views that a picture can draw: the panel in eight states, then each pane
-/// of the Settings, and the first one as it loads and after an error.
+/// How far an upgrade goes before its picture. The view of a stage takes its name
+/// after `upgradeViewPrefix`, and each other view of an upgrade draws one that
+/// ended.
+enum UpgradeStage: String {
+    /// mpm runs.
+    case running
+    /// A click on the spinner stopped the console, and mpm runs on.
+    case stopped
+    /// mpm ended.
+    case ended
+}
+
+/// The views that a picture can draw: the panel in each of its states, then each
+/// pane of the Settings, and the first one as it loads and after an error.
+///
+/// The user defaults alone tell `panel-ungrouped` from `panel`, and the answer of
+/// the stand-in `mpm` alone tells `panel-up-to-date` from it.
 let views =
-    ["panel", "panel-update", failedCheckView, failedTerminalView]
-    + ["running", "done", "outcomes", "unchanged"].map { upgradeViewPrefix + $0 }
+    [
+        "panel", "panel-ungrouped", firstCheckView, "panel-up-to-date", searchView, "panel-update", failedCheckView,
+        failedTerminalView,
+    ]
+    + ["running", "stopped", "done", "failed", "outcomes", "unchanged"].map { upgradeViewPrefix + $0 }
     + SettingsPane.allCases.map { settingsViewPrefix + $0.rawValue }
     + [loadingView, errorView]
 
@@ -75,11 +103,9 @@ let views =
 let offeredUpdate = PendingUpdate(version: "1.0.0", build: "1")
 let installedVersion = "0.9.2"
 
-/// The manager and the package that the pictures of an upgrade upgrade: the
-/// outdated fixture lists the package, and the recorded report of the stand-in
-/// `mpm` names it. The picture of the outcomes upgrades everything instead.
-let upgradedManager = "npm"
-let upgradedPackage = "typescript"
+/// The package that the picture of an upgrade upgrades, after its manager, like
+/// `npm/typescript`. The picture of the outcomes upgrades everything instead.
+let upgradedPackage = ProcessInfo.processInfo.environment["SNAPSHOT_UPGRADES"] ?? ""
 
 /// Seconds the last check is made to look old before the panel is drawn.
 ///
@@ -151,9 +177,11 @@ func runLoop(for timeout: TimeInterval, until done: () -> Bool) -> Bool {
 }
 
 /// Hosts the panel in `window`, at the size the panel asks for. The panel shows
-/// the update row of `updater`, when it has one.
+/// the update row of `updater`, when it has one, and what `search` finds.
 @MainActor
-func hostPanel(store: AppStore, updater: AppUpdater?, in window: NSWindow) -> NSViewController {
+func hostPanel(
+    store: AppStore, updater: AppUpdater?, search: String?, in window: NSWindow
+) -> NSViewController? {
     let root = PanelView()
         .environment(store)
         .environment(updater)
@@ -163,9 +191,22 @@ func hostPanel(store: AppStore, updater: AppUpdater?, in window: NSWindow) -> NS
     hosting.appearance = window.appearance
     window.contentView = hosting
     // Let the measures taken during layout feed back into the state.
-    for _ in 0..<3 {
-        hosting.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+    func settle() {
+        for _ in 0..<3 {
+            hosting.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        }
+    }
+    settle()
+    if let search {
+        guard let field: NSSearchField = descendants(of: hosting).first, field.isEnabled else {
+            print("no search field to type in")
+            return nil
+        }
+        // What a key press does: the field changes its text, then sends its action.
+        field.stringValue = search
+        field.sendAction(field.action, to: field.target)
+        settle()
     }
     let size = hosting.fittingSize
     window.setContentSize(size)
@@ -175,18 +216,19 @@ func hostPanel(store: AppStore, updater: AppUpdater?, in window: NSWindow) -> NS
     return controller
 }
 
+/// The views under `view` of the type that the caller asks for, at any depth.
+@MainActor
+func descendants<Kind: NSView>(of view: NSView) -> [Kind] {
+    view.subviews.flatMap { subview in
+        [subview as? Kind].compactMap { $0 } + descendants(of: subview)
+    }
+}
+
 /// The scroll views of the Settings, narrowest first: the list of the sidebar,
 /// then the form of the pane.
 @MainActor
 func scrollViews(in view: NSView) -> [NSScrollView] {
-    var found: [NSScrollView] = []
-    func collect(_ view: NSView) {
-        if let scrollView = view as? NSScrollView {
-            found.append(scrollView)
-        }
-        view.subviews.forEach(collect)
-    }
-    collect(view)
+    let found: [NSScrollView] = descendants(of: view)
     return found.sorted { $0.frame.width < $1.frame.width }
 }
 
@@ -419,31 +461,29 @@ func openGate(_ path: String) {
     }
 }
 
-/// Finds the package that the pictures upgrade, and its manager, in the list of
-/// the panel.
+/// Finds `upgradedPackage` and its manager in the list of the panel.
 @MainActor
 func packageToUpgrade(in store: AppStore) -> (package: OutdatedPackage, manager: ManagerOutdated)? {
-    guard let manager = store.snapshot?.managers.first(where: { $0.id == upgradedManager }),
-        let package = manager.packages.first(where: { $0.id == upgradedPackage })
-    else {
-        print("the snapshot lists no \(upgradedPackage) of \(upgradedManager)")
-        return nil
+    for manager in store.snapshot?.managers ?? [] {
+        if let package = manager.packages.first(where: { "\(manager.id)/\($0.id)" == upgradedPackage }) {
+            return (package, manager)
+        }
     }
-    return (package, manager)
+    print("the snapshot lists no package \(upgradedPackage)")
+    return nil
 }
 
-/// Starts an upgrade from the panel, then waits until it runs, or until it
-/// ended and the check that follows it ended too.
+/// Starts an upgrade from the panel, then waits until it reaches `stage`. A stop
+/// or an end starts a check, whose end it waits for too.
 ///
 /// - Parameters:
-///   - gate: The file that lets the stand-in `mpm` answer.
+///   - gate: The file that lets the stand-in `mpm` answer. It opens first for an
+///     upgrade that ends, so the stand-in answers at once.
 ///   - everything: Whether to upgrade everything, in place of `upgradedPackage`.
-///   - finished: Whether to wait for the end of the upgrade. The gate opens
-///     first then, so the stand-in answers at once.
 @MainActor
-func upgrade(store: AppStore, gate: String, everything: Bool, finished: Bool) -> Bool {
+func upgrade(store: AppStore, gate: String, everything: Bool, until stage: UpgradeStage) -> Bool {
     let checked = store.snapshot?.generatedAt
-    if finished {
+    if stage == .ended {
         openGate(gate)
     }
     if everything {
@@ -454,8 +494,16 @@ func upgrade(store: AppStore, gate: String, everything: Bool, finished: Bool) ->
         }
         store.upgradePackage(package, manager: manager)
     }
-    guard finished else {
-        return runLoop(for: 30) { store.isJobRunning }
+    if stage != .ended {
+        guard runLoop(for: 30, until: { store.isJobRunning }) else {
+            return false
+        }
+    }
+    if stage == .running {
+        return true
+    }
+    if stage == .stopped {
+        store.cancelActiveJob()
     }
     // The check after the upgrade ends with a new snapshot.
     return runLoop(for: 90) {
@@ -501,20 +549,22 @@ func render() -> Int32 {
         openGate(gate)
     }
 
-    // The store refreshes on its own at start: wait for that refresh to end.
+    // The store refreshes on its own at start: wait for that refresh to end, or
+    // to run for the picture of the first check.
     let store = AppStore()
     _ = runLoop(for: 90) {
         let refreshDone = !store.isRefreshing && (store.snapshot != nil || store.lastRefreshError != nil)
-        return refreshDone && store.mpmVersion != nil
+        return (view == firstCheckView ? store.isRefreshing : refreshDone) && store.mpmVersion != nil
     }
-    guard let snapshot = store.snapshot else {
+    if let snapshot = store.snapshot {
+        print(
+            "snapshot: \(snapshot.totalOutdated) packages, \(snapshot.managers.count) managers, "
+                + "\(snapshot.totalErrors) errors"
+        )
+    } else if view != firstCheckView {
         print("no snapshot: \(store.lastRefreshError?.transcript ?? "the refresh did not end")")
         return 1
     }
-    print(
-        "snapshot: \(snapshot.totalOutdated) packages, \(snapshot.managers.count) managers, "
-            + "\(snapshot.totalErrors) errors"
-    )
 
     let window = KeyLookWindow(
         contentRect: NSRect(x: 0, y: 0, width: 400, height: 400),
@@ -566,11 +616,12 @@ func render() -> Int32 {
         }
     }
     if view.hasPrefix(upgradeViewPrefix) {
+        let stage = UpgradeStage(rawValue: String(view.dropFirst(upgradeViewPrefix.count))) ?? .ended
         let reached = upgrade(
             store: store,
             gate: gate,
             everything: view == upgradeViewPrefix + "outcomes",
-            finished: view != upgradeViewPrefix + "running"
+            until: stage
         )
         guard reached else {
             print("the upgrade did not reach the stage of \(view)")
@@ -578,7 +629,14 @@ func render() -> Int32 {
         }
     }
     store.pinSnapshotDate(Date().addingTimeInterval(-footerAge))
-    let controller = hostPanel(store: store, updater: updater, in: window)
+    let search = view == searchView ? searchedText : nil
+    guard let controller = hostPanel(store: store, updater: updater, search: search, in: window) else {
+        return 1
+    }
+    guard view != firstCheckView || (store.isRefreshing && store.snapshot == nil) else {
+        print("the stand-in mpm answered before the picture")
+        return 1
+    }
     return writePNG(of: controller.view, to: output)
 }
 

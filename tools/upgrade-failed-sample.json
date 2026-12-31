@@ -1,0 +1,20 @@
+{
+	"brew": {
+		"id": "brew",
+		"name": "Homebrew Formulae",
+		"packages": [
+			{
+				"id": "node",
+				"name": null,
+				"from_version": "25.1.0",
+				"to_version": "25.2.1",
+				"status": "still outdated",
+				"released": null,
+				"eligible": null
+			}
+		],
+		"errors": [
+			"Error: A `brew upgrade --quiet --yes node --formula` process has already locked /opt/homebrew/Cellar/node.\nPlease wait for it to finish or terminate it to continue."
+		]
+	}
+}

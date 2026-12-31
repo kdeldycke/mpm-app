@@ -20,6 +20,9 @@ from panel_screenshots_update import (
     ASSETS,
     BANNER_RENDER,
     CONFIGURATION_ERROR,
+    FAILED,
+    FAILED_REPORT,
+    FIXTURE,
     MANAGERS_FIXTURE,
     OUTCOMES_REPORT,
     POINTER_RENDERS,
@@ -189,46 +192,62 @@ def test_stand_in_fails_a_check_once_its_gate_is_open(
     assert second.stderr == CONFIGURATION_ERROR
 
 
+@pytest.mark.parametrize(
+    ("variables", "code"),
+    [({}, 0), ({"FAKE_MPM_UPGRADE_EXIT": "1"}, 1)],
+    ids=["success", "failure"],
+)
 def test_stand_in_reports_an_upgrade_then_lists_the_packages_left(
-    stand_in: Path, upgrade_environment: dict[str, str]
+    stand_in: Path,
+    upgrade_environment: dict[str, str],
+    variables: dict[str, str],
+    code: int,
 ) -> None:
     """Report an upgrade once its gate is open, then list the packages left.
 
-    The listing comes from `FAKE_MPM_OUTDATED_AFTER` in place of `FAKE_MPM_OUTDATED`.
+    The listing comes from `FAKE_MPM_OUTDATED_AFTER` in place of `FAKE_MPM_OUTDATED`,
+    and the exit code of the upgrade from `FAKE_MPM_UPGRADE_EXIT`.
     """
-    before = run(stand_in, ("outdated",), upgrade_environment)
+    environment = {**upgrade_environment, **variables}
+    before = run(stand_in, ("outdated",), environment)
     assert before.stdout == '{"apple": "1.2.3"}\n'
-    Path(upgrade_environment["FAKE_MPM_GATE"]).touch()
-    result = run(stand_in, UPGRADE, upgrade_environment)
-    assert (result.returncode, result.stdout) == (0, '{"orchard": {"packages": []}}\n')
-    after = run(stand_in, ("outdated",), upgrade_environment)
+    Path(environment["FAKE_MPM_GATE"]).touch()
+    result = run(stand_in, UPGRADE, environment)
+    assert (result.returncode, result.stdout) == (
+        code,
+        '{"orchard": {"packages": []}}\n',
+    )
+    after = run(stand_in, ("outdated",), environment)
     assert after.stdout == '{"apple": "1.2.4"}\n'
 
 
 @pytest.mark.parametrize(
-    ("arguments", "answer", "upgraded"),
+    ("variables", "arguments", "answer", "upgraded"),
     [
-        (UPGRADE, '{"orchard": {"packages": []}}\n', True),
-        (("managers", "--view", "supported"), '{"pear": "4.5.6"}\n', False),
+        ({}, UPGRADE, '{"orchard": {"packages": []}}\n', True),
+        ({}, ("managers", "--view", "supported"), '{"pear": "4.5.6"}\n', False),
+        ({"FAKE_MPM_CHECK_WAITS": "1"}, ("outdated",), '{"apple": "1.2.3"}\n', False),
     ],
-    ids=["upgrade", "managers"],
+    ids=["upgrade", "managers", "check"],
 )
 def test_stand_in_holds_its_answer_until_its_gate_opens(
     stand_in: Path,
     upgrade_environment: dict[str, str],
+    variables: dict[str, str],
     arguments: tuple[str, ...],
     answer: str,
     upgraded: bool,
 ) -> None:
     """Answer only once the file of `FAKE_MPM_GATE` exists.
 
-    An upgrade leaves its marker with its answer, and no other call leaves one.
+    A check waits only with `FAKE_MPM_CHECK_WAITS`. An upgrade leaves its marker with
+    its answer, and no other call leaves one.
     """
     process = subprocess.Popen(
         ["sh", str(stand_in), *arguments],
         stdout=subprocess.PIPE,
         encoding="UTF-8",
-        env={**os.environ, **upgrade_environment},
+        env={**os.environ, **upgrade_environment, **variables},
         text=True,
     )
     try:
@@ -326,6 +345,24 @@ def test_each_picture_has_a_touch_twin(view: str, preferences: tuple[str, ...]) 
     assert (view, f"{view}-touch", (*preferences, *TOUCH_TARGETS)) in RENDERS
 
 
+@pytest.mark.parametrize("view", [view for view, _ in POINTER_RENDERS])
+def test_a_page_shows_each_state(view: str) -> None:
+    """Show each state on a page of the app, with one picture per tab."""
+    pictures = {
+        f"{view}{twin}-{appearance}.png"
+        for twin in ("", "-touch")
+        for appearance in ("light", "dark")
+    }
+    assert pictures <= {path.name for path in ASSETS.glob("*.png")}
+    pages = [
+        path.read_text(encoding="UTF-8") for path in (ROOT / "docs/app").glob("*.md")
+    ]
+    assert any(
+        pictures <= set(re.findall(r"\.\./assets/([\w-]+\.png)", page))
+        for page in pages
+    )
+
+
 def test_the_banner_shows_the_pictures_of_the_plain_panel() -> None:
     """Keep the names that the stylesheet of the banner loads."""
     stylesheet = (ASSETS / "app-banner.css").read_text(encoding="UTF-8")
@@ -359,6 +396,30 @@ def test_upgrade_answers_take_the_upgraded_package_off_the_list(
     assert packages(answers["FAKE_MPM_OUTDATED_AFTER"]) == (
         packages(answers["FAKE_MPM_OUTDATED"]) - {UPGRADED}
     )
+
+
+def test_upgrade_answers_keep_the_package_of_a_failed_upgrade() -> None:
+    """Report the package as still outdated, with an error, and keep it on the list."""
+    answers = upgrade_answers("panel-upgrade-failed")
+    report = answers["FAKE_MPM_UPGRADE_REPORT"]
+    assert packages(report) == {FAILED}
+    assert [package["status"] for package in report[FAILED[0]]["packages"]] == [
+        "still outdated"
+    ]
+    assert len(report[FAILED[0]]["errors"]) == 1
+    assert FAILED in packages(answers["FAKE_MPM_OUTDATED"])
+    assert answers["FAKE_MPM_OUTDATED_AFTER"] == answers["FAKE_MPM_OUTDATED"]
+
+
+def test_upgrade_answers_list_no_package_when_all_are_up_to_date() -> None:
+    """Keep each manager of the listing, with no package and no error."""
+    outdated = upgrade_answers("panel-up-to-date")["FAKE_MPM_OUTDATED"]
+    assert outdated.keys() == json.loads(FIXTURE.read_text(encoding="UTF-8")).keys()
+    assert [
+        entry
+        for manager in outdated.values()
+        for entry in (*manager["packages"], *manager["errors"])
+    ] == []
 
 
 def test_upgrade_answers_list_what_the_upgrade_left_outdated() -> None:
@@ -403,7 +464,25 @@ def test_outcomes_report_sorts_the_packages_of_each_manager() -> None:
 
 
 @pytest.mark.parametrize(
-    "path", [OUTCOMES_REPORT, UPGRADE_REPORT], ids=["everything", "one package"]
+    "path", [FAILED_REPORT, UPGRADE_REPORT], ids=["failure", "success"]
+)
+def test_upgrade_reports_take_the_versions_of_the_listing(path: Path) -> None:
+    """Move a package between the two versions that the panel shows on its row."""
+    listing = json.loads(FIXTURE.read_text(encoding="UTF-8"))
+    for manager_id, manager in json.loads(path.read_text(encoding="UTF-8")).items():
+        listed = {
+            package["id"]: (package["installed_version"], package["latest_version"])
+            for package in listing[manager_id]["packages"]
+        }
+        for package in manager["packages"]:
+            versions = (package["from_version"], package["to_version"])
+            assert versions == listed[package["id"]]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [FAILED_REPORT, OUTCOMES_REPORT, UPGRADE_REPORT],
+    ids=["failure", "everything", "one package"],
 )
 def test_upgrade_reports_name_the_managers_as_the_settings_do(path: Path) -> None:
     """Give each manager the name that mpm gives it, which the Settings list."""

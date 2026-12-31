@@ -13,8 +13,11 @@ name: 🧰 Test tools
       - Sources/mpm-app/MPMApp.swift
       - bar-plugin/docs/outdated-sample.json
       - changelog.md
+      - docs/app/*.md
       - docs/appcast.xml
       - docs/assets/app-banner.css
+      - docs/assets/panel-*.png
+      - docs/assets/settings-*.png
       - pyproject.toml
       - tools/**
       - uv.lock
@@ -28,8 +31,11 @@ name: 🧰 Test tools
       - Sources/mpm-app/MPMApp.swift
       - bar-plugin/docs/outdated-sample.json
       - changelog.md
+      - docs/app/*.md
       - docs/appcast.xml
       - docs/assets/app-banner.css
+      - docs/assets/panel-*.png
+      - docs/assets/settings-*.png
       - pyproject.toml
       - tools/**
       - uv.lock
