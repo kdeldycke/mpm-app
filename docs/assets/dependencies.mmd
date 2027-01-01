@@ -24,6 +24,7 @@ flowchart LR
     bracex(["`bracex`"])
     certifi(["`certifi`"])
     charset_normalizer(["`charset-normalizer`"])
+    extra_platforms(["`extra-platforms`"])
     idna(["`idna`"])
     imagesize(["`imagesize`"])
     iniconfig(["`iniconfig`"])
@@ -45,10 +46,9 @@ flowchart LR
 
     subgraph grp_docs [--group docs]
         sphinx{{"`sphinx`"}}
-        click_extra{{"`click-extra >=10.2`"}}
+        click_extra{{"`click-extra >=10.6`"}}
         myst_parser{{"`myst-parser >=5.2`"}}
         furo{{"`furo >=2025.12.19`"}}
-        extra_platforms{{"`extra-platforms`"}}
         sphinx_copybutton{{"`sphinx-copybutton >=0.5.2`"}}
         sphinx_design{{"`sphinx-design`"}}
         sphinxext_opengraph{{"`sphinxext-opengraph >=0.13`"}}
@@ -90,10 +90,10 @@ flowchart LR
     click_extra --> docutils
     click_extra --> packaging
     click_extra --> click_0
-    click_extra --> extra_platforms
     click_extra --> tabulate
     click_extra --> wcmatch
     click_extra --> wcwidth
+    click_extra --> extra_platforms
     myst_parser --> sphinx
     myst_parser --> docutils
     myst_parser --> jinja2
@@ -193,7 +193,6 @@ flowchart LR
     style mpm_app stroke-width:3px
     style click_extra stroke-width:3px
     style cryptography stroke-width:3px
-    style extra_platforms stroke-width:3px
     style furo stroke-width:3px
     style myst_parser stroke-width:3px
     style pytest stroke-width:3px
