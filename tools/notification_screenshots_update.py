@@ -445,7 +445,7 @@ def close_cards() -> None:
         time.sleep(1.0)
 
 
-def photograph_card(text: tuple[str, str], frame: Path, previous: Path) -> Card:
+def photograph_card(text: tuple[str, ...], frame: Path, previous: Path) -> Card:
     """Photograph a notification, once it stands still and alone on the screen.
 
     A card slides in, and macOS can post a notification of its own at any time. So the
