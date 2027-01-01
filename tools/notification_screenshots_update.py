@@ -50,6 +50,12 @@ MARGIN = 16
 """Width of the wallpaper that a frame holds around the card, in points: the distance
 that macOS keeps between a card and the edge of the screen, or the menu bar."""
 
+ICON_COLUMNS = (18, 42)
+"""The columns of a card that its icon fills, in points from the left edge of the card.
+
+The icon starts at 14 points and is 32 points wide. Its rounded corners show the card, so
+these columns leave them out."""
+
 ATTEMPTS = 3
 """How many times a notification is posted before its picture fails."""
 
@@ -484,7 +490,8 @@ def photograph_card(text: tuple[str, ...], frame: Path, previous: Path) -> Card:
 
 
 def check_frame(frame: Path, card: Card, dark: bool) -> None:
-    """Refuse a frame at 1x, in the other appearance, or over a bare desktop.
+    """Refuse a frame at 1x, in the other appearance, over a bare desktop, or whose card
+    lacks the icon of the app.
 
     :param frame: The picture of `photograph_card`.
     :param card: The card in it.
@@ -514,12 +521,29 @@ def check_frame(frame: Path, card: Card, dark: bool) -> None:
     shade = brightness(MARGIN + 3, middle - 8, MARGIN + 9, middle + 8)
     # The gradient of the wallpaper reads 190 to 200 beside the card.
     ground = brightness(2, MARGIN, MARGIN - 4, MARGIN + card.height)
-    print(f"{frame.name}: card at {shade:.0f}, wallpaper at {ground:.0f}", flush=True)
+    # The icon holds a white box on a dark blue, which spreads over 190. Its place reads
+    # one shade in a card that macOS drew without it.
+    left, right = (MARGIN + column for column in ICON_COLUMNS)
+    half = (right - left) / 2
+    icon = [
+        desktop.pixel_brightness(rows[y], x, channels)
+        for y in range(int((middle - half) * scale), int((middle + half) * scale))
+        for x in range(int(left * scale), int(right * scale))
+    ]
+    spread = max(icon) - min(icon)
+    print(
+        f"{frame.name}: card at {shade:.0f}, wallpaper at {ground:.0f},"
+        f" icon over {spread}",
+        flush=True,
+    )
     if not (0 <= shade <= 130 if dark else 200 <= shade <= 255):
         msg = f"the card reads {shade:.0f}, which is not its appearance"
         raise RuntimeError(msg)
     if not 150 <= ground <= 240:
         msg = f"the wallpaper reads {ground:.0f} beside the card"
+        raise RuntimeError(msg)
+    if spread < 100:
+        msg = f"the card shows no icon: its place spreads over {spread}"
         raise RuntimeError(msg)
 
 

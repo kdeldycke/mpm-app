@@ -36,10 +36,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The docs take the pictures of macos-26. Its runners are short, so the Intel image answers first.
+        # Not macos-26-intel: its icon service fails, so a card has no icon, and its virtual display stays at 1x.
         os:
           - macos-26
-          - macos-26-intel
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
