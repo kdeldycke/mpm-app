@@ -25,7 +25,9 @@ import SwiftUI
 /// Over an app in full screen, mpm stays an accessory app: on macOS 27.3, the
 /// activation of a regular app whose Settings are open on a desktop Space moves
 /// the screen there. The Settings open over the app, with no Dock icon and no
-/// menus of mpm, and mpm gives the focus back to the app once they close.
+/// menus of mpm, and mpm gives the focus back to the app once they close. mpm
+/// becomes active only once the Settings stand on the Space of that app: see
+/// `activateOverFullScreen`.
 /// Settings that end on a desktop Space, like when that app leaves full screen,
 /// make mpm a regular app again: see `becomeRegularOnDesktop`.
 ///
@@ -75,6 +77,7 @@ enum SettingsWindow {
         // Settings left open on another Space come to the current Space. Without
         // this, the activation moves the screen to the Space of the window.
         let fullScreen = screen.map { showsFullScreenSpace($0) } ?? false
+        SettingsSession.shared.isOverFullScreen = fullScreen
         window?.collectionBehavior.insert(.moveToActiveSpace)
         observe()
         if fullScreen {
@@ -82,8 +85,8 @@ enum SettingsWindow {
             window?.collectionBehavior.remove(.fullScreenNone)
             window?.collectionBehavior.insert(.fullScreenAuxiliary)
             // Do not activate mpm here: it would leave the full-screen Space.
-            // Without an activation, Settings open on another Space can stay
-            // there. So they leave the screen first, then open on this one like
+            // Until mpm is active, Settings open on another Space can stay there.
+            // So they leave the screen first, then open on this one like
             // Settings that the user closed.
             if wasOpen, let window, !window.isOnActiveSpace || window.screen != screen {
                 window.orderOut(nil)
@@ -103,8 +106,7 @@ enum SettingsWindow {
                 return
             }
             if fullScreen {
-                // SwiftUI marks Settings as fullScreenNone. Replace that flag so
-                // the window can stay over a full-screen app.
+                // See `FullScreenCompanion`, which covers macOS 15 and later.
                 window.collectionBehavior.remove(.fullScreenNone)
                 window.collectionBehavior.insert(.fullScreenAuxiliary)
             }
@@ -129,8 +131,39 @@ enum SettingsWindow {
                 window.makeKeyAndOrderFront(nil)
             }
             window.orderFrontRegardless()
-            logState("Settings opened, already open: \(wasOpen), full screen: \(fullScreen)")
+            if fullScreen {
+                activateOverFullScreen()
+            }
+            // Once macOS has answered the activation.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                logState("Settings opened, already open: \(wasOpen), full screen: \(fullScreen)")
+            }
         }
+    }
+
+    /// Activates mpm once its Settings stand on the Space of the app in full
+    /// screen, and makes them the key window.
+    ///
+    /// Without the activation, macOS draws their controls gray, like those of a
+    /// window in the background, and the app behind gets the keys. But the window
+    /// server can take a moment to bring the window to the current Space, and an
+    /// activation before that moves the screen to the desktop Space of the window.
+    private static func activateOverFullScreen(attempts: Int = 20) {
+        guard let window, window.isVisible else {
+            return
+        }
+        guard isOnScreen(window) else {
+            guard attempts > 1 else {
+                logState("Settings not over the app in full screen")
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                activateOverFullScreen(attempts: attempts - 1)
+            }
+            return
+        }
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
     }
 
     private static var window: NSWindow? {
@@ -139,6 +172,14 @@ enum SettingsWindow {
 
     private static func isSettings(_ window: NSWindow) -> Bool {
         window.identifier?.rawValue == identifier || window.title.hasSuffix("Settings")
+    }
+
+    /// Whether the window server shows `window`, which it does on the current
+    /// Space only. `isOnActiveSpace` answers ahead of the window server.
+    private static func isOnScreen(_ window: NSWindow) -> Bool {
+        let number = CGWindowID(window.windowNumber)
+        let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], number) as? [[String: Any]]
+        return list?.first?[kCGWindowIsOnscreen as String] as? Bool == true
     }
 
     /// Whether `screen` shows the Space of an app in full screen. AppKit has no
@@ -244,6 +285,7 @@ enum SettingsWindow {
         else {
             return
         }
+        SettingsSession.shared.isOverFullScreen = false
         NSApp.setActivationPolicy(.regular)
         if NSApp.isActive {
             NSApp.activate()
@@ -303,6 +345,8 @@ final class SettingsSession {
     var generation = 0
     /// The pane that the view opens on when it builds anew.
     var pane = SettingsPane.managers
+    /// Whether the Settings stand over an app in full screen.
+    var isOverFullScreen = false
 }
 
 /// The Settings, built anew at each fresh open: see `SettingsWindow`.
@@ -310,6 +354,27 @@ struct SettingsRoot: View {
     var body: some View {
         SettingsView(pane: SettingsSession.shared.pane)
             .id(SettingsSession.shared.generation)
+            .modifier(FullScreenCompanion(isOn: SettingsSession.shared.isOverFullScreen))
+    }
+}
+
+/// Lets the Settings stand over an app in full screen.
+///
+/// SwiftUI marks the window of Settings as `fullScreenNone`, which keeps it on a
+/// desktop Space. It writes that flag again at a change of the size of a pane or
+/// of the active app, and the window then leaves the app in full screen. Only
+/// this modifier of macOS 15 stops that: on macOS 14, `SettingsWindow` removes
+/// the flag at each opening. Elsewhere, the Settings keep the flag, so that their
+/// zoom button does not take them to a Space of their own.
+private struct FullScreenCompanion: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.windowFullScreenBehavior(isOn ? .enabled : .automatic)
+        } else {
+            content
+        }
     }
 }
 
