@@ -111,9 +111,11 @@ USER_TCC = Path.home() / "Library" / "Application Support" / "com.apple.TCC" / "
 
 SYSTEM_TCC = Path("/Library/Application Support/com.apple.TCC/TCC.db")
 
-USERNOTED_DB = (
-    Path.home() / "Library" / "Group Containers" / "group.com.apple.usernoted" / "db2"
-) / "db"
+USERNOTED_GROUP = (
+    Path.home() / "Library" / "Group Containers" / "group.com.apple.usernoted"
+)
+
+USERNOTED_DB = USERNOTED_GROUP / "db2" / "db"
 
 DND_DB = Path.home() / "Library" / "DoNotDisturb" / "DB"
 
@@ -144,6 +146,22 @@ with timeout of 30 seconds
                     repeat with elem in (get entire contents of win)
                         try
                             set elemText to "  " & ((role of elem) as text)
+                            try
+                                set elemSub to (subrole of elem) as text
+                                set elemText to elemText & " subrole=" & elemSub
+                            end try
+                            try
+                                set elemAt to (position of elem) as text
+                                set elemText to elemText & " position=" & elemAt
+                            end try
+                            try
+                                set elemBox to (size of elem) as text
+                                set elemText to elemText & " size=" & elemBox
+                            end try
+                            try
+                                set elemValue to (value of elem) as text
+                                set elemText to elemText & " value=" & elemValue
+                            end try
                             set elemLabel to (name of elem) as text
                             set elemText to elemText & " name=" & elemLabel
                             set elemNote to (description of elem) as text
@@ -162,8 +180,8 @@ with timeout of 30 seconds
     return outText
 end timeout
 """
-"""Lists the windows of each process whose name holds `Notification`, with each element
-and its actions.
+"""Lists the windows of each process whose name holds `Notification`, with each element:
+its place, its text and its actions.
 
 `get` reads each list before the loop: without it, every property read fails, and the
 `try` hides the failure. AppleScript compares text without case, so the probe itself
@@ -686,6 +704,17 @@ def export_ncprefs(folders: Folders, stem: str) -> dict | None:
     return prefs
 
 
+def group_settings(folders: Folders, name: str) -> None:
+    """Record the files of the group container of `usernoted`.
+
+    macOS can keep the settings of Notification Center there, and no longer in
+    `com.apple.ncprefs`.
+    """
+    record(folders, name, ["ls", "-laR", str(USERNOTED_GROUP)])
+    for path in sorted((USERNOTED_GROUP / "Library" / "Preferences").glob("*.plist")):
+        record(folders, name, ["plutil", "-p", str(path)])
+
+
 def restart_notification_daemons(folders: Folders, name: str) -> None:
     """Restart `usernoted` and Notification Center, which hold the settings in memory.
 
@@ -858,13 +887,18 @@ def compare(first: Path, second: Path) -> str:
         return f"error-{type(exc).__name__}"
 
 
-def capture(folders: Folders, bundle: Bundle, index: int, stem: str) -> None:
+def capture(
+    folders: Folders, bundle: Bundle, index: int, stem: str, dump: bool = False
+) -> None:
     """Post the variant `index`, photograph its banner, then the rectangle once empty.
 
     The full screen comes first, and then the rectangle of the windows that came: a
     banner stays for about 5 seconds. Two photographs of the rectangle once the banner
     left are the control of the comparison: they read the same when nothing else
     moves there.
+
+    :param dump: Whether to list the accessibility elements of the banner too, which
+        say where its card sits in its window.
     """
     ready = folders.evidence / f"{stem}.ready"
     captured = folders.evidence / f"{stem}.captured"
@@ -895,6 +929,8 @@ def capture(folders: Folders, bundle: Bundle, index: int, stem: str) -> None:
         time.sleep(BANNER_SETTLE)
         shot(folders.evidence / f"{stem}-screen.png")
         shot(folders.evidence / f"{stem}-banner.png", rect)
+        if dump:
+            write(folders, f"{stem}-ax.txt", osascript(AX_DUMP))
         captured.touch()
         wait(process, HOLD + 20)
     print(output.read_text(encoding="UTF-8"), flush=True)
@@ -930,6 +966,7 @@ def host_start(folders: Folders) -> None:
     )
     windows(folders, "windows-start.txt")
     export_ncprefs(folders, "ncprefs-start")
+    group_settings(folders, "group-start.txt")
     rows = (
         "select service, client, client_type, auth_value, auth_reason"
         " from access order by service, client;"
@@ -1019,7 +1056,7 @@ def post_variants(folders: Folders) -> None:
     count = field(first_line(folders, "variants.txt", "variants count="), "count")
     total = int(count) if count.isdigit() else 0
     for index in range(1, total + 1):
-        capture(folders, APP, index, f"variant-{index:02d}")
+        capture(folders, APP, index, f"variant-{index:02d}", dump=index == 1)
         time.sleep(1.0)
 
 
@@ -1042,12 +1079,56 @@ def display_2x(folders: Folders) -> None:
     write(folders, "display2x.txt", f"rect={rect} banner-pixels={size}")
 
 
+MIRROR = "CGConfigureDisplayMirrorOfDisplay(config, original, created)"
+"""The call of the display helper that makes the screen of the runner a mirror."""
+
+BESIDE = (
+    "CGConfigureDisplayOrigin(config, created, 0, 0)"
+    " ?: CGConfigureDisplayOrigin(config, original, (int32_t)width, 0)"
+)
+"""The call that puts the screen of the runner right of the new display instead."""
+
+
+def display_beside(folders: Folders) -> None:
+    """Post two variants under the 2x display, with the screen of the runner beside it.
+
+    No screen is mirrored then. Each appearance gets a display of its own, over the
+    wallpaper of the docs, like the frames of the desktop.
+    """
+    if not authorized(folders, "app-settings.txt"):
+        write(folders, "beside.txt", "skipped: the app is not authorized")
+        return
+    helper = bar()
+    source = helper.VIRTUAL_DISPLAY_SOURCE
+    if source.count(MIRROR) != 1:
+        write(folders, "beside.txt", "skipped: the helper has no such call")
+        return
+    helper.VIRTUAL_DISPLAY_SOURCE = source.replace(MIRROR, BESIDE)
+    try:
+        for dark, appearance in ((False, "light"), (True, "dark")):
+            desktop().set_appearance(dark)
+            with helper.virtual_display():
+                desktop().set_wallpaper()
+                windows(folders, f"beside-windows-{appearance}.txt")
+                for index in (1, 7):
+                    stem = f"beside-{appearance}-variant-{index:02d}"
+                    capture(folders, APP, index, stem, dump=True)
+                    banner = folders.evidence / f"{stem}-banner.png"
+                    size = desktop().png_size(banner) if banner.is_file() else None
+                    write(folders, "beside.txt", f"{stem} banner-pixels={size}")
+                    time.sleep(1.0)
+    finally:
+        helper.VIRTUAL_DISPLAY_SOURCE = source
+        desktop().set_appearance(False)
+
+
 def host_end(folders: Folders) -> None:
     """Record the state that the experiments left.
 
     The reads that macOS can guard with a prompt come last.
     """
     export_ncprefs(folders, "ncprefs-end")
+    group_settings(folders, "group-end.txt")
     windows(folders, "windows-end.txt")
     logs = ["log", "show", "--last", "30m", "--info", "--style", "compact"]
     record(
@@ -1082,6 +1163,7 @@ STEPS = (
     authorize_app,
     post_variants,
     display_2x,
+    display_beside,
     host_end,
 )
 
