@@ -1,5 +1,6 @@
 // Renders the Settings of mpm.app to a PNG file for the documentation, or its
-// menu bar panel in one of the states of `views`.
+// menu bar panel in one of the states of `views`. Or posts one of its
+// notifications, for a photograph.
 //
 // tools/panel_screenshots_update.py compiles this file with the sources of the
 // app into one module, then runs it once per picture. The real panel cannot be
@@ -34,11 +35,20 @@
 // Recording grant, which a hosted runner holds: a terminal of a Mac would open
 // a privacy prompt instead.
 //
-// Arguments: <output PNG> <light|dark> <view> [-prefKey value ...], where the
+// A view of a notification draws nothing. The process brings the app to an
+// event, like the end of a check, whose notification goes through the notifier
+// of the app. Notification Center then draws it, in the appearance of the
+// system, and keeps it on screen once the process ended. The output file gets
+// its title and its body, as JSON. macOS takes a notification only from an app
+// bundle: tools/notification_screenshots_update.py puts this program in one, and
+// photographs the notification.
+//
+// Arguments: <output file> <light|dark> <view> [-prefKey value ...], where the
 // view is one of views.
 
 import AppKit
 import SwiftUI
+import UserNotifications
 
 /// The start of the name of a view that draws a pane of the Settings: the raw
 /// value of the pane follows it.
@@ -81,8 +91,26 @@ enum UpgradeStage: String {
     case ended
 }
 
+/// The event that a view of a notification brings the app to. The view takes the
+/// name of the event, after `viewPrefix`.
+enum NotifiedEvent: String, CaseIterable {
+    /// A check ended, after the one of the launch.
+    case check
+    /// An upgrade ended in the panel.
+    case upgrade
+    /// The panel offers an update of the app.
+    case update
+
+    static let viewPrefix = "notification-"
+
+    var view: String {
+        Self.viewPrefix + rawValue
+    }
+}
+
 /// The views that a picture can draw: the panel in each of its states, then each
-/// pane of the Settings, and the first one as it loads and after an error.
+/// pane of the Settings, and the first one as it loads and after an error. Last,
+/// the notifications, by their event.
 ///
 /// The user defaults alone tell `panel-ungrouped` from `panel`, and the answer of
 /// the stand-in `mpm` alone tells `panel-up-to-date` from it.
@@ -94,6 +122,7 @@ let views =
     + ["running", "stopped", "done", "failed", "outcomes", "unchanged"].map { upgradeViewPrefix + $0 }
     + SettingsPane.allCases.map { settingsViewPrefix + $0.rawValue }
     + [loadingView, errorView]
+    + NotifiedEvent.allCases.map(\.view)
 
 /// The update that the update row of the panel offers, and the version of the
 /// app it replaces.
@@ -103,9 +132,9 @@ let views =
 let offeredUpdate = PendingUpdate(version: "1.0.0", build: "1")
 let installedVersion = "0.9.2"
 
-/// The package that the picture of an upgrade upgrades, after its manager, like
-/// `npm/typescript`. The picture of the outcomes upgrades everything instead.
-let upgradedPackage = ProcessInfo.processInfo.environment["SNAPSHOT_UPGRADES"] ?? ""
+/// What an upgrade upgrades: a package after its manager, like `npm/typescript`, all
+/// the packages of a manager, like `npm`, or `everything`.
+let upgradedTarget = ProcessInfo.processInfo.environment["SNAPSHOT_UPGRADES"] ?? ""
 
 /// Seconds the last check is made to look old before the panel is drawn.
 ///
@@ -461,33 +490,33 @@ func openGate(_ path: String) {
     }
 }
 
-/// Finds `upgradedPackage` and its manager in the list of the panel.
+/// Finds the package of `upgradedTarget` and its manager in the list of the panel.
 @MainActor
 func packageToUpgrade(in store: AppStore) -> (package: OutdatedPackage, manager: ManagerOutdated)? {
     for manager in store.snapshot?.managers ?? [] {
-        if let package = manager.packages.first(where: { "\(manager.id)/\($0.id)" == upgradedPackage }) {
+        if let package = manager.packages.first(where: { "\(manager.id)/\($0.id)" == upgradedTarget }) {
             return (package, manager)
         }
     }
-    print("the snapshot lists no package \(upgradedPackage)")
+    print("the snapshot lists no package \(upgradedTarget)")
     return nil
 }
 
-/// Starts an upgrade from the panel, then waits until it reaches `stage`. A stop
-/// or an end starts a check, whose end it waits for too.
+/// Starts the upgrade of `upgradedTarget` from the panel, then waits until it reaches
+/// `stage`. A stop or an end starts a check, whose end it waits for too.
 ///
-/// - Parameters:
-///   - gate: The file that lets the stand-in `mpm` answer. It opens first for an
-///     upgrade that ends, so the stand-in answers at once.
-///   - everything: Whether to upgrade everything, in place of `upgradedPackage`.
+/// - Parameter gate: The file that lets the stand-in `mpm` answer. It opens first for
+///   an upgrade that ends, so the stand-in answers at once.
 @MainActor
-func upgrade(store: AppStore, gate: String, everything: Bool, until stage: UpgradeStage) -> Bool {
+func upgrade(store: AppStore, gate: String, until stage: UpgradeStage) -> Bool {
     let checked = store.snapshot?.generatedAt
     if stage == .ended {
         openGate(gate)
     }
-    if everything {
+    if upgradedTarget == "everything" {
         store.upgradeEverything()
+    } else if let manager = store.snapshot?.managers.first(where: { $0.id == upgradedTarget }) {
+        store.upgradeAll(manager: manager)
     } else {
         guard let (package, manager) = packageToUpgrade(in: store) else {
             return false
@@ -511,6 +540,84 @@ func upgrade(store: AppStore, gate: String, everything: Bool, until stage: Upgra
     }
 }
 
+/// The value that an asynchronous call gives to the main run loop.
+@MainActor
+final class Answer<Value> {
+    var value: Value?
+}
+
+/// Turns the main run loop until `call` answers, for `timeout` seconds at most.
+///
+/// - Returns: The answer, or `nil` when none came in time.
+@MainActor
+func answer<Value>(within timeout: TimeInterval, _ call: @escaping @MainActor () async -> Value) -> Value? {
+    let answer = Answer<Value>()
+    Task {
+        answer.value = await call()
+    }
+    _ = runLoop(for: timeout) { answer.value != nil }
+    return answer.value
+}
+
+/// Asks macOS for the right to post notifications, which opens a prompt unless a
+/// managed preference grants it, then removes the notifications of an earlier run.
+///
+/// - Returns: Whether macOS granted the right.
+@MainActor
+func authorizeNotifications() async -> Bool {
+    let center = UNUserNotificationCenter.current()
+    guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else {
+        return false
+    }
+    center.removeAllDeliveredNotifications()
+    while await !center.deliveredNotifications().isEmpty {
+        try? await Task.sleep(nanoseconds: 100_000_000)
+    }
+    return true
+}
+
+/// Waits for a notification in Notification Center.
+@MainActor
+func deliveredText() async -> NotificationText {
+    while true {
+        let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
+        if let content = delivered.first?.request.content {
+            return NotificationText(title: content.title, body: content.body)
+        }
+        try? await Task.sleep(nanoseconds: 100_000_000)
+    }
+}
+
+/// Brings the app to `event`, waits for its notification, then writes the title and
+/// the body of the notification to `output`.
+@MainActor
+func notify(_ event: NotifiedEvent, store: AppStore, gate: String, to output: URL) -> Int32 {
+    switch event {
+    case .check:
+        openGate(gate)
+        Task { await store.refresh() }
+    case .upgrade:
+        guard upgrade(store: store, gate: gate, until: .ended) else {
+            print("the upgrade did not end")
+            return 1
+        }
+    case .update:
+        store.notifier.post(.appUpdate, NotificationText.appUpdate(version: offeredUpdate.version))
+    }
+    guard let text = answer(within: 30, deliveredText) else {
+        print("Notification Center got no notification")
+        return 1
+    }
+    do {
+        try JSONEncoder().encode(["title": text.title, "body": text.body]).write(to: output)
+    } catch {
+        print("cannot write \(output.path): \(error)")
+        return 1
+    }
+    print("posted \(text.title) | \(text.body)")
+    return 0
+}
+
 @MainActor
 func render() -> Int32 {
     let arguments = CommandLine.arguments
@@ -518,17 +625,20 @@ func render() -> Int32 {
     guard arguments.count >= 4, let appearanceName = appearances[arguments[2]],
         views.contains(arguments[3])
     else {
-        print("usage: panel-snapshot <output PNG> <light|dark> <\(views.joined(separator: "|"))> [-prefKey value ...]")
+        print("usage: panel-snapshot <output file> <light|dark> <\(views.joined(separator: "|"))> [-prefKey value ...]")
         return 2
     }
     let view = arguments[3]
     let output = URL(fileURLWithPath: arguments[1])
     let onScreen = photographOnScreen && view.hasPrefix(settingsViewPrefix)
+    let event = NotifiedEvent.allCases.first { $0.view == view }
 
     let app = NSApplication.shared
-    // An app that may not show windows cannot put the Settings on screen.
-    app.setActivationPolicy(onScreen ? .accessory : .prohibited)
-    if onScreen {
+    // An app that may not show windows cannot put the Settings on screen. The app
+    // that posts its notifications is an accessory too.
+    let isAccessory = onScreen || event != nil
+    app.setActivationPolicy(isAccessory ? .accessory : .prohibited)
+    if isAccessory {
         app.finishLaunching()
     }
     // This program runs outside a bundle, with the generic icon of macOS: give
@@ -549,6 +659,15 @@ func render() -> Int32 {
         openGate(gate)
     }
 
+    // `UNUserNotificationCenter` stops a process that runs outside an app bundle. The
+    // first check can post a notification, so the right to post comes before it.
+    if event != nil {
+        guard Notifier().isAvailable, answer(within: 20, authorizeNotifications) == true else {
+            print("macOS takes no notification from \(Bundle.main.bundlePath)")
+            return 1
+        }
+    }
+
     // The store refreshes on its own at start: wait for that refresh to end, or
     // to run for the picture of the first check.
     let store = AppStore()
@@ -563,7 +682,13 @@ func render() -> Int32 {
         )
     } else if view != firstCheckView {
         print("no snapshot: \(store.lastRefreshError?.transcript ?? "the refresh did not end")")
-        return 1
+        // A check that fails has its notification.
+        guard event != nil else {
+            return 1
+        }
+    }
+    if let event {
+        return notify(event, store: store, gate: gate, to: output)
     }
 
     let window = KeyLookWindow(
@@ -617,13 +742,7 @@ func render() -> Int32 {
     }
     if view.hasPrefix(upgradeViewPrefix) {
         let stage = UpgradeStage(rawValue: String(view.dropFirst(upgradeViewPrefix.count))) ?? .ended
-        let reached = upgrade(
-            store: store,
-            gate: gate,
-            everything: view == upgradeViewPrefix + "outcomes",
-            until: stage
-        )
-        guard reached else {
+        guard upgrade(store: store, gate: gate, until: stage) else {
             print("the upgrade did not reach the stage of \(view)")
             return 1
         }

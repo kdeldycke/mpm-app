@@ -198,10 +198,18 @@ LEFT_OUTDATED = frozenset({"cooldown", "no password", "still outdated"})
 """The outcomes of mpm that leave a package outdated."""
 
 UPGRADED = ("npm", "typescript")
-"""The manager and the package that the pictures upgrade, but the one of `FAILED`."""
+"""The manager and the package that a picture upgrades, unless `UPGRADE_TARGETS`
+names its view."""
 
 FAILED = ("brew", "node")
 """The manager and the package of the upgrade that fails, in `FAILED_REPORT`."""
+
+UPGRADE_TARGETS = {
+    "panel-upgrade-failed": "/".join(FAILED),
+    "panel-upgrade-outcomes": "everything",
+}
+"""What the view of each other upgrade than the one of `UPGRADED` upgrades, in the
+words of `upgradedTarget` in `tools/panel_snapshot.swift`."""
 
 UPGRADE_TRANSCRIPT = (
     "\x1b[32m✓\x1b[0m \x1b[97m\x1b[1mnpm.upgrade\x1b[0m: typescript"
@@ -346,6 +354,34 @@ def write_stand_in(path: Path) -> None:
         )
 
 
+def prepare_home(home: Path, answers: dict[str, dict]) -> dict[str, str]:
+    """Make the scratch home folder that a picture runs the app in.
+
+    :param home: The folder to make, which gets the stand-in `mpm` and its answers.
+    :param answers: The listings and the report that the stand-in answers with, by
+        the variable that names the file of each: see `upgrade_answers`.
+    :return: The environment that the renderer takes.
+    """
+    stand_in = home / STAND_IN
+    stand_in.parent.mkdir(parents=True)
+    write_stand_in(stand_in)
+    files = {}
+    for variable, answer in answers.items():
+        path = home / f"{variable.lower()}.json"
+        path.write_text(json.dumps(answer, indent=2), encoding="UTF-8")
+        files[variable] = str(path)
+    return {
+        **os.environ,
+        "CFFIXED_USER_HOME": str(home),
+        "MPM_APP_BINARY": str(stand_in),
+        **files,
+        "FAKE_MPM_GATE": str(home / "gate"),
+        "FAKE_MPM_MANAGERS": str(MANAGERS_FIXTURE),
+        "FAKE_MPM_UPGRADED": str(home / "upgraded"),
+        "SNAPSHOT_APP_ICON": str(APP_ICON),
+    }
+
+
 def build(work: Path) -> Path:
     """Compile the sources of the app and the renderer into one program.
 
@@ -484,21 +520,8 @@ def main(on_screen: bool = False) -> int:
             photographed = on_screen and view.startswith("settings-")
             for appearance in ("light", "dark"):
                 home = work / f"home-{stem}-{appearance}"
-                stand_in = home / STAND_IN
-                stand_in.parent.mkdir(parents=True)
-                write_stand_in(stand_in)
-                answers = {}
-                for variable, answer in upgrade_answers(view).items():
-                    path = home / f"{variable.lower()}.json"
-                    path.write_text(json.dumps(answer, indent=2), encoding="UTF-8")
-                    answers[variable] = str(path)
-                gate = home / "gate"
                 environment = {
-                    **os.environ,
-                    "CFFIXED_USER_HOME": str(home),
-                    "MPM_APP_BINARY": str(stand_in),
-                    **answers,
-                    "FAKE_MPM_MANAGERS": str(MANAGERS_FIXTURE),
+                    **prepare_home(home, upgrade_answers(view)),
                     "FAKE_MPM_MANAGERS_ERROR": (
                         CONFIGURATION_ERROR if view == "settings-managers-error" else ""
                     ),
@@ -511,13 +534,8 @@ def main(on_screen: bool = False) -> int:
                     "FAKE_MPM_UPGRADE_EXIT": (
                         "1" if view == "panel-upgrade-failed" else "0"
                     ),
-                    "FAKE_MPM_UPGRADED": str(home / "upgraded"),
-                    "FAKE_MPM_GATE": str(gate),
-                    "SNAPSHOT_APP_ICON": str(APP_ICON),
                     "SNAPSHOT_ON_SCREEN": "1" if photographed else "0",
-                    "SNAPSHOT_UPGRADES": "/".join(
-                        FAILED if view == "panel-upgrade-failed" else UPGRADED
-                    ),
+                    "SNAPSHOT_UPGRADES": UPGRADE_TARGETS.get(view, "/".join(UPGRADED)),
                 }
                 target = ASSETS / f"{stem}-{appearance}.png"
                 frame = desktop.DIAGNOSTICS / target.name if photographed else target
@@ -533,7 +551,7 @@ def main(on_screen: bool = False) -> int:
                     continue
                 finally:
                     # Lets a stand-in that still waits answer and exit.
-                    gate.touch()
+                    Path(environment["FAKE_MPM_GATE"]).touch()
                 if photographed:
                     desktop.update(frame, target, None)
     if failed:

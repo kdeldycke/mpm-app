@@ -314,9 +314,16 @@ static void report_displays(const char *label) {
     fflush(stdout);
 }
 
+// Whether the new display is the main one, and in no mirror when `beside` holds.
+static BOOL arranged(CGDirectDisplayID created, BOOL beside) {
+    return CGMainDisplayID() == created
+        && !(beside && CGDisplayIsInMirrorSet(created));
+}
+
 int main(int argc, char **argv) {
-    if (argc != 3) {
-        fprintf(stderr, "usage: %s WIDTH HEIGHT\n", argv[0]);
+    BOOL beside = argc == 4 && strcmp(argv[3], "beside") == 0;
+    if (argc != 3 && !beside) {
+        fprintf(stderr, "usage: %s WIDTH HEIGHT [beside]\n", argv[0]);
         return 2;
     }
     unsigned int width = (unsigned int)atoi(argv[1]);
@@ -365,18 +372,27 @@ int main(int argc, char **argv) {
     }
     report_displays("created");
 
+    // macOS sets the arrangement of an earlier display of this helper again, so the
+    // null display first breaks the mirror that it left.
     CGDisplayConfigRef config = NULL;
     CGBeginDisplayConfiguration(&config);
-    CGError mirrored = CGConfigureDisplayMirrorOfDisplay(config, original, created);
+    CGError placed = CGConfigureDisplayMirrorOfDisplay(
+        config, original, beside ? kCGNullDirectDisplay : created);
+    if (beside && placed == kCGErrorSuccess) {
+        placed = CGConfigureDisplayOrigin(config, created, 0, 0);
+    }
+    if (beside && placed == kCGErrorSuccess) {
+        placed = CGConfigureDisplayOrigin(config, original, (int32_t)width, 0);
+    }
     CGError completed = CGCompleteDisplayConfiguration(config, kCGConfigureForSession);
-    for (int i = 0; i < 100 && CGMainDisplayID() != created; i++) {
+    for (int i = 0; i < 100 && !arranged(created, beside); i++) {
         usleep(100000);
     }
-    report_displays("mirrored");
-    if (mirrored != kCGErrorSuccess || completed != kCGErrorSuccess
-        || CGMainDisplayID() != created) {
-        printf("failed: mirror=%d complete=%d main=%u\n", mirrored, completed,
-               CGMainDisplayID());
+    report_displays(beside ? "beside" : "mirrored");
+    if (placed != kCGErrorSuccess || completed != kCGErrorSuccess
+        || !arranged(created, beside)) {
+        printf("failed: place=%d complete=%d main=%u in-mirror-set=%d\n", placed,
+               completed, CGMainDisplayID(), CGDisplayIsInMirrorSet(created));
         return 3;
     }
     printf("ready: display %u\n", created);
@@ -404,9 +420,9 @@ axis, and draws the menu bar at that scale rather than upscaling it: run
 
 The runner's screen is then made a mirror of the new display, which takes it
 out of the active list. The virtual display is the only one left, at the
-origin, so nothing reading a window's bounds meets a second screen. Moving the
-runner's screen beside the new one worked as well in that run, and was not kept
-for that reason.
+origin, so nothing reading a window's bounds meets a second screen. macOS shows
+no notification while a screen is mirrored: with `beside` as its last argument,
+the helper puts the runner's screen right of the new display instead.
 
 The display lives as long as the process that created it, so the helper stays
 up until it is terminated, and reports `ready` once the arrangement is in
@@ -1080,7 +1096,7 @@ def display_scale() -> float:
 
 
 @contextmanager
-def virtual_display() -> Generator[None, None, None]:
+def virtual_display(*, beside: bool = False) -> Generator[None, None, None]:
     """Hold a {data}`DISPLAY_SCALE` display under everything photographed in the block.
 
     Nothing is created over a main display already at that scale, which is what
@@ -1088,6 +1104,9 @@ def virtual_display() -> Generator[None, None, None]:
     own screen. Over a `1x` screen, the runner's or an external monitor, the
     helper of {data}`VIRTUAL_DISPLAY_SOURCE` is compiled and started, then
     stopped on the way out, which gives the screen back as it was.
+
+    :param beside: Whether the first screen goes right of the new display, in place of
+        mirroring it, so that macOS shows notifications.
     """
     scale = display_scale()
     if scale >= DISPLAY_SCALE:
@@ -1102,7 +1121,12 @@ def virtual_display() -> Generator[None, None, None]:
         width, height = DISPLAY_MODE
         with log.open("w", encoding="UTF-8") as sink:
             process = subprocess.Popen(
-                (str(helper), str(width), str(height)),
+                (
+                    str(helper),
+                    str(width),
+                    str(height),
+                    *(("beside",) if beside else ()),
+                ),
                 stdout=sink,
                 stderr=subprocess.STDOUT,
             )

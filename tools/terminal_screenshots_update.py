@@ -296,13 +296,7 @@ def restart_app() -> None:
 
     :raises RuntimeError: When the app does not quit or does not come up.
     """
-    subprocess.run(["pkill", "-f", desktop.APP_PROCESS], check=False)
-    deadline = time.monotonic() + 20
-    while desktop.app_running():
-        if time.monotonic() > deadline:
-            msg = "the running copy of the app did not quit"
-            raise RuntimeError(msg)
-        time.sleep(0.5)
+    desktop.quit_app()
     desktop.launch_app(PREFERENCES)
 
 
