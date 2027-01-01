@@ -10,6 +10,7 @@ name: 🔬 Tests
       - Package.swift
       - Sources/**
       - Tests/**
+      - pyproject.toml
   pull_request:
     branches-ignore:
       # This filter matches the PR's *base* branch (always `main`), not its
@@ -28,6 +29,7 @@ name: 🔬 Tests
       - Package.swift
       - Sources/**
       - Tests/**
+      - pyproject.toml
   schedule:
     # Run tests monthly to catch regressions from dependency or environment changes.
     - cron: "17 9 1 * *"

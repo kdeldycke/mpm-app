@@ -60,6 +60,12 @@ public struct CommandFailure: Equatable, Sendable {
                 output: stderr,
                 reason: MPMService.exitLine(exitCode)
             )
+        case MPMServiceError.timedOut(let arguments, let timeout, let stderr):
+            self.init(
+                command: MPMService.displayCommand(arguments),
+                output: stderr,
+                reason: MPMService.timeoutLine(timeout)
+            )
         case ProcessRunnerError.exited(let exitCode):
             self.init(reason: MPMService.exitLine(exitCode))
         default:

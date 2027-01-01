@@ -48,7 +48,7 @@
 	"mas": {
 		"errors": [],
 		"id": "mas",
-		"name": "Mac AppStore",
+		"name": "Mac App Store",
 		"packages": [
 			{
 				"id": "409183694",

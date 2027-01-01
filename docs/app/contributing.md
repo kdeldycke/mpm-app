@@ -79,9 +79,15 @@ That release also reports several rows for a package that has several versions: 
 ```
 
 ```{todo}
+Draw the picture of an upgrade of everything with the exit code `1`, once `vendor/mpm.json` pins a release of mpm that holds [kdeldycke/meta-package-manager@b7d68fc](https://github.com/kdeldycke/meta-package-manager/commit/b7d68fc4ec00a2194c051a9154ea9c6bbdb57fa4).
+With that commit, `mpm upgrade --all` exits `1` when a manager fails, where mpm `8.4.0` exits `0`. The console then shows a red dot and the exit code.
+`FAKE_MPM_UPGRADE_EXIT` in `tools/panel_screenshots_update.py` sets the exit code of each picture.
+```
+
+```{todo}
 Interrupt mpm when the user stops an upgrade in the panel, once `vendor/mpm.json` pins a release of mpm that an interrupt ends cleanly: it gives the running command time to clean up, and starts no other one.
 Until then, a stop only frees the console, and mpm completes the upgrade.
-After an interrupt, mpm `8.3.1` starts the next command of the upgrade. The launcher of its binary kills mpm 5 seconds later, and that command goes on alone.
+After an interrupt, mpm `8.4.0` starts the next command of the upgrade. The launcher of its binary kills mpm 5 seconds later, and that command goes on alone.
 In the app, pass the cancellation through `SerialTaskQueue`, and interrupt mpm in `ProcessRunner.stream` like `ProcessRunner.run` does for a check.
 ```
 

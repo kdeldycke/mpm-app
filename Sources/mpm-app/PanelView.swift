@@ -21,10 +21,6 @@ struct PanelView: View {
     /// The columns of the aligned table of the list, which the rows outside it
     /// take too: see `columns`.
     @State private var listColumns: ColumnWidths?
-    /// Width of the scroll view of the list, and of the rows inside it: a
-    /// scroll bar that takes room takes the difference.
-    @State private var scrollViewWidth: CGFloat = 0
-    @State private var rowsWidth: CGFloat = 0
 
     /// The text of the search field, when it holds a word to search for.
     private var search: String? {
@@ -44,19 +40,6 @@ struct PanelView: View {
     /// the search field beside it.
     private static var iconSize: CGFloat {
         SearchField.height
-    }
-
-    /// Width of a scroll bar that takes room beside the rows of the list, or
-    /// zero.
-    private var scrollBarWidth: CGFloat {
-        max(0, scrollViewWidth - rowsWidth)
-    }
-
-    /// Space between the icon column and the padding of the header or of the
-    /// console: the inset of a row, and a scroll bar that takes room, which
-    /// moves the icons of the rows left.
-    private var iconInset: CGFloat {
-        OutdatedList.inset + scrollBarWidth
     }
 
     /// The columns of the aligned table, when it is on, for the rows outside
@@ -114,7 +97,7 @@ struct PanelView: View {
                 }
             if let job = store.activeJob {
                 Divider()
-                ConsoleView(job: job, columns: columns, iconInset: iconInset)
+                ConsoleView(job: job, columns: columns)
             }
             Divider()
             footer
@@ -139,8 +122,9 @@ struct PanelView: View {
                 appIcon
                 SearchField(text: $query, prompt: "Search")
                     // Nothing to search before the first check, or once every
-                    // package is up to date.
-                    .disabled((store.snapshot?.totalOutdated ?? 0) == 0)
+                    // package is up to date. A search typed before then stays
+                    // open to a change, since it hides the errors.
+                    .disabled(query.isEmpty && (store.snapshot?.totalOutdated ?? 0) == 0)
             }
             if store.isRefreshing {
                 StopSpinner(name: "Stop the check", stop: store.cancelRefresh)
@@ -155,7 +139,7 @@ struct PanelView: View {
                 .accessibilityLabel("Refresh")
             }
         }
-        .padding(.trailing, iconInset)
+        .padding(.trailing, OutdatedList.inset)
     }
 
     /// The icon of the app, in the place of a title, which opens the *About*
@@ -195,9 +179,6 @@ struct PanelView: View {
             updater?.checkForUpdates()
         } label: {
             PackageRowLabel(line: versions.row(name: package.displayName, columns: columns))
-                // A scroll bar that takes room beside the rows of the list
-                // moves their icons left: this icon follows them.
-                .padding(.trailing, scrollBarWidth)
         }
         .buttonStyle(BandButtonStyle())
         .font(tableRendering ? OutdatedList.monospaced : .body)
@@ -233,25 +214,12 @@ struct PanelView: View {
                 // and a ScrollView has none: without this layout the list
                 // collapses to nothing between the header and the footer.
                 IdealSizeLayout(minWidth: Self.minimumWidth, maxHeight: Self.maxListHeight) {
-                    ScrollView {
-                        OutdatedList(snapshot: snapshot, search: search, outsideColumns: outsideColumns)
-                            .padding(.horizontal, OutdatedList.margin)
-                            .padding(.vertical, OutdatedList.spacing)
-                            .onGeometryChange(for: CGFloat.self) { proxy in
-                                proxy.size.width
-                            } action: { width in
-                                rowsWidth = width
-                            }
-                    }
-                    .onGeometryChange(for: CGFloat.self) { proxy in
-                        proxy.size.width
-                    } action: { width in
-                        scrollViewWidth = width
-                    }
-                    // With no list, there is no icon to follow.
-                    .onDisappear {
-                        scrollViewWidth = 0
-                        rowsWidth = 0
+                    EdgeScrollView { scrollBarWidth in
+                        OutdatedList(
+                            snapshot: snapshot, search: search, outsideColumns: outsideColumns,
+                            scrollBarWidth: scrollBarWidth
+                        )
+                        .padding(.vertical, OutdatedList.spacing)
                     }
                     // A search keeps the list at its size from before the
                     // search, scroll bar included. MenuBarExtra moves its
@@ -296,7 +264,7 @@ struct PanelView: View {
         }
         if let failure = store.lastRefreshError {
             Divider()
-            failureBand("Refresh failed.", failure)
+            failureBand("The check failed.", failure)
         }
         if let failure = store.terminalError {
             Divider()
@@ -321,7 +289,7 @@ struct PanelView: View {
 
     /// What went wrong, in a band like the console of an upgrade.
     private func failureBand(_ title: String, _ failure: CommandFailure) -> some View {
-        CommandFailureView(title: title, failure: failure, iconInset: iconInset)
+        CommandFailureView(title: title, failure: failure)
             .font(.subheadline.weight(.medium))
             .wrapsInPanel()
             .padding(OutdatedList.margin)
@@ -340,7 +308,10 @@ struct PanelView: View {
                         Text("Last check \(generatedAt, format: .relative(presentation: .named))")
                     }
                     if store.isRefreshing {
-                        Text("Checking now…")
+                        // The first check says so in the place of the list.
+                        if store.snapshot != nil {
+                            Text("Checking now…")
+                        }
                     } else if let nextCheck = store.nextCheck {
                         Text("Next check \(nextCheck, format: .relative(presentation: .named))")
                     }
@@ -348,6 +319,9 @@ struct PanelView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
+            // A lone line, like the next check after a first one that failed,
+            // centers on the buttons.
+            .frame(maxHeight: .infinity, alignment: .leading)
             Spacer()
             // The biggest action of the panel spells itself out, beside the
             // icon of the "Upgrade all" rows: see AGENTS.md. The gear and the
@@ -387,6 +361,7 @@ struct PanelView: View {
             .help("Quit mpm.app")
             .accessibilityLabel("Quit")
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func upgradeEverything() {
@@ -402,7 +377,7 @@ struct PanelView: View {
     }
 
     private func presentSettings(on pane: SettingsPane?) {
-        SettingsWindow.present(openSettings, pane: pane)
+        SettingsWindow.present(openSettings, pane: pane, on: PanelWindowAnchor.window?.screen)
         // Like a menu after a pick, the panel closes, so it never covers the
         // Settings. By itself, its window leaves the screen only once it is no
         // longer the key window.
@@ -458,6 +433,9 @@ struct OutdatedList: View {
     /// The columns that the rows outside the list need: see
     /// `PanelView.columns`.
     let outsideColumns: ColumnWidths
+    /// Width of the scroll bar that covers the right edge of the list, or zero:
+    /// see `EdgeScrollView`.
+    let scrollBarWidth: CGFloat
 
     /// Horizontal inset of every row, the space a menu item keeps around its
     /// highlight.
@@ -488,6 +466,18 @@ struct OutdatedList: View {
     /// its own dividers.
     static let spacing: CGFloat = 2
 
+    /// Space between the rows and the right edge of the panel: a scroll bar
+    /// wider than the margin never covers the highlight of a row.
+    private var trailingMargin: CGFloat {
+        max(Self.margin, scrollBarWidth)
+    }
+
+    /// Inset of every row at its right end. It gives back what the scroll bar
+    /// takes past the margin, so the icons never leave the icon column.
+    private var trailingInset: CGFloat {
+        Self.margin + Self.inset - trailingMargin
+    }
+
     var body: some View {
         let columns = tableColumns
         VStack(alignment: .leading, spacing: Self.spacing) {
@@ -498,6 +488,8 @@ struct OutdatedList: View {
             }
         }
         .font(tableRendering ? Self.monospaced : .body)
+        .padding(.leading, Self.margin)
+        .padding(.trailing, trailingMargin)
         .preference(key: ColumnWidthsKey.self, value: columns)
     }
 
@@ -582,7 +574,7 @@ struct OutdatedList: View {
             } label: {
                 headerLabel(manager, foldable: true)
             }
-            .buttonStyle(MenuRowButtonStyle())
+            .buttonStyle(MenuRowButtonStyle(trailingInset: trailingInset))
         } else {
             plainHeader(manager)
         }
@@ -592,16 +584,20 @@ struct OutdatedList: View {
     /// above and below the list.
     private var sectionDivider: some View {
         Divider()
-            .padding(.horizontal, -Self.margin)
+            .padding(.leading, -Self.margin)
+            .padding(.trailing, -trailingMargin)
     }
 
     /// The header of a section that does not fold. It takes no taps, but it
     /// takes the height of the rows, like the header of a section that folds.
+    /// Its badge also keeps the place it has beside a chevron: the icon column
+    /// holds controls only, and a search moves no badge.
     private func plainHeader(_ manager: ManagerOutdated) -> some View {
         headerLabel(manager, foldable: false)
             .foregroundStyle(.secondary)
             .modifier(RowHeight())
-            .padding(.horizontal, Self.inset)
+            .padding(.leading, Self.inset)
+            .padding(.trailing, trailingInset + PackageRowLabel.iconWidth + Self.headerSpacing)
     }
 
     private func headerLabel(_ manager: ManagerOutdated, foldable: Bool) -> some View {
@@ -652,7 +648,7 @@ struct OutdatedList: View {
                 stops: store.canStop(target)
             )
         }
-        .buttonStyle(MenuRowButtonStyle())
+        .buttonStyle(MenuRowButtonStyle(trailingInset: trailingInset))
         .disabled(store.isJobRunning && !upgrading)
         // The full versions when the cut removed some, the command a click
         // runs behind the prompt, and where an Option-click runs it instead.
@@ -696,7 +692,7 @@ struct OutdatedList: View {
                 }
             }
         }
-        .buttonStyle(MenuRowButtonStyle())
+        .buttonStyle(MenuRowButtonStyle(trailingInset: trailingInset))
         .font(.body)
         .disabled(store.isJobRunning && !upgrading)
         .help(UpgradeTooltip.text(command, upgradeInTerminal: upgradeInTerminal))
@@ -716,7 +712,8 @@ struct OutdatedList: View {
             .fixedSize(horizontal: false, vertical: true)
             .wrapsInPanel()
             .modifier(RowHeight(lineHeight: Self.monospacedLineHeight))
-            .padding(.horizontal, Self.inset)
+            .padding(.leading, Self.inset)
+            .padding(.trailing, trailingInset)
     }
 
     // MARK: Accordion state.
@@ -945,6 +942,64 @@ struct IdealSizeLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+/// A scroll view at the right edge of the panel, whose scroll bar takes the
+/// margin there and moves nothing.
+///
+/// With a mouse, or when the user asks for it in System Settings, a scroll bar
+/// takes a strip of its scroll view, and SwiftUI gives the rest to the content:
+/// the icons of the rows would then leave the icon column. Here, the content
+/// keeps the whole width, and leaves its right margin empty. The bar has the
+/// small size of AppKit, whose knob fits in `OutdatedList.margin`.
+struct EdgeScrollView<Content: View>: View {
+    /// The content, for a scroll bar of the given width over its right edge:
+    /// zero with no bar, or with one that floats and hides again.
+    @ViewBuilder let content: (_ scrollBarWidth: CGFloat) -> Content
+
+    /// Width of the scroll view, and the one that SwiftUI gives to the content.
+    @State private var width: CGFloat = 0
+    @State private var contentWidth: CGFloat = 0
+
+    /// Width that SwiftUI takes from the content for a scroll bar.
+    private var strip: CGFloat {
+        contentWidth == 0 ? 0 : max(0, width - contentWidth)
+    }
+
+    var body: some View {
+        ScrollView {
+            content(strip == 0 ? 0 : NSScroller.scrollerWidth(for: .small, scrollerStyle: .legacy))
+                .padding(.trailing, -strip)
+                .background(SmallScrollBar())
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { width in
+                    contentWidth = width
+                }
+        }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { width in
+            self.width = width
+        }
+    }
+}
+
+/// Gives the scroll view around it a small scroll bar. SwiftUI has no modifier
+/// for it: `controlSize` leaves the bar as it is.
+private struct SmallScrollBar: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        Finder()
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private final class Finder: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            enclosingScrollView?.verticalScroller?.controlSize = .small
+        }
     }
 }
 
@@ -1530,6 +1585,8 @@ struct PackageRowLabel: View {
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .frame(width: Self.iconWidth)
+                    // VoiceOver reads the versions, then what a click does.
+                    .accessibilityLabel("Upgrade")
             }
         }
     }
@@ -1537,12 +1594,13 @@ struct PackageRowLabel: View {
 
 /// The icon of an upgrade of many packages, as wide as the circle of a package
 /// row: at the same font size, SF Symbols draws the square a tenth narrower
-/// than the circle.
+/// than the circle. VoiceOver skips it: the text beside it says the same.
 struct UpgradeAllIcon: View {
     var body: some View {
         Image(systemName: "arrow.up.square.fill")
             .font(.system(size: 14.4))
             .frame(width: PackageRowLabel.iconWidth)
+            .accessibilityHidden(true)
     }
 }
 
@@ -1558,7 +1616,8 @@ struct ErrorTriangle: View {
 }
 
 /// The spinner that takes the place of an upgrade icon while that upgrade
-/// runs. The frame matches the icon, so the row keeps its height.
+/// runs. Its frame is no taller than a line of the table, so the row keeps its
+/// height.
 struct UpgradeSpinner: View {
     /// Whether the panel can stop the upgrade: the place then stays empty, for
     /// the spinner that `UpgradeStop` lays over it.
@@ -1568,7 +1627,7 @@ struct UpgradeSpinner: View {
         ProgressView()
             .controlSize(.small)
             .opacity(stops ? 0 : 1)
-            .frame(width: PackageRowLabel.iconWidth, height: PackageRowLabel.iconWidth)
+            .frame(width: PackageRowLabel.iconWidth, height: OutdatedList.monospacedLineHeight)
             .help("Upgrading…")
             .anchorPreference(key: UpgradeStopKey.self, value: .bounds) { stops ? $0 : nil }
     }
@@ -1696,12 +1755,16 @@ final class PanelInput {
 /// It grows to the height of a tap target when a finger opened the panel: see
 /// `PanelInput`.
 struct MenuRowButtonStyle: ButtonStyle {
+    /// Space between the label and the right end of the highlight.
+    let trailingInset: CGFloat
+
     func makeBody(configuration: Configuration) -> some View {
-        Row(configuration: configuration)
+        Row(configuration: configuration, trailingInset: trailingInset)
     }
 
     private struct Row: View {
         let configuration: ButtonStyleConfiguration
+        let trailingInset: CGFloat
         @Environment(\.isEnabled) private var isEnabled
         @AppStorage(PrefKey.showsTouchTargets) private var showsTouchTargets: Bool?
         @State private var isHovered = false
@@ -1714,7 +1777,8 @@ struct MenuRowButtonStyle: ButtonStyle {
             let height = PanelInput.shared.rowHeight(showsTouchTargets: showsTouchTargets)
             configuration.label
                 .frame(maxWidth: .infinity, minHeight: height.map { $0 - 2 * Self.padding }, alignment: .leading)
-                .padding(.horizontal, OutdatedList.inset)
+                .padding(.leading, OutdatedList.inset)
+                .padding(.trailing, trailingInset)
                 .padding(.vertical, Self.padding)
                 .opacity(isEnabled ? 1 : 0.4)
                 .background(
@@ -1814,15 +1878,16 @@ enum Pasteboard {
         pasteboard.setString(text, forType: .string)
     }
 
-    /// Copies `text`, and turns on `copied` for a moment, for the sign of the
-    /// copy.
+    /// Copies `text`, and adds one to `copies` for a moment. A view shows the sign
+    /// of a copy while `copies` is not zero, so the sign of a second copy also
+    /// lasts that moment.
     @MainActor
-    static func copy(_ text: String, showing copied: Binding<Bool>) {
+    static func copy(_ text: String, counting copies: Binding<Int>) {
         copy(text)
-        copied.wrappedValue = true
+        copies.wrappedValue += 1
         Task {
             try? await Task.sleep(for: .seconds(1.5))
-            copied.wrappedValue = false
+            copies.wrappedValue -= 1
         }
     }
 }

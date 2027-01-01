@@ -5,6 +5,28 @@
 > [!WARNING]
 > This version is **not released yet** and is under active development.
 
+- Keep the icons at the right edge of the panel in one column beside a scroll bar that always shows, as with a mouse.
+- Keep the count badge of each manager left of the icon column in the default layout, and in a search.
+- Keep the height of the row of a package while its upgrade runs, where the rows under it moved.
+- Center a lone line of status, like *Next check in 7 hours*, on the buttons at the bottom of the panel.
+- Say once that the first check runs, in the middle of the panel, where its bottom said it too.
+- Read *The check failed.* in the panel, like in the notification, in place of *Refresh failed.*
+- Pass the cooldown policy of the Settings to mpm when the app does not know the version of mpm, where an upgrade ran without it.
+- Stop the package managers of a check that runs for over 15 minutes, and say in the panel that mpm did not end in time.
+- Keep the search field on while it holds a text, where a search could hide the errors of a check with no way to clear it.
+- Close a log that opened by itself with a click on its row, where the click did nothing.
+- Follow the end of a log past 5000 lines, where the view of a long upgrade stayed behind.
+- Show the state of *Launch at login* that macOS gives, also after a change in System Settings.
+- Show the check mark of a second copy for as long as the one of the first copy.
+- Read *Upgrade* in VoiceOver after the versions of an outdated package, where its arrow had no name.
+- Open the Settings on the display of the panel after a tap, where they opened on the display under the pointer.
+- Bring open Settings over an app in full screen at a click on the gear, where they could stay on the desktop.
+- Give the keyboard and the active colors to Settings that open over an app in full screen, where their buttons stayed gray.
+- Show Settings on a desktop with the Dock icon, the menus and the active colors of mpm, where their buttons could stay gray.
+- Raise the GNOME Shell extension to `8.4.3`, which stops the package managers of a check that runs too long, and says so in its menu.
+- Bundle mpm `8.4.0`, which finds `pip`, and never starts the first-run setup of cpan, which wrote to `~/.zshrc`.
+- Show in the docs the first check, a panel with every package up to date, a search, the default layout, and an upgrade that stops or fails.
+
 ## [`0.5.0` (2026-12-31)](https://github.com/kdeldycke/mpm-app/compare/v0.4.0...v0.5.0)
 
 > [!NOTE]

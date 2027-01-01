@@ -27,6 +27,17 @@ struct CommandFailureTests {
         #expect(failure.reason == "mpm exited with code 2.")
     }
 
+    /// A call that the app stopped says so, whatever exit code mpm gave.
+    @Test func timedOutCallGivesItsTime() {
+        let failure = CommandFailure(
+            MPMServiceError.timedOut(
+                arguments: ["--no-color", "outdated"], timeout: MPMService.readTimeout, stderr: "warning: plum"
+            ))
+        #expect(failure.command == "mpm outdated")
+        #expect(failure.output == "warning: plum")
+        #expect(failure.reason == "mpm did not end within 15 minutes.")
+    }
+
     /// The stream of an upgrade gives its exit code alone: its console already
     /// shows the command and the output.
     @Test func endedStreamGivesItsExitCode() {

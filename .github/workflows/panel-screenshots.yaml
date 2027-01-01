@@ -7,6 +7,7 @@ name: 📸 Panel screenshots
       - main
     paths:
       - .github/workflows/panel-screenshots.yaml
+      - Package.swift
       - Sources/**
       - bar-plugin/docs/bar_screenshots_update.py
       - bar-plugin/docs/outdated-sample.json
@@ -20,6 +21,7 @@ name: 📸 Panel screenshots
       - tools/terminal_screenshots_update.py
       - tools/upgrade-outcomes-sample.json
       - tools/upgrade-sample.json
+      - tools/vendor_mpm.py
       - vendor/mpm.json
 
 permissions: {}

@@ -264,6 +264,20 @@ function testFinders() {
         [true, true, true, true]);
 }
 
+/* Wait until `done` answers true, for `seconds` at most. */
+function until(done, seconds) {
+    const end = GLib.get_monotonic_time() + seconds * 1e6;
+    return new Promise(resolve => {
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
+            const answer = done();
+            if (!answer && GLib.get_monotonic_time() < end)
+                return GLib.SOURCE_CONTINUE;
+            resolve(answer);
+            return GLib.SOURCE_REMOVE;
+        });
+    });
+}
+
 async function testSubprocess() {
     /* Every call takes a cancellable, the extension's own liveness handle:
      * runCommand requires it, so a watchdog always has something able to
@@ -307,14 +321,39 @@ async function testSubprocess() {
     check('probeMpm missing binary',
         [missing.runnable, missing.error !== null], [false, true]);
 
-    /* The watchdog force-kills a wedged process; signal deaths report -1. */
+    check('runCommand tells no timeout without a watchdog',
+        result.timedOut, false);
+
+    /* The watchdog interrupts a wedged process; signal deaths report -1. */
     const watchdogStart = GLib.get_monotonic_time();
     const wedged = await Mpm.runCommand(['sleep', '5'], live, 1);
-    check('runCommand watchdog kills a wedged process',
-        [wedged.status, (GLib.get_monotonic_time() - watchdogStart) / 1e6 < 4],
-        [-1, true]);
+    check('runCommand watchdog stops a wedged process',
+        [wedged.status, wedged.timedOut,
+            (GLib.get_monotonic_time() - watchdogStart) / 1e6 < 4],
+        [-1, true, true]);
 
-    /* Cancellation rejects the promise and kills the child fast. */
+    /* mpm stops the managers that it runs, then can exit with code 0. */
+    const cleanUp = "trap 'echo plum; kill $!; exit 0' INT;" +
+        ' sleep 10 >/dev/null 2>&1 & wait';
+    const cleaned = await Mpm.runCommand(['sh', '-c', cleanUp], live, 1);
+    check('runCommand watchdog lets a process clean up',
+        [cleaned.status, cleaned.stdout, cleaned.timedOut],
+        [-1, 'plum\n', true]);
+
+    const stubbornStart = GLib.get_monotonic_time();
+    const stubborn = await Mpm.runCommand(
+        ['sh', '-c', "trap '' INT; exec sleep 10"], live, 1, 1);
+    check('runCommand watchdog kills a process that ignores the interrupt',
+        [stubborn.status, stubborn.timedOut,
+            (GLib.get_monotonic_time() - stubbornStart) / 1e6 < 8],
+        [-1, true, true]);
+
+    const silent = await Mpm.probeMpm(['sh', '-c', cleanUp], live, 1);
+    check('probeMpm names the time that it waited',
+        [silent.runnable, silent.error],
+        [false, 'no answer within 1 seconds']);
+
+    /* Cancellation rejects the promise and stops the child fast. */
     const cancellable = new Gio.Cancellable();
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
         cancellable.cancel();
@@ -330,6 +369,22 @@ async function testSubprocess() {
     check('runCommand cancellation rejects fast',
         [cancelled, (GLib.get_monotonic_time() - cancelStart) / 1e6 < 3],
         [true, true]);
+
+    /* The child also gets the time to clean up. The file tells that its trap is
+     * set, then that the trap ran. */
+    const marker = GLib.build_filenamev(
+        [GLib.get_tmp_dir(), `mpm-${GLib.uuid_string_random()}`]);
+    const exists = () => GLib.file_test(marker, GLib.FileTest.EXISTS);
+    const stopped = new Gio.Cancellable();
+    const run = Mpm.runCommand(
+        ['sh', '-c', 'trap \'rm "$0"; kill $!; exit 0\' INT; touch "$0";' +
+            ' sleep 10 >/dev/null 2>&1 & wait', marker], stopped)
+        .then(() => false, () => true);
+    const started = await until(exists, 3);
+    stopped.cancel();
+    check('runCommand cancellation interrupts the child',
+        [started, await run, await until(() => !exists(), 3)],
+        [true, true, true]);
 }
 
 async function main() {

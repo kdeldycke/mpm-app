@@ -1,6 +1,7 @@
 import AppKit
 import ColorSync
 import MPMKit
+import OSLog
 import ServiceManagement
 import SwiftUI
 
@@ -24,15 +25,19 @@ import SwiftUI
 /// Over an app in full screen, mpm stays an accessory app: on macOS 27.3, the
 /// activation of a regular app whose Settings are open on a desktop Space moves
 /// the screen there. The Settings open over the app, with no Dock icon and no
-/// menus of mpm, and mpm gives the focus back to the app once they close.
+/// menus of mpm, and mpm gives the focus back to the app once they close. mpm
+/// becomes active only once the Settings stand on the Space of that app: see
+/// `activateOverFullScreen`.
+/// Settings that end on a desktop Space, like when that app leaves full screen,
+/// make mpm a regular app again: see `becomeRegularOnDesktop`.
 ///
 /// Settings that the user closed open fresh: at their ideal size, in the
-/// middle of the screen under the pointer, on their first pane or the pane
-/// that the caller asks for, scrolled to the top, with the sidebar in view.
+/// middle of the screen of the panel, on their first pane or the pane that the
+/// caller asks for, scrolled to the top, with the sidebar in view.
 /// The window saves no frame for that, the app deletes the frames that its
 /// split view saves, and `SettingsSession` rebuilds the view. Settings still
-/// open on another screen move to the screen under the pointer, at the size
-/// they have, and switch to the pane that the caller asks for.
+/// open on another screen move to the screen of the panel, at the size they
+/// have, and switch to the pane that the caller asks for.
 @MainActor
 enum SettingsWindow {
     /// The identifier of the Settings window of SwiftUI, and the name under
@@ -47,14 +52,18 @@ enum SettingsWindow {
     /// notification.
     static let showPaneNotification = Notification.Name("run.mpm.app.showSettingsPane")
 
-    /// - Parameter pane: The pane to show, or nil for the first pane of fresh
-    ///   Settings and the current pane of Settings already open.
-    static func present(_ openSettings: OpenSettingsAction, pane: SettingsPane? = nil) {
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "mpm-app", category: "settings")
+
+    /// - Parameters:
+    ///   - pane: The pane to show, or nil for the first pane of fresh Settings and
+    ///     the current pane of Settings already open.
+    ///   - screen: The screen of the panel that opens the Settings, or nil for the
+    ///     screen under the pointer, where a click in the app menu leaves it. A
+    ///     finger does not move the pointer.
+    static func present(_ openSettings: OpenSettingsAction, pane: SettingsPane? = nil, on screen: NSScreen? = nil) {
         let wasOpen = window?.isVisible == true
-        // A click in the panel or in the app menu opens the Settings, so the
-        // pointer is on the screen the user works on.
         let pointer = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
+        let screen = screen ?? NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
         if !wasOpen {
             // Before the new view builds its split view, which reads these
             // frames: a sidebar that they mark as hidden would stay hidden,
@@ -68,6 +77,7 @@ enum SettingsWindow {
         // Settings left open on another Space come to the current Space. Without
         // this, the activation moves the screen to the Space of the window.
         let fullScreen = screen.map { showsFullScreenSpace($0) } ?? false
+        SettingsSession.shared.isOverFullScreen = fullScreen
         window?.collectionBehavior.insert(.moveToActiveSpace)
         observe()
         if fullScreen {
@@ -75,8 +85,14 @@ enum SettingsWindow {
             window?.collectionBehavior.remove(.fullScreenNone)
             window?.collectionBehavior.insert(.fullScreenAuxiliary)
             // Do not activate mpm here: it would leave the full-screen Space.
-            if wasOpen {
-                window?.orderFrontRegardless()
+            // Until mpm is active, Settings open on another Space can stay there.
+            // So they leave the screen first, then open on this one like
+            // Settings that the user closed.
+            if wasOpen, let window, !window.isOnActiveSpace || window.screen != screen {
+                window.orderOut(nil)
+                if window.screen != screen {
+                    center(window, on: screen)
+                }
             }
         } else {
             NSApp.setActivationPolicy(.regular)
@@ -90,8 +106,7 @@ enum SettingsWindow {
                 return
             }
             if fullScreen {
-                // SwiftUI marks Settings as fullScreenNone. Replace that flag so
-                // the window can stay over a full-screen app.
+                // See `FullScreenCompanion`, which covers macOS 15 and later.
                 window.collectionBehavior.remove(.fullScreenNone)
                 window.collectionBehavior.insert(.fullScreenAuxiliary)
             }
@@ -116,7 +131,39 @@ enum SettingsWindow {
                 window.makeKeyAndOrderFront(nil)
             }
             window.orderFrontRegardless()
+            if fullScreen {
+                activateOverFullScreen()
+            }
+            // Once macOS has answered the activation.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                logState("Settings opened, already open: \(wasOpen), full screen: \(fullScreen)")
+            }
         }
+    }
+
+    /// Activates mpm once its Settings stand on the Space of the app in full
+    /// screen, and makes them the key window.
+    ///
+    /// Without the activation, macOS draws their controls gray, like those of a
+    /// window in the background, and the app behind gets the keys. But the window
+    /// server can take a moment to bring the window to the current Space, and an
+    /// activation before that moves the screen to the desktop Space of the window.
+    private static func activateOverFullScreen(attempts: Int = 20) {
+        guard let window, window.isVisible else {
+            return
+        }
+        guard isOnScreen(window) else {
+            guard attempts > 1 else {
+                logState("Settings not over the app in full screen")
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                activateOverFullScreen(attempts: attempts - 1)
+            }
+            return
+        }
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
     }
 
     private static var window: NSWindow? {
@@ -125,6 +172,14 @@ enum SettingsWindow {
 
     private static func isSettings(_ window: NSWindow) -> Bool {
         window.identifier?.rawValue == identifier || window.title.hasSuffix("Settings")
+    }
+
+    /// Whether the window server shows `window`, which it does on the current
+    /// Space only. `isOnActiveSpace` answers ahead of the window server.
+    private static func isOnScreen(_ window: NSWindow) -> Bool {
+        let number = CGWindowID(window.windowNumber)
+        let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], number) as? [[String: Any]]
+        return list?.first?[kCGWindowIsOnscreen as String] as? Bool == true
     }
 
     /// Whether `screen` shows the Space of an app in full screen. AppKit has no
@@ -148,8 +203,9 @@ enum SettingsWindow {
         return FullScreenSpace.isShown(on: display, in: spaces as? [[String: Any]] ?? [])
     }
 
-    /// Watch for the close of the Settings and for the activation of another
-    /// app, from the first opening of the Settings.
+    /// Watch for the close of the Settings, for the activation of mpm and of
+    /// another app, and for another Space or screen under the Settings, from
+    /// the first opening of the Settings.
     private static var observers: [NSObjectProtocol] = []
 
     private static func observe() {
@@ -172,6 +228,25 @@ enum SettingsWindow {
             center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { _ in
                 MainActor.assumeIsolated {
                     becomeAccessoryIfDone()
+                }
+            },
+            center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: nil) { _ in
+                MainActor.assumeIsolated {
+                    becomeRegularOnDesktop()
+                }
+            },
+            center.addObserver(forName: NSWindow.didChangeScreenNotification, object: nil, queue: nil) { note in
+                MainActor.assumeIsolated {
+                    if let moved = note.object as? NSWindow, isSettings(moved) {
+                        becomeRegularOnDesktop()
+                    }
+                }
+            },
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: nil
+            ) { _ in
+                MainActor.assumeIsolated {
+                    becomeRegularOnDesktop()
                 }
             },
         ]
@@ -198,6 +273,35 @@ enum SettingsWindow {
         if window?.isVisible != true, !NSApp.isActive {
             NSApp.setActivationPolicy(.accessory)
         }
+    }
+
+    /// Makes an accessory mpm a regular app again once its Settings show on a
+    /// desktop Space, as when they open there. When mpm is active, the Settings
+    /// also become the key window: without that, they can keep the gray look of
+    /// a window in the background.
+    private static func becomeRegularOnDesktop() {
+        guard let window, window.isVisible, window.isOnActiveSpace, let screen = window.screen,
+            NSApp.activationPolicy() == .accessory, !showsFullScreenSpace(screen)
+        else {
+            return
+        }
+        SettingsSession.shared.isOverFullScreen = false
+        NSApp.setActivationPolicy(.regular)
+        if NSApp.isActive {
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
+        }
+        logState("Settings on a desktop Space")
+    }
+
+    /// Writes what decides the look of the Settings to the system log.
+    private static func logState(_ event: String) {
+        let policy = NSApp.activationPolicy() == .regular ? "regular" : "accessory"
+        let space = window?.isOnActiveSpace == true
+        let key = window?.isKeyWindow == true
+        log.notice(
+            "\(event, privacy: .public): mpm is \(policy, privacy: .public), active: \(NSApp.isActive), Settings on the current Space: \(space), key: \(key)"
+        )
     }
 
     /// Centers `window` in the visible part of `screen`, shrunk to fit it.
@@ -241,6 +345,8 @@ final class SettingsSession {
     var generation = 0
     /// The pane that the view opens on when it builds anew.
     var pane = SettingsPane.managers
+    /// Whether the Settings stand over an app in full screen.
+    var isOverFullScreen = false
 }
 
 /// The Settings, built anew at each fresh open: see `SettingsWindow`.
@@ -248,6 +354,27 @@ struct SettingsRoot: View {
     var body: some View {
         SettingsView(pane: SettingsSession.shared.pane)
             .id(SettingsSession.shared.generation)
+            .modifier(FullScreenCompanion(isOn: SettingsSession.shared.isOverFullScreen))
+    }
+}
+
+/// Lets the Settings stand over an app in full screen.
+///
+/// SwiftUI marks the window of Settings as `fullScreenNone`, which keeps it on a
+/// desktop Space. It writes that flag again at a change of the size of a pane or
+/// of the active app, and the window then leaves the app in full screen. Only
+/// this modifier of macOS 15 stops that: on macOS 14, `SettingsWindow` removes
+/// the flag at each opening. Elsewhere, the Settings keep the flag, so that their
+/// zoom button does not take them to a Space of their own.
+private struct FullScreenCompanion: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.windowFullScreenBehavior(isOn ? .enabled : .automatic)
+        } else {
+            content
+        }
     }
 }
 
@@ -481,7 +608,8 @@ struct SettingsView: View {
     /// not find keeps its row after a click on *Default*, so another click can
     /// set its rule again.
     @State private var ruled: Set<String> = []
-    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    /// Whether macOS opens the app at login: see `launchAtLogin`.
+    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
     @State private var selection: SettingsPane?
     /// The columns of the split view: the sidebar and a pane, always.
     @State private var columns = NavigationSplitViewVisibility.all
@@ -552,18 +680,22 @@ struct SettingsView: View {
         // points more.
         .frame(minWidth: 700, idealWidth: Self.idealSize.width, minHeight: 420, idealHeight: Self.idealSize.height)
         .task {
+            await store.loadVersion()
+        }
+        .task {
             await store.loadConfiguration()
         }
         .task {
             ruled = rules.ruled
             await store.loadManagersInventory()
         }
-        // System Settings can turn the notifications of the app on or off
-        // while the Settings stay open.
+        // System Settings can turn the notifications and the login item of the
+        // app on or off while the Settings stay open.
         .task {
             await store.notifier.refreshAuthorization()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            opensAtLogin = SMAppService.mainApp.status == .enabled
             Task {
                 await store.notifier.refreshAuthorization()
             }
@@ -580,6 +712,25 @@ struct SettingsView: View {
             },
             set: { hours in
                 refreshIntervalHours = hours
+            }
+        )
+    }
+
+    /// The login item of the app. A click registers it or removes it, then the
+    /// switch shows what macOS answers: the registration of an unbundled
+    /// `swift run` build fails.
+    private var launchAtLogin: Binding<Bool> {
+        Binding(
+            get: {
+                opensAtLogin
+            },
+            set: { enabled in
+                if enabled {
+                    try? SMAppService.mainApp.register()
+                } else {
+                    try? SMAppService.mainApp.unregister()
+                }
+                opensAtLogin = SMAppService.mainApp.status == .enabled
             }
         )
     }
@@ -619,10 +770,7 @@ struct SettingsView: View {
                 }
             }
             Section("System") {
-                Toggle("Launch at login", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) {
-                        applyLaunchAtLogin()
-                    }
+                Toggle("Launch at login", isOn: launchAtLogin)
             }
         case .upgrades:
             upgradesSection
@@ -853,7 +1001,7 @@ struct SettingsView: View {
                 // of an icon.
                 CommandFailureView(
                     title: "mpm failed to list the managers", failure: failure,
-                    markWidth: PackageRowLabel.iconWidth, iconInset: OutdatedList.inset
+                    markWidth: PackageRowLabel.iconWidth
                 )
             } else if store.managersInventory.isEmpty {
                 HStack(spacing: 8) {
@@ -1138,21 +1286,5 @@ struct SettingsView: View {
     /// manager's own homepage.
     private static func managerPage(_ managerID: String) -> URL {
         URL(string: "\(mpmDocumentation)/managers/\(managerID)/") ?? URL(fileURLWithPath: "/")
-    }
-
-    // MARK: Launch at login.
-
-    private func applyLaunchAtLogin() {
-        do {
-            if launchAtLogin {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-        } catch {
-            // Registration fails for unbundled `swift run` builds; reflect
-            // the real state instead of lying.
-            launchAtLogin = SMAppService.mainApp.status == .enabled
-        }
     }
 }

@@ -18,6 +18,7 @@ name: 📸 Bar plugin screenshots
       - bar-plugin/bar_plugin.py
       - bar-plugin/docs/bar_screenshots_update.py
       - bar-plugin/docs/outdated-sample.json
+      - bar-plugin/pyproject.toml
       - bar-plugin/uv.lock
 
 permissions: {}

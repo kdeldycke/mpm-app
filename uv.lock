@@ -713,7 +713,6 @@ source = { virtual = "." }
 [package.dev-dependencies]
 docs = [
     { name = "click-extra", extra = ["sphinx"] },
-    { name = "extra-platforms" },
     { name = "furo" },
     { name = "myst-parser" },
     { name = "sphinx", version = "9.0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -737,8 +736,7 @@ typing = [
 
 [package.metadata.requires-dev]
 docs = [
-    { name = "click-extra", extras = ["sphinx"], specifier = ">=10.2" },
-    { name = "extra-platforms" },
+    { name = "click-extra", extras = ["sphinx"], specifier = ">=10.6" },
     { name = "furo", specifier = ">=2025.12.19" },
     { name = "myst-parser", specifier = ">=5.2" },
     { name = "sphinx" },

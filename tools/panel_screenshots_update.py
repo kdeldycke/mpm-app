@@ -3,10 +3,9 @@
 
 Writes `docs/assets/settings-{pane}-{light,dark}.png`, which the settings page of
 the documentation shows: one pair per pane of the Settings, one of the *Managers*
-pane as it loads, and one of its error. Also writes the pictures of the panel that
-the tutorial shows: the update row of the app, a failed check, an upgrade that
-opened no terminal, then upgrades that run or ended in the panel, with their
-reports (see `POINTER_RENDERS`). Each picture has a touchscreen twin,
+pane as it loads, and one of its error. Also writes the pictures of the panel, one
+pair per state, which the tutorial and the settings page show (see
+`POINTER_RENDERS`). Each picture has a touchscreen twin,
 `{name}-touch-{light,dark}.png`, that draws the touch area of each small control
 over it. Last, writes `docs/assets/panel-{light,dark}.png`, the panel in the banner
 at the top of the docs, which has no twin.
@@ -79,7 +78,8 @@ MANAGERS_FIXTURE = ROOT / "tools" / "managers-sample.json"
 """Managers the stand-in `mpm` detects: those of the outdated packages."""
 
 GROUPED = ("-groupByManager", "YES", "-tableRendering", "YES")
-"""Layout of the panel in every picture: a group per manager, in columns.
+"""Layout of the panel in every picture but the one of the default layout: a group
+per manager, in columns.
 
 The app reads these arguments like any user default.
 """
@@ -101,12 +101,16 @@ MANAGER_RULES = ("-managersAccepted", "brew", "-managersBlocked", "npm")
 the others on *Default*: the picture holds each state."""
 
 FOLDED = (*GROUPED, "-expandedManagers", "")
-"""Layout of the panel around the update row or a failed check: every group folded,
-so that the row or the error stands out."""
+"""Layout of the panel around the update row, a failed check or a search: every
+group folded, so that the row, the error or what the search finds stands out."""
 
 UPGRADING = (*GROUPED, "-expandedManagers", "npm")
 """Layout of the panel during and after the upgrade: the group of the upgraded
 package unfolded, so the list shows it before the upgrade and lacks it after."""
+
+UPGRADE_FAILED = (*GROUPED, "-expandedManagers", "brew")
+"""Layout of the panel after the upgrade of `FAILED_REPORT`: the group of the package
+unfolded, so the list still shows it."""
 
 UPGRADED_EVERYTHING = (*GROUPED, "-expandedManagers", "brew")
 """Layout of the panel after the upgrade of `OUTCOMES_REPORT`: the group with the
@@ -119,19 +123,24 @@ POINTER_RENDERS = (
     ),
     ("settings-managers-loading", ()),
     ("settings-managers-error", ()),
+    ("panel-ungrouped", ()),
+    ("panel-first-check", GROUPED),
+    ("panel-up-to-date", GROUPED),
+    ("panel-search", FOLDED),
     ("panel-update", FOLDED),
     ("panel-check-failed", FOLDED),
     ("panel-terminal-failed", UPGRADING),
     ("panel-upgrade-running", UPGRADING),
+    ("panel-upgrade-stopped", UPGRADING),
     ("panel-upgrade-done", UPGRADING),
+    ("panel-upgrade-failed", UPGRADE_FAILED),
     ("panel-upgrade-outcomes", UPGRADED_EVERYTHING),
     ("panel-upgrade-unchanged", UPGRADING),
 )
 """The view that each picture draws, which also names the picture, and the user
-defaults that the app runs with.
+defaults that the app runs with, if any.
 
-The panel pictures illustrate the tutorial of the docs. `tools/panel_snapshot.swift`
-lists the views.
+`tools/panel_snapshot.swift` lists the views.
 """
 
 TOUCH_TARGETS = (f"-{desktop.TOUCH_TARGETS}", "YES")
@@ -161,27 +170,38 @@ Try 'mpm --help' for help.
 Error: Invalid value for '-t' / '--timeout': 'soon' is not a valid integer range.
 """
 """What the stand-in `mpm` prints when it fails to list the managers or the outdated
-packages: the error of mpm `8.3.1` when the `[mpm]` table of its configuration
+packages: the error of mpm `8.4.0` when the `[mpm]` table of its configuration
 file holds `timeout = "soon"`."""
 
 UPGRADE_REPORT = ROOT / "tools" / "upgrade-sample.json"
 """What the stand-in `mpm` answers to the upgrade of the panel: the report of a
-real `mpm --npm upgrade typescript` from mpm `8.3.1`, with the version that
+real `mpm --npm upgrade typescript` from mpm `8.4.0`, with the version that
 `FIXTURE` offers in place of the newest one."""
 
 OUTCOMES_REPORT = ROOT / "tools" / "upgrade-outcomes-sample.json"
 """What the stand-in `mpm` answers to the upgrade of everything: a made-up report,
-with one package for each outcome of mpm `8.3.1` and one error of each manager.
+with one package for each outcome of mpm `8.4.0` and one error of each manager.
 
 An unanswered password leaves all the packages of a manager in the same outcome,
 so it takes a manager of its own.
+"""
+
+FAILED_REPORT = ROOT / "tools" / "upgrade-failed-sample.json"
+"""What the stand-in `mpm` answers to the upgrade that fails: the report of mpm `8.4.0`
+when another process of Homebrew `7.0.25` upgrades the same package.
+
+It names no package of `npm`: after an upgrade that fails there, mpm `8.4.0` reports
+each package of `npm` as removed.
 """
 
 LEFT_OUTDATED = frozenset({"cooldown", "no password", "still outdated"})
 """The outcomes of mpm that leave a package outdated."""
 
 UPGRADED = ("npm", "typescript")
-"""The manager and the package that the upgrade of the pictures upgrades."""
+"""The manager and the package that the pictures upgrade, but the one of `FAILED`."""
+
+FAILED = ("brew", "node")
+"""The manager and the package of the upgrade that fails, in `FAILED_REPORT`."""
 
 UPGRADE_TRANSCRIPT = (
     "\x1b[32m✓\x1b[0m \x1b[97m\x1b[1mnpm.upgrade\x1b[0m: typescript"
@@ -202,7 +222,7 @@ UPGRADE_TRANSCRIPTS = {
     "dark": UPGRADE_TRANSCRIPT,
     "light": UPGRADE_TRANSCRIPT.replace("\x1b[97m", "\x1b[30m"),
 }
-"""The transcript in each palette that mpm `8.3.1` picks from `CLITHEME`.
+"""The transcript in each palette that mpm `8.4.0` picks from `CLITHEME`.
 
 The `light` palette draws the name of the operation in black, where the `dark`
 one draws it in bright white.
@@ -263,7 +283,8 @@ if [ -n "$upgrade" ] && [ -n "$json" ]; then
   if [ -n "$FAKE_MPM_UPGRADED" ]; then
     touch "$FAKE_MPM_UPGRADED"
   fi
-  exec cat "$FAKE_MPM_UPGRADE_REPORT"
+  cat "$FAKE_MPM_UPGRADE_REPORT"
+  exit "${FAKE_MPM_UPGRADE_EXIT:-0}"
 fi
 # The upgrade of Terminal prints what a terminal shows: Terminal runs it
 # without the environment of the app, so the transcript sits beside this file.
@@ -288,6 +309,9 @@ fi
 case "$last" in
   sync) exit 0 ;;
   outdated)
+    if [ -n "$FAKE_MPM_CHECK_WAITS" ]; then
+      wait_for_gate
+    fi
     # A check fails once the gate is open: the one before it lists the packages.
     if [ -n "$FAKE_MPM_OUTDATED_ERROR" ] && [ -e "$FAKE_MPM_GATE" ]; then
       printf '%s' "$FAKE_MPM_OUTDATED_ERROR" >&2
@@ -366,6 +390,9 @@ def upgrade_answers(view: str) -> dict[str, dict]:
       packages of the report give the two listings.
     - `panel-upgrade-unchanged` upgrades a package that another terminal upgraded
       since the last check: the report holds no package.
+    - `panel-upgrade-failed` leaves the package of `FAILED` outdated, with
+      `FAILED_REPORT`.
+    - `panel-up-to-date` has nothing to upgrade: no manager lists a package.
     - The other views upgrade the package of `UPGRADED`, with `UPGRADE_REPORT`.
 
     :param view: The view that the picture draws.
@@ -377,6 +404,9 @@ def upgrade_answers(view: str) -> dict[str, dict]:
         report = json.loads(OUTCOMES_REPORT.read_text(encoding="UTF-8"))
         before = outdated_packages(report)
         after = outdated_packages(report, LEFT_OUTDATED)
+    elif view == "panel-upgrade-failed":
+        report = json.loads(FAILED_REPORT.read_text(encoding="UTF-8"))
+        before = after = json.loads(FIXTURE.read_text(encoding="UTF-8"))
     else:
         report = json.loads(UPGRADE_REPORT.read_text(encoding="UTF-8"))
         before = json.loads(FIXTURE.read_text(encoding="UTF-8"))
@@ -389,6 +419,9 @@ def upgrade_answers(view: str) -> dict[str, dict]:
         after[manager_id]["packages"] = kept
         if view == "panel-upgrade-unchanged":
             report[manager_id]["packages"] = []
+        elif view == "panel-up-to-date":
+            for manager in before.values():
+                manager.update(packages=[], errors=[])
     return {
         "FAKE_MPM_OUTDATED": before,
         "FAKE_MPM_UPGRADE_REPORT": report,
@@ -472,10 +505,19 @@ def main(on_screen: bool = False) -> int:
                     "FAKE_MPM_OUTDATED_ERROR": (
                         CONFIGURATION_ERROR if view == "panel-check-failed" else ""
                     ),
+                    "FAKE_MPM_CHECK_WAITS": (
+                        "1" if view == "panel-first-check" else ""
+                    ),
+                    "FAKE_MPM_UPGRADE_EXIT": (
+                        "1" if view == "panel-upgrade-failed" else "0"
+                    ),
                     "FAKE_MPM_UPGRADED": str(home / "upgraded"),
                     "FAKE_MPM_GATE": str(gate),
                     "SNAPSHOT_APP_ICON": str(APP_ICON),
                     "SNAPSHOT_ON_SCREEN": "1" if photographed else "0",
+                    "SNAPSHOT_UPGRADES": "/".join(
+                        FAILED if view == "panel-upgrade-failed" else UPGRADED
+                    ),
                 }
                 target = ASSETS / f"{stem}-{appearance}.png"
                 frame = desktop.DIAGNOSTICS / target.name if photographed else target

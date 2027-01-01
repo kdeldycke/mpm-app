@@ -253,6 +253,62 @@ The footer of the panel shows when the last check ran and when the next one runs
 
 ### Layout
 
+By default, the panel lists the packages of every manager one under the other, with their versions in columns:
+
+````````{tab-set}
+```````{tab-item} Default
+:sync: default
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} ../assets/panel-ungrouped-light.png
+:alt: The panel in its default layout: the packages of four managers one under the other, with their versions in columns
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} ../assets/panel-ungrouped-dark.png
+:alt: The panel in its default layout: the packages of four managers one under the other, with their versions in columns
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+
+```````{tab-item} Touchscreen
+:sync: touchscreen
+
+``````{tab-set}
+`````{tab-item} Light
+:sync: light
+
+```{image} ../assets/panel-ungrouped-touch-light.png
+:alt: The panel in its default layout: the packages of four managers one under the other, with their versions in columns, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+
+`````{tab-item} Dark
+:sync: dark
+
+```{image} ../assets/panel-ungrouped-touch-dark.png
+:alt: The panel in its default layout: the packages of four managers one under the other, with their versions in columns, and the touch area of each small control drawn over it
+:align: center
+:scale: 50
+```
+`````
+``````
+```````
+````````
+
 *Group packages by manager* folds the section of each manager. A click on its header opens or closes it.
 
 *Align versions in a table* puts each package on a monospaced line, with the versions of all the managers in the same columns.
@@ -274,7 +330,7 @@ Measure its energy use, as it moves all day, where the spinner stops with the up
 
 ### System
 
-*Launch at login* starts the app when you log in. It is on by default: the app turns it on at its first launch from the Applications folder.
+*Launch at login* starts the app when you log in. It is on by default: the app turns it on at its first launch from the Applications folder. It follows a change in the *Login Items* of System Settings.
 
 ## Upgrades
 

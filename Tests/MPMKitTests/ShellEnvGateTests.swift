@@ -19,6 +19,11 @@ struct ShellEnvGateTests {
         #expect(!MPMService.supportsShellEnv(version: "7"))
     }
 
+    /// An mpm that has not answered counts as the bundled one.
+    @Test func gateAcceptsAnUnknownVersion() {
+        #expect(MPMService.supportsShellEnv(version: nil))
+    }
+
     /// A check stops on a cancellation during any of its calls of mpm, also
     /// when mpm then exits with code 0. A version call that stops this way
     /// tells nothing of the gate: the next check asks for the version again.

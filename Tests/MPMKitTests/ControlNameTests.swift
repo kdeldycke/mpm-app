@@ -36,15 +36,21 @@ struct ControlNameTests {
         }
     }
 
-    @Test func eachControlWithoutTextNamesItself() throws {
+    /// The sources of the app, each as its name and its text.
+    private static func sources() throws -> [(file: String, source: String)] {
         let folder = Repository.root.appendingPathComponent("Sources/mpm-app")
-        let files = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        return try FileManager.default.contentsOfDirectory(atPath: folder.path)
             .filter { $0.hasSuffix(".swift") }
             .sorted()
+            .map { file in
+                (file, try String(contentsOf: folder.appendingPathComponent(file), encoding: .utf8))
+            }
+    }
+
+    @Test func eachControlWithoutTextNamesItself() throws {
         var controls = 0
         var unnamed: [String] = []
-        for file in files {
-            let source = try String(contentsOf: folder.appendingPathComponent(file), encoding: .utf8)
+        for (file, source) in try Self.sources() {
             for control in try Self.symbolControls(in: source) {
                 controls += 1
                 if !control.modifiers.contains(".accessibilityLabel(") {
@@ -53,6 +59,27 @@ struct ControlNameTests {
             }
         }
         #expect(controls > 0)
+        #expect(unnamed == [])
+    }
+
+    /// The up arrow of an upgrade sits in a control beside a text. It takes the
+    /// name of what a click does, or VoiceOver skips it when the text says it.
+    @Test func eachUpArrowIsNamedOrSkipped() throws {
+        let image = try NSRegularExpression(
+            pattern: #"Image\(systemName: "arrow\.up[^"]*"\)(?<modifiers>(\n +(\.|//).*)*)"#
+        )
+        var arrows = 0
+        var unnamed: [String] = []
+        for (file, source) in try Self.sources() {
+            for match in image.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
+                arrows += 1
+                let modifiers = Range(match.range(withName: "modifiers"), in: source).map { source[$0] } ?? ""
+                if !modifiers.contains(".accessibilityLabel("), !modifiers.contains(".accessibilityHidden(true)") {
+                    unnamed.append(file)
+                }
+            }
+        }
+        #expect(arrows > 0)
         #expect(unnamed == [])
     }
 }
