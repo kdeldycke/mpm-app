@@ -32,14 +32,16 @@ jobs:
 
   # This workflow is owned by this repository: repomatic does not manage this file name.
   probe:
-    name: Photograph the notifications of mpm.app on ${{ matrix.os }}
+    name: Photograph the notifications of mpm.app, take ${{ matrix.take }}
     strategy:
       fail-fast: false
       matrix:
-        # Not macos-26-intel: its icon service fails, so a card has no icon, and its virtual display stays at 1x.
-        os:
-          - macos-26
-    runs-on: ${{ matrix.os }}
+        # Two takes of one capture: the pictures of two runners must agree, or each push to main redraws them.
+        take:
+          - 1
+          - 2
+    # Not macos-26-intel: its icon service fails, so a card has no icon, and its virtual display stays at 1x.
+    runs-on: macos-26
     permissions:
       contents: read
     timeout-minutes: 75
@@ -100,7 +102,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: notification-evidence-${{ matrix.os }}
+          name: notification-evidence-${{ matrix.take }}
           path: dist/desktop-diagnostics
           if-no-files-found: warn
 
@@ -108,7 +110,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: notification-pictures-${{ matrix.os }}
+          name: notification-pictures-${{ matrix.take }}
           path: |
             docs/assets/desktop-*.png
             docs/assets/notification-*.png
