@@ -126,6 +126,8 @@ jobs:
           check 'the bundle of the banners is run.mpm.app, named mpm, with its icon' holds app-bundle.txt "${identity}"
           check 'the signature of that bundle names run.mpm.app' holds app-codesign.txt '^Identifier=run\.mpm\.app$'
 
+          check 'Notification Center runs' holds notification-center.txt '^[0-9]+ NotificationCenter$'
+
           # The control of each route: a bundle that never asked reads notDetermined.
           fresh='^settings label=before authorizationStatus=notDetermined '
           for file in control-request.txt answered-request.txt cloned-settings.txt managed-settings.txt; do

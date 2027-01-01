@@ -254,6 +254,10 @@ func probeWindows() -> [ProbeWindow] {
     }
 }
 
+/// The owner of the indicator that macOS puts in the menu bar while a program records the screen. It
+/// comes with each `screencapture`, and no notification is drawn by it.
+let probeIndicatorOwner = "Window Server"
+
 /// The owner keeps no space, so that each pair of the line splits on spaces.
 func probeDescribe(_ window: ProbeWindow) -> String {
     "number=\(window.number) owner=\(window.owner.replacingOccurrences(of: " ", with: "_")) pid=\(window.pid)"
@@ -457,7 +461,8 @@ func probePost(
     var arrived = Set<Int>()
     var union: CGRect?
     _ = probeTurn(for: hold) {
-        for window in probeWindows() where window.pid != own && !reported.contains(window.number) {
+        for window in probeWindows()
+        where window.pid != own && window.owner != probeIndicatorOwner && !reported.contains(window.number) {
             let kind: String
             if let old = before[window.number] {
                 guard old.bounds != window.bounds || old.alpha != window.alpha else {

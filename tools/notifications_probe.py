@@ -102,6 +102,23 @@ OPTIONS = ("Options",)
 NCPREFS = "com.apple.ncprefs"
 """The preferences domain where `usernoted` keeps the settings of each app."""
 
+NOTIFICATION_CENTER = "com.apple.notificationcenterui.agent"
+"""The launch agent of the process that draws the banners and the prompts.
+
+The image of the runner unloads it, and keeps it out of each later login: see
+`images/macos/scripts/build/configure-system.sh` of `actions/runner-images`, at
+https://github.com/actions/runner-images/blob/3d8475659fdb1dd8d916b36210cc758e3907ef73/images/macos/scripts/build/configure-system.sh#L26-L27."""
+
+NOTIFICATION_CENTER_PLIST = Path(
+    "/System/Library/LaunchAgents/com.apple.notificationcenterui.plist"
+)
+
+BANNER = 1
+"""The `AlertType` of a managed app whose notifications leave after 5 seconds."""
+
+PERSISTENT = 2
+"""The `AlertType` of a managed app whose notifications stay until they are closed."""
+
 MANAGED_PREFERENCES = Path("/Library/Managed Preferences")
 
 MANAGED_DOMAIN = "com.apple.notificationsettings"
@@ -772,7 +789,9 @@ def clone_entry(folders: Folders, source: Bundle, target: Bundle, stem: str) -> 
     restart_notification_daemons(folders, f"{stem}.txt")
 
 
-def write_managed(folders: Folders, bundles: tuple[Bundle, ...], stem: str) -> None:
+def write_managed(
+    folders: Folders, bundles: tuple[Bundle, ...], stem: str, style: int = BANNER
+) -> None:
     """Write the *Notifications* payload that a profile would install for `bundles`.
 
     The payload goes to the device and to the user level of the managed preferences,
@@ -781,7 +800,7 @@ def write_managed(folders: Folders, bundles: tuple[Bundle, ...], stem: str) -> N
     payload = {
         "NotificationSettings": [
             {
-                "AlertType": 1,
+                "AlertType": style,
                 "BadgesEnabled": True,
                 "BundleIdentifier": bundle.identifier,
                 "CriticalAlertEnabled": False,
@@ -1002,6 +1021,37 @@ def register_bundles(folders: Folders) -> None:
         record(folders, f"{bundle.stem}-codesign.txt", argv)
 
 
+def notification_center(folders: Folders) -> None:
+    """Load the launch agent of Notification Center, which the runner has unloaded."""
+    name = "notification-center.txt"
+    domain = f"gui/{os.getuid()}"
+    label = f"{domain}/{NOTIFICATION_CENTER}"
+    record(
+        folders,
+        name,
+        ["launchctl", "print-disabled", domain],
+        ["launchctl", "print", label],
+        ["launchctl", "enable", label],
+        ["launchctl", "bootstrap", domain, str(NOTIFICATION_CENTER_PLIST)],
+    )
+    start = time.monotonic()
+    while time.monotonic() - start < 30:
+        if not run(["pgrep", "-x", "NotificationCenter"]).returncode:
+            break
+        time.sleep(0.2)
+    write(folders, name, f"waited={time.monotonic() - start:.1f}")
+    time.sleep(3.0)
+    record(
+        folders,
+        name,
+        ["pgrep", "-l", "-x", "NotificationCenter"],
+        ["launchctl", "print", label],
+        ["defaults", "read", "com.apple.universalaccess"],
+    )
+    windows(folders, "windows-notification-center.txt")
+    write(folders, "notification-center-ax.txt", osascript(AX_DUMP))
+
+
 def warm_up(folders: Folders) -> None:
     """Spend the consent sheet that the first `screencapture` of a runner raises."""
     bar().spend_consent_prompt()
@@ -1048,6 +1098,10 @@ def authorize_app(folders: Folders) -> None:
     else:
         route = "none"
     write(folders, "app-route.txt", f"route={route}")
+    # The first request is what gives an app its alerts: before it, an app that a
+    # profile authorizes reads `alertSetting=notSupported`.
+    argv = ("request", "--timeout", str(CONTROL_TIMEOUT))
+    probe(folders, APP, "app-request.txt", *argv)
     probe(folders, APP, "app-settings.txt", "settings", "--label", "app")
 
 
@@ -1056,8 +1110,21 @@ def post_variants(folders: Folders) -> None:
     count = field(first_line(folders, "variants.txt", "variants count="), "count")
     total = int(count) if count.isdigit() else 0
     for index in range(1, total + 1):
-        capture(folders, APP, index, f"variant-{index:02d}", dump=index in (1, 5))
+        capture(folders, APP, index, f"variant-{index:02d}", dump=True)
         time.sleep(1.0)
+
+
+def persistent(folders: Folders) -> None:
+    """Post two variants again in the style that keeps a notification on screen."""
+    if field(first_line(folders, "app-route.txt", "route="), "route") != "managed":
+        write(folders, "persistent.txt", "skipped: no managed preference")
+        return
+    write_managed(folders, (MANAGED, APP), "persistent-write", PERSISTENT)
+    probe(folders, APP, "persistent.txt", "settings", "--label", "persistent")
+    for index in (1, 5):
+        capture(folders, APP, index, f"persistent-variant-{index:02d}", dump=True)
+        time.sleep(1.0)
+    write_managed(folders, (MANAGED, APP), "persistent-undo")
 
 
 def display_2x(folders: Folders) -> None:
@@ -1089,19 +1156,24 @@ BESIDE = (
 """The call that puts the screen of the runner right of the new display instead."""
 
 
-def display_beside(folders: Folders) -> None:
-    """Post two variants under the 2x display, with the screen of the runner beside it.
+def beside(folders: Folders, prefix: str, indexes: tuple[int, ...]) -> None:
+    """Post variants under the 2x display, with the screen of the runner beside it.
 
     No screen is mirrored then. Each appearance gets a display of its own, over the
     wallpaper of the docs, like the frames of the desktop.
+
+    :param folders: The folders of the measure.
+    :param prefix: The start of the name of each evidence file.
+    :param indexes: The variants to post in each appearance.
     """
+    report = f"{prefix}.txt"
     if not authorized(folders, "app-settings.txt"):
-        write(folders, "beside.txt", "skipped: the app is not authorized")
+        write(folders, report, "skipped: the app is not authorized")
         return
     helper = bar()
     source = helper.VIRTUAL_DISPLAY_SOURCE
     if source.count(MIRROR) != 1:
-        write(folders, "beside.txt", "skipped: the helper has no such call")
+        write(folders, report, "skipped: the helper has no such call")
         return
     helper.VIRTUAL_DISPLAY_SOURCE = source.replace(MIRROR, BESIDE)
     try:
@@ -1109,17 +1181,40 @@ def display_beside(folders: Folders) -> None:
             desktop().set_appearance(dark)
             with helper.virtual_display():
                 desktop().set_wallpaper()
-                windows(folders, f"beside-windows-{appearance}.txt")
-                for index in (1, 5):
-                    stem = f"beside-{appearance}-variant-{index:02d}"
+                windows(folders, f"{prefix}-windows-{appearance}.txt")
+                for index in indexes:
+                    stem = f"{prefix}-{appearance}-variant-{index:02d}"
                     capture(folders, APP, index, stem, dump=True)
                     banner = folders.evidence / f"{stem}-banner.png"
                     size = desktop().png_size(banner) if banner.is_file() else None
-                    write(folders, "beside.txt", f"{stem} banner-pixels={size}")
+                    write(folders, report, f"{stem} banner-pixels={size}")
                     time.sleep(1.0)
     finally:
         helper.VIRTUAL_DISPLAY_SOURCE = source
         desktop().set_appearance(False)
+
+
+def display_beside(folders: Folders) -> None:
+    beside(folders, "beside", (1, 5))
+
+
+def glass(folders: Folders) -> None:
+    """Post again on the 2x display with the effects that the runner turns off.
+
+    The image of the runner reduces the transparency and the motion of the interface,
+    and a Mac of a user does not.
+    """
+    domain = "com.apple.universalaccess"
+    record(
+        folders,
+        "glass-settings.txt",
+        ["defaults", "write", domain, "reduceTransparency", "-bool", "false"],
+        ["defaults", "write", domain, "reduceMotion", "-bool", "false"],
+        ["killall", "cfprefsd"],
+    )
+    restart_notification_daemons(folders, "glass-settings.txt")
+    record(folders, "glass-settings.txt", ["defaults", "read", domain])
+    beside(folders, "glass", (1, 5, 10))
 
 
 def host_end(folders: Folders) -> None:
@@ -1154,6 +1249,7 @@ def host_end(folders: Folders) -> None:
 STEPS = (
     host_start,
     register_bundles,
+    notification_center,
     warm_up,
     control,
     answered,
@@ -1162,8 +1258,10 @@ STEPS = (
     detector,
     authorize_app,
     post_variants,
+    persistent,
     display_2x,
     display_beside,
+    glass,
     host_end,
 )
 
