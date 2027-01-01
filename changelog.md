@@ -1,5 +1,10 @@
 # Changelog
 
+## [`0.5.2.dev0` (unreleased)](https://github.com/kdeldycke/mpm-app/compare/v0.5.1...main)
+
+> [!WARNING]
+> This version is **not released yet** and is under active development.
+
 ## [`0.5.1` (2027-01-01)](https://github.com/kdeldycke/mpm-app/compare/v0.5.0...v0.5.1)
 
 - Keep the icons at the right edge of the panel in one column beside a scroll bar that always shows, as with a mouse.
