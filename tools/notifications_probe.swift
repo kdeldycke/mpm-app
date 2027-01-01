@@ -131,6 +131,20 @@ func probeVariants() -> [ProbeVariant] {
             .newOutdated([manager("brew", fruits.map { probePackage($0, "1.0", "2.0") })])
         ),
         (
+            "new-outdated-three", .newOutdated,
+            .newOutdated([manager("brew", ["apricot", "fig", "mango"].map { probePackage($0, "1.0", "2.0") })])
+        ),
+        (
+            "failed-check-cause", .failedCheck,
+            .failedCheck(
+                CommandFailure(
+                    MPMServiceError.commandFailed(
+                        arguments: ["outdated"], exitCode: 2,
+                        stderr: "Usage: mpm [OPTIONS] COMMAND [ARGS]...\n\nError: No such option: --basket."
+                    )))
+        ),
+        ("failed-check-no-output", .failedCheck, .failedCheck(CommandFailure(MPMServiceError.emptyOutput))),
+        (
             "failed-manager-one", .failedCheck,
             .failedManagers([manager("brew", []), manager("npm", [], errors: ["timeout", "no network"])])
         ),
@@ -161,6 +175,14 @@ func probeVariants() -> [ProbeVariant] {
         (
             "upgrade-no-change", .finishedUpgrade,
             .finishedUpgrade(title: "Upgrade all npm packages", succeeded: true, detail: nil, report: probeReport([]))
+        ),
+        (
+            "upgrade-no-change-error", .finishedUpgrade,
+            .finishedUpgrade(
+                title: "Upgrade everything", succeeded: true, detail: nil,
+                report: ChangeReport.decode(
+                    Data(#"{"npm": {"packages": [], "errors": ["timeout", "no network"]}}"#.utf8))
+            )
         ),
         (
             "upgrade-no-report", .finishedUpgrade,

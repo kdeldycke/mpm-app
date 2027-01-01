@@ -1056,7 +1056,7 @@ def post_variants(folders: Folders) -> None:
     count = field(first_line(folders, "variants.txt", "variants count="), "count")
     total = int(count) if count.isdigit() else 0
     for index in range(1, total + 1):
-        capture(folders, APP, index, f"variant-{index:02d}", dump=index == 1)
+        capture(folders, APP, index, f"variant-{index:02d}", dump=index in (1, 5))
         time.sleep(1.0)
 
 
@@ -1110,7 +1110,7 @@ def display_beside(folders: Folders) -> None:
             with helper.virtual_display():
                 desktop().set_wallpaper()
                 windows(folders, f"beside-windows-{appearance}.txt")
-                for index in (1, 7):
+                for index in (1, 5):
                     stem = f"beside-{appearance}-variant-{index:02d}"
                     capture(folders, APP, index, stem, dump=True)
                     banner = folders.evidence / f"{stem}-banner.png"

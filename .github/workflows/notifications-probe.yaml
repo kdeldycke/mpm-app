@@ -40,7 +40,7 @@ jobs:
     runs-on: macos-26
     permissions:
       contents: read
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +55,7 @@ jobs:
       # The measure asserts nothing: the last step checks the claims against its evidence.
       - name: Measure the notifications
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 40
         env:
           PYTHONUNBUFFERED: "1"
         run: python3 tools/notifications_probe.py measure "${RUNNER_TEMP}/probe" "${RUNNER_TEMP}/evidence"
@@ -80,9 +80,9 @@ jobs:
         shell: bash {0}
         env:
           EVIDENCE: ${{ runner.temp }}/evidence
-          # The texts of Tests/MPMKitTests/NotificationTextTests.swift: one per test that builds a text, with the
-          # arguments of `packagesListTheirNames` counted once.
-          VARIANTS: "11"
+          # The texts of Tests/MPMKitTests/NotificationTextTests.swift: one per test that builds a text, and two for
+          # the arguments of `packagesListTheirNames`, with and without a count of the other names.
+          VARIANTS: "15"
         run: |
           failures=0
 
