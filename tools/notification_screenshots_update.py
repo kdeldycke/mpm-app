@@ -227,13 +227,16 @@ def run(*command: str, check: bool = True) -> None:
 
 
 def prepare_notification_center(work: Path) -> None:
-    """Have macOS show the notifications of the app like the Mac of a user.
+    """Have macOS show the notifications of the app, and keep them on the screen.
 
     - The image of the runner unloads Notification Center: load it again.
     - macOS asks the user before an app can post, and nobody answers on a runner. A
       managed preference, like a configuration profile installs, answers in advance.
       It also keeps the notifications on the screen.
-    - The image turns the transparency of the interface off: turn it on.
+
+    The image also turns the transparency of the interface off. It stays off, like in
+    the desktop pictures: macOS shades the top of the wallpaper under a transparent menu
+    bar, and the shade can come up in the middle of the capture.
 
     :param work: The folder to stage the managed preference in.
     :raises RuntimeError: When Notification Center does not come back.
@@ -242,10 +245,6 @@ def prepare_notification_center(work: Path) -> None:
     run("launchctl", "enable", f"{agent}/{NOTIFICATION_CENTER}")
     # Fails on an agent that is already loaded.
     run("launchctl", "bootstrap", agent, str(NOTIFICATION_CENTER_PLIST), check=False)
-    run(
-        *("defaults", "write", "com.apple.universalaccess", "reduceTransparency"),
-        *("-bool", "false"),
-    )
     settings = {
         "AlertType": ALERT_STYLE,
         "BadgesEnabled": True,
@@ -516,8 +515,8 @@ def check_frame(frame: Path, card: Card, dark: bool) -> None:
         return desktop.block_mean(frame, rows, channels, region)
 
     middle = MARGIN + card.height / 2
-    # Between the left edge of the card and its icon: about 235 in the light
-    # appearance, and 85 in the dark one.
+    # Between the left edge of the card and its icon: about 245 in the light
+    # appearance, and 25 in the dark one.
     shade = brightness(MARGIN + 3, middle - 8, MARGIN + 9, middle + 8)
     # The gradient of the wallpaper reads 190 to 200 beside the card.
     ground = brightness(2, MARGIN, MARGIN - 4, MARGIN + card.height)

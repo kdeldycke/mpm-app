@@ -53,6 +53,13 @@ jobs:
         with:
           version: "0.13.12"
 
+      # The steps of panel-screenshots.yaml, in their order: macOS draws the icon of the app in another way when the
+      # Settings did not show first.
+      - name: Render the Settings and the panel
+        continue-on-error: true
+        timeout-minutes: 20
+        run: python3 tools/panel_screenshots_update.py --on-screen
+
       - name: Build the app
         timeout-minutes: 15
         run: tools/package.sh
@@ -114,6 +121,8 @@ jobs:
           path: |
             docs/assets/desktop-*.png
             docs/assets/notification-*.png
+            docs/assets/panel-*.png
+            docs/assets/settings-*.png
             docs/assets/terminal-*.png
           if-no-files-found: warn
 
